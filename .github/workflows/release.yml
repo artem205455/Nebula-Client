@@ -25,7 +25,7 @@ on:
         required: true
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: release-client
@@ -74,12 +74,11 @@ jobs:
           SIGNING_KEY: ${{ secrets.CLIENT_SIGNING_KEY }}
           PUBKEY: ${{ vars.CLIENT_PUBKEY }}
           SOURCE_TOKEN: ${{ secrets.NEBULA_SOURCE_TOKEN }}
-          RELEASES_REPO: ${{ vars.RELEASES_REPO }}
-          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          PUBLIC_BASE_URL: ${{ vars.PUBLIC_BASE_URL }}
         run: |
           set -euo pipefail
           missing=0
-          for name in SIGNING_KEY PUBKEY SOURCE_TOKEN RELEASES_REPO RELEASES_TOKEN; do
+          for name in SIGNING_KEY PUBKEY SOURCE_TOKEN PUBLIC_BASE_URL; do
             if [ -z "${!name:-}" ]; then
               echo "::error::${name} is not configured (docs/BUILD.md)"
               missing=1
@@ -117,13 +116,13 @@ jobs:
         shell: bash
         env:
           CLIENT_SIGNING_KEY: ${{ secrets.CLIENT_SIGNING_KEY }}
-          RELEASES_REPO: ${{ vars.RELEASES_REPO }}
+          PUBLIC_BASE_URL: ${{ vars.PUBLIC_BASE_URL }}
           VERSION: ${{ steps.meta.outputs.version }}
         run: |
           set -euo pipefail
           cd .release-tools
           go mod tidy
-          BASE_URL="https://github.com/${RELEASES_REPO}/releases/download/client-stable"
+          BASE_URL="${PUBLIC_BASE_URL%/}/client/stable"
           go run ./cmd/nebula-release manifest \
             -component client \
             -version "${VERSION}" \
@@ -163,11 +162,13 @@ jobs:
           print(f"{archive}: {sorted(names)}")
           PY
 
+      # The release lives in this private repository; nebula-server reads it with
+      # its token and streams the package to the launcher.
       - name: Publish
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-          RELEASES_REPO: ${{ vars.RELEASES_REPO }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
           VERSION: ${{ steps.meta.outputs.version }}
         run: |
           set -euo pipefail
@@ -176,13 +177,13 @@ jobs:
             "dist/nebula-client-${VERSION}.zip"
             "dist/client-manifest.json"
           )
-          if gh release view "${TAG}" --repo "${RELEASES_REPO}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" "${ASSETS[@]}" --repo "${RELEASES_REPO}" --clobber
+          if gh release view "${TAG}" --repo "${REPO}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${ASSETS[@]}" --repo "${REPO}" --clobber
           else
             gh release create "${TAG}" "${ASSETS[@]}" \
-              --repo "${RELEASES_REPO}" \
+              --repo "${REPO}" \
               --title "Nebula Client" \
-              --notes "Signed client releases. The launcher installs and updates these." \
+              --notes "Signed client releases. nebula-server serves these; the launcher installs and updates them." \
               --latest
           fi
-          echo "published https://github.com/${RELEASES_REPO}/releases/download/${TAG}/client-manifest.json"
+          echo "published ${REPO}@${TAG}; nebula-server will serve it"
