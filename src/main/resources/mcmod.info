@@ -1,0 +1,17 @@
+[
+  {
+    "modid": "nebula",
+    "name": "Nebula Client",
+    "description": "Nebula Client for Minecraft 1.8.9: a dark interface layer, a ClickGUI, a configurable HUD and client-side profiles.",
+    "version": "${version}",
+    "mcversion": "${mcversion}",
+    "url": "https://nebula-client.net",
+    "authorList": ["Nebula"],
+    "credits": "Nebula",
+    "logoFile": "",
+    "screenshots": [],
+    "parent": "",
+    "updateUrl": "",
+    "useDependencyInformation": false
+  }
+]

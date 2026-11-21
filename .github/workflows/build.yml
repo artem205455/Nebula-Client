@@ -1,0 +1,57 @@
+name: build
+
+# The only place this project is compiled. Nothing builds on the author's
+# machine: this workflow is the check.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Minecraft 1.8.9 and ForgeGradle 2.1 only run on Java 8.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "2.14.1"
+
+      # A javac failure prints its errors before a long Gradle stack trace, which
+      # buries them at the bottom of the log. Re-emit every compiler error as an
+      # annotation, so it shows on the pull request and at the end of the log.
+      - name: Build the mod jar
+        run: |
+          set +e
+          gradle build --no-daemon --console=plain > build.log 2>&1
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            echo "::error::gradle build failed"
+            grep -E '^\S+\.java:[0-9]+: error:' build.log | head -n 40 | while IFS= read -r line; do
+              file=$(printf '%s' "$line" | sed -E 's#^.*/src/#src/#; s#:[0-9]+: error:.*##')
+              lineno=$(printf '%s' "$line" | sed -E 's#^.*\.java:([0-9]+): error:.*#\1#')
+              message=$(printf '%s' "$line" | sed -E 's#^.*\.java:[0-9]+: error: ##')
+              echo "::error file=$file,line=$lineno::$message"
+            done
+            echo "----- compiler errors -----"
+            grep -E '\.java:[0-9]+: error:' build.log | head -n 60 || true
+            echo "----- end of log -----"
+            tail -n 25 build.log || true
+            exit 1
+          fi
+
+      - name: Assemble the installer payload
+        run: gradle nebulaRelease --no-daemon --console=plain
+
+      - name: Keep the payload
+        uses: actions/upload-artifact@v4
+        with:
+          name: nebula-payload
+          path: build/payload
+          if-no-files-found: error
