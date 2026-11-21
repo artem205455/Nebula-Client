@@ -32,22 +32,32 @@ then deobfuscates the game. That takes minutes and a few hundred megabytes in
 ```bash
 ./gradlew nebulaPayload        # build/payload/mods/NebulaClient-1.0.0.jar
 ./gradlew nebulaFileManifest   # + build/payload/nebula-files.json
+./gradlew nebulaVerify         # the structural checks (this is CI's `test`)
 ./gradlew nebulaRelease        # both, and prints where the payload is
 ```
 
 `nebulaPayload` copies the release jar (never `-dev`, `-sources` or `-javadoc`)
 into `build/payload/mods/`. Everything else the installer's payload needs — the
-launcher, libraries, assets, the Forge version json — comes from the launcher
-build; see [INSTALL-LAYOUT.md](INSTALL-LAYOUT.md) for the full tree and the
-order of the three builds.
+launcher, the Forge version json — comes from the launcher build; see
+[INSTALL-LAYOUT.md](INSTALL-LAYOUT.md) for the full tree and the order of the
+three builds.
 
 `nebulaFileManifest` computes SHA-256 over every file in `build/payload` and
-writes the result beside them. Run it **after** the launcher's files are in
-place, or the manifest will only describe this repository's jar.
+writes the result beside them. In this repository that is only the jar; the
+manifest that actually ships is written by the installer's
+`nebula-release filemanifest` **after** the launcher's files are in place, so it
+describes the whole installed tree. Running it here is still useful: it is what
+`nebulaVerify` compares the jar against.
+
+`nebulaVerify` is the test suite this toolchain allows. It checks that every
+source file is in the package it declares, that the release jar carries the mod
+entry point and `mcmod.info`, that the jar bundles no `net/minecraft` classes, and
+that the checksum manifest records the jar's real digest and size.
 
 `checkBrandVersion` runs as part of `build` and fails when `Brand.VERSION` and
 `nebula_version` disagree, so a jar can never claim a version its file name does
 not.
+
 
 ## Smoke test
 
@@ -82,13 +92,26 @@ If the main menu is vanilla, `ForgeBridge` did not load — check step 1 first.
 
 ## Continuous integration
 
-`.github/workflows/build.yml` runs `gradle build` and `gradle nebulaRelease` on
-Temurin 8 with a provisioned Gradle 2.14.1, and uploads `build/payload`. It does
-not need the wrapper jar, which is why CI works from a clean clone while
+`.github/workflows/build.yml` has two required checks:
+
+* **build** — `gradle build` followed by `gradle nebulaRelease` on Temurin 8 with
+  a provisioned Gradle 2.14.1, then a check that `build/libs/NebulaClient-<version>.jar`,
+  `build/payload/mods/NebulaClient-<version>.jar` and
+  `build/payload/nebula-files.json` all exist. It uploads `build/payload` for the
+  installer's release.
+* **test** — `gradle nebulaVerify` and `gradle checkBrandVersion`: the source
+  layout, the jar's contents, and the payload's checksum manifest.
+
+Neither job needs the wrapper jar, which is why CI works from a clean clone while
 `./gradlew` does not until you generate it.
 
+A compiler error is re-emitted as a GitHub annotation, so it shows up on the pull
+request instead of being buried at the bottom of a Gradle stack trace.
+
 CI is also the only place this project is compiled on its own. Treat a red run as
-a real failure, not a flaky one.
+a real failure, not a flaky one — and treat a green run as proof of compilation
+only, not of a working in-game UI.
+
 
 ## Releasing
 

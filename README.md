@@ -106,6 +106,7 @@ cannot run ForgeGradle 2.1.
 gradle wrapper --gradle-version 2.14.1   # once: generates gradle-wrapper.jar
 ./gradlew build                          # -> build/libs/NebulaClient-1.0.0.jar
 ./gradlew runClient                      # a development client with the mod loaded
+./gradlew nebulaVerify                   # the structural checks CI runs as `test`
 ./gradlew nebulaRelease                  # -> build/payload, with nebula-files.json
 ```
 
@@ -133,10 +134,25 @@ files without touching a single setting.
 
 ## Tests
 
-There are none yet. The Forge 1.8.9 toolchain has no test harness that runs
-without a client, and a `runClient` smoke test is a manual step rather than a
-build step — `docs/BUILD.md` says exactly what to look at when you run it. This
-is a gap in the project, not a claim about it.
+Running the mod needs a Minecraft client, so there is no JUnit suite here. What
+can be checked without the game is checked by `gradle nebulaVerify`, which CI runs
+as its `test` check:
+
+* every `.java` file sits in the package it declares;
+* the release jar contains the mod entry point and `mcmod.info` with the version
+  the build claims, and contains **no** `net/minecraft` classes — a mod that
+  bundles the game is one that breaks the moment the launcher picks another jar;
+* `build/payload/nebula-files.json` exists and records the digest and size of the
+  jar beside it, and names the same client version the build produced.
+
+`checkBrandVersion` (part of `build`, and its own step in CI) keeps
+`gradle.properties` and `core/Brand.java` from drifting apart.
+
+The in-game smoke test is manual and written down step by step in
+[docs/BUILD.md](docs/BUILD.md#smoke-test): the main menu, `RSHIFT` for the
+ClickGUI, `RCONTROL` for the HUD editor, and a relaunch to prove settings survive.
+Nothing here claims a passing run of it.
+
 
 ## License
 
