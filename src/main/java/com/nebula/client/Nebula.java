@@ -3,10 +3,10 @@ package com.nebula.client;
 import com.nebula.client.core.Brand;
 import com.nebula.client.core.Client;
 import com.nebula.client.integrity.IntegrityChecker;
-import cpw.mods.fml.relauncher.Side;
 import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
+import net.minecraftforge.fml.relauncher.Side;
 
 /**
  * The Forge entry point, and the only class Forge knows about.
