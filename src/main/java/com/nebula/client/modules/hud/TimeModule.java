@@ -1,0 +1,47 @@
+package com.nebula.client.modules.hud;
+
+import com.nebula.client.modules.HudModule;
+import com.nebula.client.modules.setting.Setting;
+import com.nebula.client.rendering.Colors;
+import com.nebula.client.rendering.Fonts;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+/** The local clock, because a HUD is read at a glance and a clock is a glance. */
+public final class TimeModule extends HudModule {
+
+    private final Setting.Option format =
+            add(new Setting.Option("format", "Format", new String[]{"24h", "12h"}));
+
+    private final SimpleDateFormat clock24 = new SimpleDateFormat("HH:mm", Locale.ROOT);
+    private final SimpleDateFormat clock12 = new SimpleDateFormat("h:mm a", Locale.ROOT);
+    private final Date sample = new Date();
+
+    private String text = "";
+
+    public TimeModule() {
+        super("time", "Clock", "The local time.", 4, 66);
+    }
+
+    @Override
+    public void onTick() {
+        sample.setTime(System.currentTimeMillis());
+        text = (format.getIndex() == 1 ? clock12 : clock24).format(sample);
+    }
+
+    @Override
+    public int getWidth() {
+        return textWidth(text);
+    }
+
+    @Override
+    public int getHeight() {
+        return textHeight();
+    }
+
+    @Override
+    public void renderHud(int x, int y) {
+        Fonts.text(text, x, y, Colors.TEXT, shadow());
+    }
+}

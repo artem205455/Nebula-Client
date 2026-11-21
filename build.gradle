@@ -1,0 +1,184 @@
+/*
+ * Nebula Client — build.
+ *
+ * The toolchain is the one Minecraft 1.8.9 was built with: Java 8, ForgeGradle
+ * 2.1 and a Gradle 2.14.1 wrapper. Anything newer cannot deobfuscate 1.8.9, so
+ * the versions here are not a preference.
+ *
+ * Two tasks exist for the installer pipeline and are documented in
+ * docs/INSTALL-LAYOUT.md:
+ *
+ *   nebulaPayload       assemble build/payload — the exact tree the installer
+ *                       unpacks into the install folder
+ *   nebulaFileManifest  write build/payload/nebula-files.json, the checksum
+ *                       manifest Nebula Client verifies itself against
+ */
+
+buildscript {
+    repositories {
+        mavenCentral()
+        maven { name = "forge"; url = "https://maven.minecraftforge.net/" }
+        maven { name = "sonatype"; url = "https://oss.sonatype.org/content/repositories/snapshots/" }
+    }
+    dependencies {
+        classpath "net.minecraftforge.gradle:ForgeGradle:2.1-SNAPSHOT"
+    }
+}
+
+apply plugin: "net.minecraftforge.gradle.forge"
+
+group = project.nebula_group
+version = project.nebula_version
+archivesBaseName = project.nebula_artifact
+
+sourceCompatibility = 1.8
+targetCompatibility = 1.8
+
+compileJava {
+    options.encoding = "UTF-8"
+}
+
+minecraft {
+    version = project.forge_full_version
+    runDir = "run"
+    mappings = project.mcp_mappings
+}
+
+/*
+ * The version is written twice: gradle.properties names the artifact, Brand
+ * carries it into the mod metadata and the UI. Rather than substitute the
+ * source (which hides the real value from anyone reading Brand.java), the build
+ * refuses to proceed when the two disagree.
+ */
+task checkBrandVersion {
+    description = "Fail the build when Brand.VERSION and nebula_version differ."
+    group = "nebula"
+
+    doLast {
+        File source = file("src/main/java/com/nebula/client/core/Brand.java")
+        if (!source.isFile()) {
+            throw new GradleException("Brand.java is missing: ${source}")
+        }
+        String literal = "\"" + project.nebula_version + "\""
+        if (!source.getText("UTF-8").contains(literal)) {
+            throw new GradleException("Brand.VERSION is not " + project.nebula_version +
+                "; update gradle.properties or Brand.java so they match")
+        }
+    }
+}
+
+build.dependsOn checkBrandVersion
+
+repositories {
+    mavenCentral()
+}
+
+// Gson comes from Minecraft's own libraries (2.2.4 in 1.8.9), so nothing is
+// added to the game's classpath by this project.
+dependencies {
+}
+
+processResources {
+    inputs.property "version", project.version
+    inputs.property "mcversion", project.minecraft_version
+
+    from(sourceSets.main.resources.srcDirs) {
+        include "mcmod.info"
+        expand "version": project.version, "mcversion": project.minecraft_version
+    }
+    from(sourceSets.main.resources.srcDirs) {
+        exclude "mcmod.info"
+    }
+}
+
+jar {
+    manifest {
+        attributes(
+            "Implementation-Title": project.nebula_artifact,
+            "Implementation-Version": project.version,
+            "Implementation-Vendor": "Nebula"
+        )
+    }
+}
+
+/*
+ * Assembles the payload tree the installer expects: the release jar inside
+ * mods/. Everything else in the install folder (the launcher executable,
+ * libraries, assets, the version json) belongs to the launcher build and is
+ * dropped next to this output before packing — see docs/INSTALL-LAYOUT.md.
+ */
+task nebulaPayload(type: Copy, dependsOn: "build") {
+    description = "Assemble build/payload for the Nebula Installer."
+    group = "nebula"
+
+    // The exact name ForgeGradle produces for a release jar. Anything else in
+    // build/libs is a development artefact and must not reach a payload.
+    from("$buildDir/libs") {
+        include "${project.nebula_artifact}-${project.version}.jar"
+    }
+    into("$buildDir/payload/mods")
+
+    doLast {
+        String[] jars = file("$buildDir/payload/mods").list()
+        if (jars == null || jars.length == 0) {
+            throw new GradleException("no jar was copied into build/payload/mods;" +
+                " check the name ForgeGradle wrote into build/libs")
+        }
+        logger.lifecycle("nebula: payload has ${jars.length} jar(s)")
+    }
+}
+
+/*
+ * SHA-256 over every file in the payload, written next to them. The client
+ * reads this file at runtime to check its own installation; the installer only
+ * has to carry it along, it does not need to understand it.
+ */
+task nebulaFileManifest(dependsOn: "nebulaPayload") {
+    description = "Write build/payload/nebula-files.json."
+    group = "nebula"
+
+    doLast {
+        File root = file("$buildDir/payload")
+        if (!root.isDirectory()) {
+            throw new GradleException("payload is missing; run nebulaPayload first")
+        }
+
+        List<File> files = []
+        root.eachFileRecurse { File f ->
+            if (f.isFile() && !f.name.equals("nebula-files.json")) {
+                files << f
+            }
+        }
+        files.sort { File a, File b -> a.path <=> b.path }
+
+        java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256")
+        List<String> entries = files.collect { File f ->
+            digest.reset()
+            String hex = digest.digest(f.bytes).encodeHex().toString()
+            String rel = f.path.substring(root.path.length() + 1).replace("\\", "/")
+            "    {\"path\": \"${rel}\", \"size\": ${f.length()}, \"sha256\": \"${hex}\"}"
+        }
+
+        String stamp = new Date().format("yyyy-MM-dd'T'HH:mm:ss'Z'", TimeZone.getTimeZone("UTC"))
+        String json = "{\n" +
+            "  \"schema\": 1,\n" +
+            "  \"client\": \"${project.nebula_version}\",\n" +
+            "  \"channel\": \"stable\",\n" +
+            "  \"generatedAt\": \"${stamp}\",\n" +
+            "  \"files\": [\n" +
+            entries.join(",\n") +
+            "\n  ]\n}\n"
+
+        new File(root, "nebula-files.json").setText(json, "UTF-8")
+        logger.lifecycle("nebula: wrote nebula-files.json for ${files.size()} file(s)")
+    }
+}
+
+task nebulaRelease(dependsOn: "nebulaFileManifest") {
+    description = "Payload plus checksums, ready to hand to nebula-release."
+    group = "nebula"
+
+    doLast {
+        logger.lifecycle("nebula: payload at ${file("$buildDir/payload")}")
+    }
+}

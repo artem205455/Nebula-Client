@@ -1,0 +1,27 @@
+# Gradle and the Forge toolchain
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+gradle-app.setting
+.gradletasknamecache
+
+# Run directory created by runClient
+run/
+logs/
+*.log
+
+# IDE and OS noise
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.classpath
+.project
+.settings/
+.DS_Store
+Thumbs.db
+*.swp
+
+# Local payload staging (the real payload is build output, never committed)
+payload-local/
