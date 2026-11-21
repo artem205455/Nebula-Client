@@ -22,9 +22,11 @@ import net.minecraft.client.Minecraft;
  * config/nebula/profiles/&lt;name&gt;.json    one saved profile each
  * </pre>
  *
- * <p>This is user data, so it lives outside the installation folder, which the
- * installer owns and replaces: updating the client never touches a profile, and
- * a profile never makes the installer think the folder is foreign.</p>
+ * <p>The launcher's default game directory is the installation folder, so these
+ * files usually sit inside it. That is safe because a Nebula package never
+ * contains {@code config/}: an update replaces the files it carries and deletes
+ * nothing, so a profile is never a target — see
+ * {@code docs/INSTALL-LAYOUT.md}.</p>
  */
 public final class ConfigManager {
 
