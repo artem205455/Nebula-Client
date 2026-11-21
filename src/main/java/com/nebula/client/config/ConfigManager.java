@@ -106,7 +106,7 @@ public final class ConfigManager {
             dirtySince = -1L;
             return;
         }
-        long now = Minecraft.getSystemTime();
+        long now = System.currentTimeMillis();
         if (dirtySince < 0L) {
             dirtySince = now;
             return;

@@ -1,7 +1,5 @@
 package com.nebula.client.rendering;
 
-import net.minecraft.client.Minecraft;
-
 /**
  * The installer's motion, in game: short, ease-out, never in the way.
  *
@@ -14,14 +12,14 @@ public final class Animations {
     /** How long a screen or panel takes to appear, in seconds. */
     public static final float FADE = 0.18F;
 
-    private static long lastSample = Minecraft.getSystemTime();
+    private static long lastSample = System.currentTimeMillis();
 
     private Animations() {
     }
 
     /** Seconds since the previous call, clamped so a stall does not jump an animation. */
     public static float delta() {
-        long now = Minecraft.getSystemTime();
+        long now = System.currentTimeMillis();
         float dt = (now - lastSample) / 1000.0F;
         lastSample = now;
         if (dt < 0.0F) {
