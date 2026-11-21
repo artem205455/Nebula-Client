@@ -1,0 +1,188 @@
+name: Release client
+
+# Publishes the client's own release: nebula-client-<version>.zip and the signed
+# client-manifest.json. The launcher reads that manifest, verifies it with its
+# embedded client key, and installs or updates the mod — so client releases move
+# independently of the launcher's.
+#
+# The signing tool is the manifest format's reference implementation and lives in
+# the installer repository; this workflow checks it out with the source token, so
+# both components' manifests are signed over byte-identical canonical documents.
+#
+# Required configuration:
+#   secret  CLIENT_SIGNING_KEY     base64 Ed25519 seed for client-release-1
+#   var     CLIENT_PUBKEY          the matching public key, for re-verification
+#   secret  NEBULA_SOURCE_TOKEN    PAT that can read Nebula-Installer
+#   secret  RELEASES_TOKEN         PAT with contents:write on RELEASES_REPO
+#   var     RELEASES_REPO          the public releases repository
+on:
+  push:
+    tags: ["client-v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Client version, e.g. 1.0.0 (must match gradle.properties)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-client
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build, sign and publish the client
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "8"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "2.14.1"
+
+      - name: Resolve version
+        id: meta
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_VERSION:-}" ]; then
+            VERSION="${INPUT_VERSION#client-v}"
+            VERSION="${VERSION#v}"
+          else
+            VERSION="${GITHUB_REF_NAME#client-v}"
+            VERSION="${VERSION#v}"
+          fi
+          DECLARED="$(sed -n 's/^nebula_version=//p' gradle.properties)"
+          if [ "$VERSION" != "$DECLARED" ]; then
+            echo "::error::the tag says ${VERSION} but gradle.properties declares ${DECLARED}"
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Check the release configuration
+        shell: bash
+        env:
+          SIGNING_KEY: ${{ secrets.CLIENT_SIGNING_KEY }}
+          PUBKEY: ${{ vars.CLIENT_PUBKEY }}
+          SOURCE_TOKEN: ${{ secrets.NEBULA_SOURCE_TOKEN }}
+          RELEASES_REPO: ${{ vars.RELEASES_REPO }}
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in SIGNING_KEY PUBKEY SOURCE_TOKEN RELEASES_REPO RELEASES_TOKEN; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::${name} is not configured (docs/BUILD.md)"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Build the client package
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle build --no-daemon --console=plain
+          gradle nebulaClientPackage nebulaVerifyClientPackage --no-daemon --console=plain
+          VERSION="${{ steps.meta.outputs.version }}"
+          test -f "build/client/mods/NebulaClient-${VERSION}.jar"
+          test -f build/client/nebula-files.json
+          mkdir -p dist
+          (cd build/client && zip -r "../../dist/nebula-client-${VERSION}.zip" .)
+          ls -la dist
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache: false
+
+      - name: Check out the release tool
+        uses: actions/checkout@v4
+        with:
+          repository: artem205455/Nebula-Installer
+          ref: main
+          path: .release-tools
+          token: ${{ secrets.NEBULA_SOURCE_TOKEN }}
+
+      - name: Sign the client manifest
+        shell: bash
+        env:
+          CLIENT_SIGNING_KEY: ${{ secrets.CLIENT_SIGNING_KEY }}
+          RELEASES_REPO: ${{ vars.RELEASES_REPO }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd .release-tools
+          go mod tidy
+          BASE_URL="https://github.com/${RELEASES_REPO}/releases/download/client-stable"
+          go run ./cmd/nebula-release manifest \
+            -component client \
+            -version "${VERSION}" \
+            -channel stable \
+            -package "../dist/nebula-client-${VERSION}.zip" \
+            -url "${BASE_URL}/nebula-client-${VERSION}.zip" \
+            -out "../dist/client-manifest.json" \
+            -key-env CLIENT_SIGNING_KEY \
+            -key-id client-release-1 \
+            -notes "Nebula Client ${VERSION}"
+
+      - name: Verify what we produced
+        shell: bash
+        env:
+          CLIENT_PUBKEY: ${{ vars.CLIENT_PUBKEY }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd .release-tools
+          go run ./cmd/nebula-release verify \
+            -manifest ../dist/client-manifest.json \
+            -package "../dist/nebula-client-${VERSION}.zip" \
+            -pubkey-env CLIENT_PUBKEY
+          grep -q '"component": "client"' ../dist/client-manifest.json
+          if grep -q '"entrypoint"' ../dist/client-manifest.json; then
+            echo "::error::a client manifest must not name an entrypoint"
+            exit 1
+          fi
+          python3 - "$VERSION" <<'PY'
+          import sys, zipfile
+          version = sys.argv[1]
+          archive = f"dist/nebula-client-{version}.zip"
+          names = set(zipfile.ZipFile(archive).namelist())
+          for required in ("nebula-files.json", f"mods/NebulaClient-{version}.jar"):
+              if required not in names:
+                  raise SystemExit(f"{archive} does not contain {required}")
+          print(f"{archive}: {sorted(names)}")
+          PY
+
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          RELEASES_REPO: ${{ vars.RELEASES_REPO }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          TAG="client-stable"
+          ASSETS=(
+            "dist/nebula-client-${VERSION}.zip"
+            "dist/client-manifest.json"
+          )
+          if gh release view "${TAG}" --repo "${RELEASES_REPO}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${ASSETS[@]}" --repo "${RELEASES_REPO}" --clobber
+          else
+            gh release create "${TAG}" "${ASSETS[@]}" \
+              --repo "${RELEASES_REPO}" \
+              --title "Nebula Client" \
+              --notes "Signed client releases. The launcher installs and updates these." \
+              --latest
+          fi
+          echo "published https://github.com/${RELEASES_REPO}/releases/download/${TAG}/client-manifest.json"

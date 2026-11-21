@@ -12,16 +12,28 @@ import java.nio.file.Files;
 import java.security.MessageDigest;
 
 /**
- * Checks the files the client was installed with, against the checksum manifest
- * the build writes next to them ({@code nebula-files.json}, produced by the
- * {@code nebulaFileManifest} Gradle task).
+ * Checks the files this client was installed with.
+ *
+ * <p>Two documents can describe them, and the launcher writes the first:</p>
+ *
+ * <ol>
+ *   <li>{@code <root>/.nebula/client-files.json} — the checksum manifest that
+ *       came inside the signed client package, kept by the launcher beside its
+ *       record;</li>
+ *   <li>{@code <root>/nebula-files.json} — the same document at the top of the
+ *       game directory, for a copy installed by an older build.</li>
+ * </ol>
+ *
+ * <p>When neither is present but the launcher's record names a jar and a digest,
+ * that digest is checked instead. If there is no record at all, the client is
+ * running from a development build and says so.</p>
  *
  * <p>This is deliberately a plain SHA-256 pass rather than a second trust chain:
- * the installer has already verified the signed manifest and the package digest
- * before anything was written. What this answers is a different question — "are
- * the files on this disk still the files that were installed?" — which is the
- * one a launcher, an antivirus quarantine, or a half-finished copy makes
- * interesting.</p>
+ * the launcher verified the Ed25519 signature over the client manifest and the
+ * SHA-256 of the package before writing anything. What this answers is a
+ * different question — "are the files on this disk still the files that were
+ * installed?" — which is the one quarantine, a partial copy or a hand-edited
+ * installation makes interesting.</p>
  *
  * <p>The check runs off the game thread, once, and is repeated when the player
  * asks for it on the client settings screen.</p>
@@ -74,10 +86,12 @@ public final class IntegrityChecker {
         }
 
         File root = record.getRoot();
-        File manifest = new File(root, "nebula-files.json");
+        File manifest = new File(new File(root, ".nebula"), "client-files.json");
         if (!manifest.isFile()) {
-            return new Report(Status.MISSING_MANIFEST,
-                    "nebula-files.json is not part of this installation", 0, 0);
+            manifest = new File(root, "nebula-files.json");
+        }
+        if (!manifest.isFile()) {
+            return checkRecordedJar(record);
         }
 
         try {
@@ -85,7 +99,7 @@ public final class IntegrityChecker {
             JsonObject json = new JsonParser().parse(text).getAsJsonObject();
             if (!json.has("files") || !json.get("files").isJsonArray()) {
                 return new Report(Status.MISSING_MANIFEST,
-                        "nebula-files.json has no file list", 0, 0);
+                        "the checksum manifest has no file list", 0, 0);
             }
 
             String rootPath = root.getCanonicalPath();
@@ -125,6 +139,32 @@ public final class IntegrityChecker {
         } catch (Exception error) {
             Log.error("[nebula] integrity manifest could not be read", error);
             return new Report(Status.ERROR, "the manifest could not be read", 0, 0);
+        }
+    }
+
+    /**
+     * Fallback for an installation that has a record but no checksum manifest:
+     * the launcher's record names the jar and its digest, which is enough to
+     * answer the same question.
+     */
+    private static Report checkRecordedJar(InstallRecord record) {
+        String relative = record.getJar();
+        String digest = record.getJarSha256();
+        if (relative == null || relative.isEmpty() || digest == null || digest.isEmpty()) {
+            return new Report(Status.MISSING_MANIFEST,
+                    "no checksum manifest and no recorded jar digest", 0, 0);
+        }
+        try {
+            File root = record.getRoot();
+            File target = new File(root, relative);
+            String problem = verify(target, root.getCanonicalPath(), -1L, digest);
+            if (problem == null) {
+                return new Report(Status.OK, "1 file verified", 1, 0);
+            }
+            return new Report(Status.MISMATCH, problem, 1, 1);
+        } catch (Exception error) {
+            Log.error("[nebula] recorded jar could not be verified", error);
+            return new Report(Status.ERROR, "the recorded jar could not be verified", 0, 0);
         }
     }
 

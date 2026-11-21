@@ -305,3 +305,92 @@ task nebulaVerify(dependsOn: "nebulaFileManifest") {
     }
 }
 
+
+
+/*
+ * The client package the launcher installs.
+ *
+ * The launcher downloads a signed client release and unpacks it into the game
+ * directory, so this is the tree inside that archive:
+ *
+ *   nebula-files.json                    checksums, verified by the launcher and
+ *                                        by the client at runtime
+ *   mods/NebulaClient-<version>.jar      the mod
+ *
+ * nebula-files.json is written *after* the jar is copied: a manifest produced
+ * before the file it describes would record the wrong digest, which is exactly
+ * what the launcher refuses.
+ */
+task nebulaClientPackage(type: Copy, dependsOn: "build") {
+    description = "Assemble build/client: the archive the launcher installs."
+    group = "nebula"
+
+    from("$buildDir/libs") {
+        include "${project.nebula_artifact}-${project.version}.jar"
+    }
+    into("$buildDir/client/mods")
+
+    doLast {
+        File root = file("$buildDir/client")
+        File[] jars = new File(root, "mods").listFiles()
+        if (jars == null || jars.length != 1) {
+            throw new GradleException("build/client/mods must hold exactly one jar, found " +
+                (jars == null ? 0 : jars.length))
+        }
+        File jar = jars[0]
+        java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256")
+        String hex = digest.digest(jar.bytes).encodeHex().toString()
+        String stamp = new Date().format("yyyy-MM-dd'T'HH:mm:ss'Z'", TimeZone.getTimeZone("UTC"))
+        String json = "{\n" +
+            "  \"schema\": 1,\n" +
+            "  \"client\": \"${project.nebula_version}\",\n" +
+            "  \"channel\": \"stable\",\n" +
+            "  \"generatedAt\": \"${stamp}\",\n" +
+            "  \"files\": [\n" +
+            "    {\"path\": \"mods/${jar.name}\", \"size\": ${jar.length()}, \"sha256\": \"${hex}\"}\n" +
+            "  ]\n}\n"
+        new File(root, "nebula-files.json").setText(json, "UTF-8")
+        logger.lifecycle("nebula: client package at ${root} (${jar.name}, sha256 ${hex})")
+    }
+}
+
+/*
+ * The client package has to be verifiable by both consumers, so check it here:
+ * the manifest must describe exactly the jar beside it.
+ */
+task nebulaVerifyClientPackage(dependsOn: "nebulaClientPackage") {
+    description = "Check build/client: one jar, described by nebula-files.json."
+    group = "nebula"
+
+    doLast {
+        File root = file("$buildDir/client")
+        File manifestFile = new File(root, "nebula-files.json")
+        if (!manifestFile.isFile()) {
+            throw new GradleException("build/client/nebula-files.json is missing")
+        }
+        def manifest = new groovy.json.JsonSlurper().parse(manifestFile)
+        if (manifest.schema != 1) {
+            throw new GradleException("nebula-files.json has schema ${manifest.schema}, expected 1")
+        }
+        if (manifest.client != project.nebula_version) {
+            throw new GradleException("nebula-files.json records client ${manifest.client}, build is ${project.nebula_version}")
+        }
+        if (manifest.files.size() != 1) {
+            throw new GradleException("nebula-files.json must describe exactly one file")
+        }
+        def entry = manifest.files[0]
+        File jar = new File(root, entry.path)
+        if (!jar.isFile()) {
+            throw new GradleException("nebula-files.json describes ${entry.path}, which is not there")
+        }
+        java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256")
+        String actual = digest.digest(jar.bytes).encodeHex().toString()
+        if (entry.sha256 != actual) {
+            throw new GradleException("nebula-files.json records ${entry.sha256} for ${entry.path}, the file is ${actual}")
+        }
+        if (entry.size != jar.length()) {
+            throw new GradleException("nebula-files.json records size ${entry.size} for ${entry.path}, the file is ${jar.length()}")
+        }
+        logger.lifecycle("nebula: client package verified (${entry.path})")
+    }
+}

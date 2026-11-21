@@ -9,18 +9,18 @@ import java.nio.file.Files;
 import net.minecraft.client.Minecraft;
 
 /**
- * The installation record Nebula Installer writes, read back.
+ * What the launcher put on disk, read back.
  *
- * <p>The installer commits {@code <install dir>/.nebula/install.json} with the
- * product, version, channel, package digest and entrypoint. The client reads the
- * same document so it can say which build is running and where the folder is —
- * without a second source of truth. The format is the installer's
- * {@code internal/installer/state.go}; nothing is invented here.</p>
+ * <p>The launcher installs and updates this jar, so it is the launcher's record
+ * that matters: {@code <game dir>/.nebula/client.json}, holding the version, the
+ * jar and its SHA-256. The installer's older record
+ * ({@code .nebula/install.json}) is still understood, because a copy installed by
+ * an earlier build should keep working rather than report "not installed".</p>
  *
- * <p>Discovery is a search, not a guess: the game directory and the folders the
- * client jar lives in are tried, a few levels up, for a folder holding that
- * marker. A development run has no marker and therefore reports "not
- * installed", which is the truth.</p>
+ * <p>Discovery is a search, not a guess: the game directory and the folders this
+ * jar lives in are tried, a few levels up, for a folder holding either record. A
+ * development run has neither and therefore reports "not installed", which is the
+ * truth.</p>
  */
 public final class InstallRecord {
 
@@ -35,9 +35,13 @@ public final class InstallRecord {
     private final String entrypoint;
     private final String installerVersion;
     private final String installedAt;
+    private final String jar;
+    private final String jarSha256;
+    private final String source;
 
     private InstallRecord(File root, String product, String version, String channel, String sha256,
-            String entrypoint, String installerVersion, String installedAt) {
+            String entrypoint, String installerVersion, String installedAt, String jar, String jarSha256,
+            String source) {
         this.root = root;
         this.product = product;
         this.version = version;
@@ -46,6 +50,9 @@ public final class InstallRecord {
         this.entrypoint = entrypoint;
         this.installerVersion = installerVersion;
         this.installedAt = installedAt;
+        this.jar = jar;
+        this.jarSha256 = jarSha256;
+        this.source = source;
     }
 
     /** The record for the running installation, or null when there is none. */
@@ -54,7 +61,11 @@ public final class InstallRecord {
         if (root == null) {
             return null;
         }
-        return read(root);
+        InstallRecord fromLauncher = readLauncherRecord(root);
+        if (fromLauncher != null) {
+            return fromLauncher;
+        }
+        return readInstallerRecord(root);
     }
 
     private static File findRoot() {
@@ -75,7 +86,8 @@ public final class InstallRecord {
     private static File searchUp(File start, int depth) {
         File current = start;
         for (int i = 0; i <= depth && current != null; i++) {
-            if (new File(new File(current, ".nebula"), "install.json").isFile()) {
+            File metadata = new File(current, ".nebula");
+            if (new File(metadata, "client.json").isFile() || new File(metadata, "install.json").isFile()) {
                 return current;
             }
             current = current.getParentFile();
@@ -97,10 +109,40 @@ public final class InstallRecord {
         }
     }
 
-    private static InstallRecord read(File root) {
+    /** <root>/.nebula/client.json — written by Nebula Launcher. */
+    private static InstallRecord readLauncherRecord(File root) {
+        File record = new File(new File(root, ".nebula"), "client.json");
+        if (!record.isFile()) {
+            return null;
+        }
         try {
-            File marker = new File(new File(root, ".nebula"), "install.json");
-            String text = new String(Files.readAllBytes(marker.toPath()), Charset.forName("UTF-8"));
+            String text = new String(Files.readAllBytes(record.toPath()), Charset.forName("UTF-8"));
+            JsonObject json = new JsonParser().parse(text).getAsJsonObject();
+            return new InstallRecord(root,
+                    string(json, "product"),
+                    string(json, "version"),
+                    string(json, "channel"),
+                    string(json, "sha256"),
+                    "Nebula.exe",
+                    string(json, "launcherVersion"),
+                    string(json, "installedAt"),
+                    string(json, "jar"),
+                    string(json, "jarSha256"),
+                    "launcher");
+        } catch (Exception error) {
+            Log.error("[nebula] the launcher's client record could not be read", error);
+            return null;
+        }
+    }
+
+    /** <root>/.nebula/install.json — written by an older Nebula Installer. */
+    private static InstallRecord readInstallerRecord(File root) {
+        File record = new File(new File(root, ".nebula"), "install.json");
+        if (!record.isFile()) {
+            return null;
+        }
+        try {
+            String text = new String(Files.readAllBytes(record.toPath()), Charset.forName("UTF-8"));
             JsonObject json = new JsonParser().parse(text).getAsJsonObject();
             return new InstallRecord(root,
                     string(json, "product"),
@@ -109,9 +151,12 @@ public final class InstallRecord {
                     string(json, "sha256"),
                     string(json, "entrypoint"),
                     string(json, "installerVersion"),
-                    string(json, "installedAt"));
+                    string(json, "installedAt"),
+                    "",
+                    "",
+                    "installer");
         } catch (Exception error) {
-            Log.error("[nebula] installation record could not be read", error);
+            Log.error("[nebula] the installation record could not be read", error);
             return null;
         }
     }
@@ -150,5 +195,20 @@ public final class InstallRecord {
 
     public String getInstalledAt() {
         return installedAt;
+    }
+
+    /** The jar this build was installed as, relative to the game directory. */
+    public String getJar() {
+        return jar;
+    }
+
+    /** The digest the launcher recorded for that jar. */
+    public String getJarSha256() {
+        return jarSha256;
+    }
+
+    /** "launcher" or "installer", for the settings screen. */
+    public String getSource() {
+        return source;
     }
 }
