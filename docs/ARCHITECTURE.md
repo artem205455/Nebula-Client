@@ -116,9 +116,9 @@ gives its installation record.
 ## Known limits
 
 * There is no in-game test suite: `gradle nebulaVerify` checks the source layout,
-  the jar's contents and the payload's checksum manifest, and `runClient` is still
-  the only way to see the interface. The README's Tests section says what CI
-  proves and what stays manual.
+  the jar's contents and the client package's checksum manifest, and `runClient`
+  is still the only way to see the interface. The README's Tests section says what
+  CI proves and what stays manual.
 * The HUD is drawn after the game's own overlay and before any screen, so a
   ClickGUI draws over it. That is the normal order and it is deliberate.
 * `Zoom` writes `gameSettings.fovSetting` while the key is held and restores it

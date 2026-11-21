@@ -1,10 +1,9 @@
 name: CI
 
 # Two required checks:
-#   build — compiles the mod with the toolchain 1.8.9 requires and produces the
-#           installer payload
-#   test  — the structural checks in nebulaVerify: source layout, jar contents,
-#           and the payload's checksum manifest
+#   build — compiles the mod with the toolchain 1.8.9 requires, assembles the
+#           client package the launcher installs, and verifies its structure
+#   test  — the structural checks in nebulaVerify plus checkBrandVersion
 on:
   push:
     branches: [main]
@@ -58,23 +57,28 @@ jobs:
             exit 1
           fi
 
-      - name: Assemble the installer payload
-        run: gradle nebulaRelease --no-daemon --console=plain
+      # The tree the launcher unpacks into the game directory:
+      # mods/NebulaClient-<version>.jar + nebula-files.json.
+      - name: Assemble the client package
+        run: gradle nebulaClientPackage nebulaVerifyClientPackage --no-daemon --console=plain
 
-      - name: Show what was produced
+      - name: Zip the client package
         run: |
           set -euo pipefail
           version=$(sed -n 's/^nebula_version=//p' gradle.properties)
-          ls -la build/libs
-          test -f "build/libs/NebulaClient-${version}.jar"
-          test -f "build/payload/mods/NebulaClient-${version}.jar"
-          test -f build/payload/nebula-files.json
+          test -f "build/client/mods/NebulaClient-${version}.jar"
+          test -f build/client/nebula-files.json
+          mkdir -p dist
+          (cd build/client && zip -r "../../dist/nebula-client-${version}.zip" .)
+          ls -la dist
 
-      - name: Keep the payload
+      - name: Keep the package
         uses: actions/upload-artifact@v4
         with:
-          name: nebula-payload
-          path: build/payload
+          name: nebula-client-package
+          path: |
+            dist/nebula-client-*.zip
+            build/client/nebula-files.json
           if-no-files-found: error
 
   test:

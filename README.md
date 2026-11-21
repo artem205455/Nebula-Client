@@ -2,14 +2,14 @@
 
 Nebula Client is a Minecraft Java Edition **1.8.9** Forge client: its own main
 menu, a ClickGUI, a configurable HUD, profiles, and a small set of client-side
-modules — built as a normal Forge mod, installed by
-[Nebula Installer](https://github.com/artem205455/Nebula-Installer).
+modules — built as a normal Forge mod, installed and updated by
+[Nebula Launcher](https://github.com/artem205455/Nebula-Launcher).
 
-It is the second half of one product. The installer owns the installation: it
-verifies a signed manifest, downloads the package, checks its SHA-256 and commits
-it into the install folder. This repository owns everything that runs afterwards,
-and it takes the installer's visual language, its install layout and its
-installation record as given rather than re-inventing them.
+It is the last link of one product. The installer puts the launcher on disk, the
+launcher installs this mod, prepares Java 8 and Minecraft 1.8.9 Forge, and starts
+the game. This repository owns everything that runs inside the game, and it takes
+the launcher's visual language, game directory and client record as given rather
+than re-inventing them.
 
 ```
 +-----------------------------  main menu  ------------------------------+
@@ -72,7 +72,7 @@ carry a different set.
 
 ```
 .
-├── build.gradle                 ForgeGradle 2.1, Java 8, payload tasks
+├── build.gradle                 ForgeGradle 2.1, Java 8, client package tasks
 ├── gradle.properties            1.8.9 / 11.15.1.2318 / stable_20, client version
 ├── brand/                       the installer's mark, and why it is here
 ├── docs/
@@ -107,8 +107,13 @@ gradle wrapper --gradle-version 2.14.1   # once: generates gradle-wrapper.jar
 ./gradlew build                          # -> build/libs/NebulaClient-1.0.0.jar
 ./gradlew runClient                      # a development client with the mod loaded
 ./gradlew nebulaVerify                   # the structural checks CI runs as `test`
-./gradlew nebulaRelease                  # -> build/payload, with nebula-files.json
+./gradlew nebulaClientPackage            # -> build/client, the package the launcher installs
+./gradlew nebulaVerifyClientPackage      # checks that package's manifest and jar
 ```
+
+`build/client` is the shipping artefact: `mods/NebulaClient-<version>.jar` plus
+`nebula-files.json` written after the jar. `nebulaVerify` runs the package check
+itself, so the `test` job covers the same tree the launcher installs.
 
 The repository ships `gradle/wrapper/gradle-wrapper.properties` but not
 `gradle-wrapper.jar`, which is a binary: generate it once with the command above
@@ -120,17 +125,19 @@ Details, including the failures you will see on the wrong toolchain, are in
 
 ## Where the client's files go
 
-Installing, updating and verifying are the installer's business; the contract
-between the two repositories is written down once, in
+Installing, updating and verifying are the launcher's business; the contract
+between the three repositories is written down once, in
 [docs/INSTALL-LAYOUT.md](docs/INSTALL-LAYOUT.md). The short version:
 
 ```
-<install dir>/                 owned by the installer     Nebula.exe, mods/, libraries/, assets/
-<gamedir>/config/nebula/       owned by this client       settings.json, profiles/*.json
+<install dir>/                   owned by the installer   Nebula.exe
+<gamedir>/mods/NebulaClient.jar  owned by the launcher    replaced by an update
+<gamedir>/.nebula/client.json    owned by the launcher    read by this client
+<gamedir>/config/nebula/         owned by this client     settings, profiles
 ```
 
-The client never writes into the install folder, so an update can replace client
-files without touching a single setting.
+A client update replaces the jar and the launcher's record and nothing else, so
+no setting, profile, world or screenshot is ever a target.
 
 ## Tests
 
@@ -142,8 +149,8 @@ as its `test` check:
 * the release jar contains the mod entry point and `mcmod.info` with the version
   the build claims, and contains **no** `net/minecraft` classes — a mod that
   bundles the game is one that breaks the moment the launcher picks another jar;
-* `build/payload/nebula-files.json` exists and records the digest and size of the
-  jar beside it, and names the same client version the build produced.
+* `build/client` holds exactly one jar and a `nebula-files.json` that records
+  that jar's real digest and size and the same client version the build produced.
 
 `checkBrandVersion` (part of `build`, and its own step in CI) keeps
 `gradle.properties` and `core/Brand.java` from drifting apart.
