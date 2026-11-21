@@ -102,99 +102,17 @@ jar {
 }
 
 /*
- * Assembles the payload tree the installer expects: the release jar inside
- * mods/. Everything else in the install folder (the launcher executable,
- * libraries, assets, the version json) belongs to the launcher build and is
- * dropped next to this output before packing — see docs/INSTALL-LAYOUT.md.
- */
-task nebulaPayload(type: Copy, dependsOn: "build") {
-    description = "Assemble build/payload for the Nebula Installer."
-    group = "nebula"
-
-    // The exact name ForgeGradle produces for a release jar. Anything else in
-    // build/libs is a development artefact and must not reach a payload.
-    from("$buildDir/libs") {
-        include "${project.nebula_artifact}-${project.version}.jar"
-    }
-    into("$buildDir/payload/mods")
-
-    doLast {
-        String[] jars = file("$buildDir/payload/mods").list()
-        if (jars == null || jars.length == 0) {
-            throw new GradleException("no jar was copied into build/payload/mods;" +
-                " check the name ForgeGradle wrote into build/libs")
-        }
-        logger.lifecycle("nebula: payload has ${jars.length} jar(s)")
-    }
-}
-
-/*
- * SHA-256 over every file in the payload, written next to them. The client
- * reads this file at runtime to check its own installation; the installer only
- * has to carry it along, it does not need to understand it.
- */
-task nebulaFileManifest(dependsOn: "nebulaPayload") {
-    description = "Write build/payload/nebula-files.json."
-    group = "nebula"
-
-    doLast {
-        File root = file("$buildDir/payload")
-        if (!root.isDirectory()) {
-            throw new GradleException("payload is missing; run nebulaPayload first")
-        }
-
-        List<File> files = []
-        root.eachFileRecurse { File f ->
-            if (f.isFile() && !f.name.equals("nebula-files.json")) {
-                files << f
-            }
-        }
-        files.sort { File a, File b -> a.path <=> b.path }
-
-        java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256")
-        List<String> entries = files.collect { File f ->
-            digest.reset()
-            String hex = digest.digest(f.bytes).encodeHex().toString()
-            String rel = f.path.substring(root.path.length() + 1).replace("\\", "/")
-            "    {\"path\": \"${rel}\", \"size\": ${f.length()}, \"sha256\": \"${hex}\"}"
-        }
-
-        String stamp = new Date().format("yyyy-MM-dd'T'HH:mm:ss'Z'", TimeZone.getTimeZone("UTC"))
-        String json = "{\n" +
-            "  \"schema\": 1,\n" +
-            "  \"client\": \"${project.nebula_version}\",\n" +
-            "  \"channel\": \"stable\",\n" +
-            "  \"generatedAt\": \"${stamp}\",\n" +
-            "  \"files\": [\n" +
-            entries.join(",\n") +
-            "\n  ]\n}\n"
-
-        new File(root, "nebula-files.json").setText(json, "UTF-8")
-        logger.lifecycle("nebula: wrote nebula-files.json for ${files.size()} file(s)")
-    }
-}
-
-task nebulaRelease(dependsOn: "nebulaFileManifest") {
-    description = "Payload plus checksums, ready to hand to nebula-release."
-    group = "nebula"
-
-    doLast {
-        logger.lifecycle("nebula: payload at ${file("$buildDir/payload")}")
-    }
-}
-
-/*
  * Structural tests. This project has no JUnit harness — running the mod needs a
  * Minecraft client — so what can be checked without the game is checked here:
- * the source layout, the contents of the release jar, and the shape of the
- * payload the installer will unpack.
+ * the source layout, the contents of the release jar, and (through
+ * nebulaVerifyClientPackage) the package the launcher installs.
  *
  * It is the `test` job in CI. A failure here is a real failure: a class in the
  * wrong package, a jar missing its mod metadata, or a checksum manifest that does
  * not describe the jar beside it would all break an installation.
  */
-task nebulaVerify(dependsOn: "nebulaFileManifest") {
-    description = "Check the source layout, the release jar and the payload."
+task nebulaVerify(dependsOn: "nebulaVerifyClientPackage") {
+    description = "Check the source layout, the release jar and the client package."
     group = "nebula"
 
     doLast {
@@ -263,45 +181,13 @@ task nebulaVerify(dependsOn: "nebulaFileManifest") {
             }
         }
 
-        // --- 3. the payload matches the checksum manifest -------------------
-        File payload = file("$buildDir/payload")
-        File payloadJar = new File(payload, "mods/${project.nebula_artifact}-${project.version}.jar")
-        File manifestFile = new File(payload, "nebula-files.json")
-        if (!payloadJar.isFile()) {
-            problems << "the payload has no ${payloadJar.name}; run nebulaPayload"
-        }
-        if (!manifestFile.isFile()) {
-            problems << "the payload has no nebula-files.json; run nebulaFileManifest"
-        }
-        if (payloadJar.isFile() && manifestFile.isFile()) {
-            def manifest = new groovy.json.JsonSlurper().parse(manifestFile)
-            String rel = "mods/${payloadJar.name}"
-            def entry = manifest.files.find { it.path == rel }
-            if (entry == null) {
-                problems << "nebula-files.json does not list ${rel}"
-            } else {
-                java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256")
-                String actual = digest.digest(payloadJar.bytes).encodeHex().toString()
-                if (entry.sha256 != actual) {
-                    problems << "nebula-files.json records ${entry.sha256} for ${rel}, the file is ${actual}"
-                }
-                if (entry.size != payloadJar.length()) {
-                    problems << "nebula-files.json records size ${entry.size} for ${rel}, the file is ${payloadJar.length()}"
-                }
-            }
-            if (manifest.schema != 1) {
-                problems << "nebula-files.json has schema ${manifest.schema}, the readers understand 1"
-            }
-            if (manifest.client != project.nebula_version) {
-                problems << "nebula-files.json records client ${manifest.client}, the build is ${project.nebula_version}"
-            }
-        }
+        // --- 3. the package itself is checked by nebulaVerifyClientPackage ---
 
         if (!problems.isEmpty()) {
             problems.each { String p -> logger.error("nebula: ${p}") }
             throw new GradleException("nebulaVerify found ${problems.size()} problem(s): ${problems.join('; ')}")
         }
-        logger.lifecycle("nebula: verified ${sources.size()} sources, the release jar and the payload")
+        logger.lifecycle("nebula: verified ${sources.size()} sources and the release jar")
     }
 }
 

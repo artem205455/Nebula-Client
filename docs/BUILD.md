@@ -27,32 +27,28 @@ The first run downloads Minecraft 1.8.9, its libraries and the MCP mappings, and
 then deobfuscates the game. That takes minutes and a few hundred megabytes in
 `~/.gradle/caches/minecraft`. It is network-bound once and cached afterwards.
 
-## The payload tasks
+## The package tasks
 
 ```bash
-./gradlew nebulaPayload        # build/payload/mods/NebulaClient-1.0.0.jar
-./gradlew nebulaFileManifest   # + build/payload/nebula-files.json
-./gradlew nebulaVerify         # the structural checks (this is CI's `test`)
-./gradlew nebulaRelease        # both, and prints where the payload is
+./gradlew nebulaClientPackage         # build/client, the package the launcher installs
+./gradlew nebulaVerifyClientPackage   # checks that package's manifest against its jar
+./gradlew nebulaVerify                # the structural checks (this is CI's `test`)
 ```
 
-`nebulaPayload` copies the release jar (never `-dev`, `-sources` or `-javadoc`)
-into `build/payload/mods/`. Everything else the installer's payload needs — the
-launcher, the Forge version json — comes from the launcher build; see
-[INSTALL-LAYOUT.md](INSTALL-LAYOUT.md) for the full tree and the order of the
-three builds.
+`nebulaClientPackage` copies the release jar (never `-dev`, `-sources` or
+`-javadoc`) to `build/client/mods/` and writes `build/client/nebula-files.json`
+**after** the copy, from the real file's digest and size. That is the tree the
+launcher unpacks into the game directory; see
+[INSTALL-LAYOUT.md](INSTALL-LAYOUT.md) for the whole chain.
 
-`nebulaFileManifest` computes SHA-256 over every file in `build/payload` and
-writes the result beside them. In this repository that is only the jar; the
-manifest that actually ships is written by the installer's
-`nebula-release filemanifest` **after** the launcher's files are in place, so it
-describes the whole installed tree. Running it here is still useful: it is what
-`nebulaVerify` compares the jar against.
+`nebulaVerifyClientPackage` is what makes the package trustworthy: it requires
+exactly one jar, a manifest with schema 1, the built client version, and a digest
+and size that match the file on disk.
 
 `nebulaVerify` is the test suite this toolchain allows. It checks that every
 source file is in the package it declares, that the release jar carries the mod
 entry point and `mcmod.info`, that the jar bundles no `net/minecraft` classes, and
-that the checksum manifest records the jar's real digest and size.
+then runs the package check above.
 
 `checkBrandVersion` runs as part of `build` and fails when `Brand.VERSION` and
 `nebula_version` disagree, so a jar can never claim a version its file name does
@@ -94,13 +90,12 @@ If the main menu is vanilla, `ForgeBridge` did not load — check step 1 first.
 
 `.github/workflows/build.yml` has two required checks:
 
-* **build** — `gradle build` followed by `gradle nebulaRelease` on Temurin 8 with
-  a provisioned Gradle 2.14.1, then a check that `build/libs/NebulaClient-<version>.jar`,
-  `build/payload/mods/NebulaClient-<version>.jar` and
-  `build/payload/nebula-files.json` all exist. It uploads `build/payload` for the
-  installer's release.
+* **build** — `gradle build` followed by `gradle nebulaClientPackage
+  nebulaVerifyClientPackage` on Temurin 8 with a provisioned Gradle 2.14.1, then a
+  check that the jar and the manifest exist before zipping `build/client` into
+  `dist/nebula-client-<version>.zip` and uploading it as the client package.
 * **test** — `gradle nebulaVerify` and `gradle checkBrandVersion`: the source
-  layout, the jar's contents, and the payload's checksum manifest.
+  layout, the jar's contents, and the client package's checksum manifest.
 
 Neither job needs the wrapper jar, which is why CI works from a clean clone while
 `./gradlew` does not until you generate it.
@@ -120,14 +115,15 @@ only, not of a working in-game UI.
 #    gradle.properties: nebula_version=1.1.0
 #    core/Brand.java:   VERSION = "1.1.0"
 
-# 2. payload
-./gradlew nebulaRelease
+# 2. build and verify the package
+./gradlew nebulaClientPackage nebulaVerifyClientPackage
 
-# 3. hand build/payload to the installer repository
-go run ./cmd/nebula-release build -src payload -out dist -version 1.1.0 \
-  -channel stable -base-url https://…/v1.1.0 -key-env NEBULA_SIGNING_KEY
+# 3. tag it; the release workflow signs client-manifest.json and publishes
+#    nebula-client-1.1.0.zip + client-manifest.json under client-stable
+git tag client-v1.1.0 && git push origin client-v1.1.0
 ```
 
-The installer's `docs/RELEASE.md` covers the signing key and the GitHub Actions
-side; nothing about it changes because this repository added a file to the
-payload.
+The signing tool and the repository secrets (`CLIENT_SIGNING_KEY`,
+`CLIENT_PUBKEY`, `RELEASES_REPO`, `RELEASES_TOKEN`, `NEBULA_SOURCE_TOKEN`) are
+documented in `Nebula-Installer/docs/RELEASE.md`. Nothing about publishing needs
+this repository to build a launcher or an installer.

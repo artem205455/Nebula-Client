@@ -72,7 +72,7 @@ carry a different set.
 
 ```
 .
-├── build.gradle                 ForgeGradle 2.1, Java 8, payload tasks
+├── build.gradle                 ForgeGradle 2.1, Java 8, client package tasks
 ├── gradle.properties            1.8.9 / 11.15.1.2318 / stable_20, client version
 ├── brand/                       the installer's mark, and why it is here
 ├── docs/
@@ -112,8 +112,8 @@ gradle wrapper --gradle-version 2.14.1   # once: generates gradle-wrapper.jar
 ```
 
 `build/client` is the shipping artefact: `mods/NebulaClient-<version>.jar` plus
-`nebula-files.json` written after the jar. `build/payload` is the same jar for the
-older single-package layout and is what `nebulaVerify` checks.
+`nebula-files.json` written after the jar. `nebulaVerify` runs the package check
+itself, so the `test` job covers the same tree the launcher installs.
 
 The repository ships `gradle/wrapper/gradle-wrapper.properties` but not
 `gradle-wrapper.jar`, which is a binary: generate it once with the command above
@@ -149,8 +149,8 @@ as its `test` check:
 * the release jar contains the mod entry point and `mcmod.info` with the version
   the build claims, and contains **no** `net/minecraft` classes — a mod that
   bundles the game is one that breaks the moment the launcher picks another jar;
-* `build/payload/nebula-files.json` exists and records the digest and size of the
-  jar beside it, and names the same client version the build produced.
+* `build/client` holds exactly one jar and a `nebula-files.json` that records
+  that jar's real digest and size and the same client version the build produced.
 
 `checkBrandVersion` (part of `build`, and its own step in CI) keeps
 `gradle.properties` and `core/Brand.java` from drifting apart.
