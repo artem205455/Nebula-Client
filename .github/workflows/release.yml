@@ -144,7 +144,7 @@ jobs:
         env:
           CLIENT_PUBKEY: ${{ vars.CLIENT_PUBKEY }}
           VERSION: ${{ steps.meta.outputs.version }}
-          PUBLIC_BASE_URL: ${{ vars.PUBLIC_BASE_URL }}
+          PUBLIC_BASE_URL: http://151.115.98.31:39080
         run: |
           set -euo pipefail
           cd .release-tools
