@@ -163,12 +163,12 @@ jobs:
           python3 - "$VERSION" <<'PY'
           import sys, zipfile
           version = sys.argv[1]
-          archive = f"dist/nebula-client-{version}.zip"
+          archive = f"../dist/nebula-client-{version}.zip"
           names = set(zipfile.ZipFile(archive).namelist())
           for required in ("nebula-files.json", f"mods/NebulaClient-{version}.jar"):
               if required not in names:
                   raise SystemExit(f"{archive} does not contain {required}")
-          print(f"{archive}: {sorted(names)}")
+          print(f"dist/nebula-client-{version}.zip: {sorted(names)}")
           PY
 
       # The release lives in this private repository; nebula-server reads it with
