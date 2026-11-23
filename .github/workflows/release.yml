@@ -74,7 +74,7 @@ jobs:
           SIGNING_KEY: ${{ secrets.CLIENT_SIGNING_KEY }}
           PUBKEY: ${{ vars.CLIENT_PUBKEY }}
           SOURCE_TOKEN: ${{ secrets.NEBULA_SOURCE_TOKEN }}
-          PUBLIC_BASE_URL: ${{ vars.PUBLIC_BASE_URL || 'https://installer.nebula.xyz.ci' }}
+          PUBLIC_BASE_URL: https://installer.nebula.xyz.ci
         run: |
           set -euo pipefail
           missing=0
@@ -116,7 +116,7 @@ jobs:
         shell: bash
         env:
           CLIENT_SIGNING_KEY: ${{ secrets.CLIENT_SIGNING_KEY }}
-          PUBLIC_BASE_URL: ${{ vars.PUBLIC_BASE_URL || 'https://installer.nebula.xyz.ci' }}
+          PUBLIC_BASE_URL: https://installer.nebula.xyz.ci
           VERSION: ${{ steps.meta.outputs.version }}
         run: |
           set -euo pipefail
@@ -144,7 +144,7 @@ jobs:
         env:
           CLIENT_PUBKEY: ${{ vars.CLIENT_PUBKEY }}
           VERSION: ${{ steps.meta.outputs.version }}
-          PUBLIC_BASE_URL: ${{ vars.PUBLIC_BASE_URL || 'https://installer.nebula.xyz.ci' }}
+          PUBLIC_BASE_URL: https://installer.nebula.xyz.ci
         run: |
           set -euo pipefail
           cd .release-tools
@@ -163,7 +163,7 @@ jobs:
           python3 - "$VERSION" <<'PY'
           import sys, zipfile
           version = sys.argv[1]
-          archive = f"dist/nebula-client-{version}.zip"
+          archive = f"../dist/nebula-client-{version}.zip"
           names = set(zipfile.ZipFile(archive).namelist())
           for required in ("nebula-files.json", f"mods/NebulaClient-{version}.jar"):
               if required not in names:
