@@ -40,6 +40,7 @@ than re-inventing them.
 | Safe performance switches | `modules/performance/`, `optimization/` |
 | Forge 1.8.9 integration | `Nebula`, `events/ForgeBridge` |
 | Install layout, integrity check, launcher handshake | `integrity/`, `docs/INSTALL-LAYOUT.md` |
+| Skins and capes of Nebula users, the game's own for everyone else | `cosmetics/` |
 
 Everything in that table is implemented. There is no placeholder module, no menu
 entry that opens nothing, and no "coming soon" panel.
@@ -92,6 +93,7 @@ carry a different set.
     │   ├── config/              settings.json, profiles, interface settings
     │   ├── optimization/        frame clock, the switches themselves
     │   ├── integrity/           install record and checksum verification
+    │   ├── cosmetics/           Nebula skins and capes, asked for and drawn
     │   └── rendering/           palette, text, flat 2D drawing, the mark
     └── resources/mcmod.info
 ```
