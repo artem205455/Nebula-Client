@@ -139,8 +139,14 @@ what a restore is — the game is then exactly where it was. Every other player
 is left alone unless this service has something to draw for them.
 
 Nothing grows without a bound: a digest that is already registered is never
-registered again, and the textures the game stopped drawing are released, oldest
-first, once the cache is over 192.
+registered again, and a texture the game stopped drawing is released — but only
+once it has been out of use for ten minutes and the cache is over 192, so a
+digest a player still holds is never taken away from under the renderer.
+
+What the applier remembers belongs to one player object and one tab-list entry,
+and the game makes both again when a world is joined or a server is changed. A
+record whose object or entry is not the one in front of it is dropped rather
+than applied, so a new world never inherits the previous world's restore.
 
 A batch is a minute's budget on the server (§5 of the contract), so a round is
 paced at one a minute and the game draws the cached answer in between. That is

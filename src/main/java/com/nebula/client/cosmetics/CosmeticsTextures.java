@@ -60,6 +60,15 @@ public final class CosmeticsTextures {
 
     private static final long RETRY_MS = 5 * 60 * 1000L;
 
+    /**
+     * How long a texture that is not drawn stays anyway. A player can hold a
+     * {@code ResourceLocation} this mod no longer has an answer for — the
+     * answer expires before the next one arrives — so a texture is never taken
+     * away while anyone could still bind it: ten minutes is longer than a round
+     * and longer than the answer in memory.
+     */
+    private static final long RELEASE_AFTER_MS = 10 * 60 * 1000L;
+
     private final Minecraft mc = Minecraft.getMinecraft();
     private final CosmeticsCache cache;
     private final CosmeticsWorker worker;
@@ -202,11 +211,18 @@ public final class CosmeticsTextures {
         if (loaded.size() <= MAX_TEXTURES) {
             return;
         }
+        long stale = now - RELEASE_AFTER_MS;
         List<String> unused = new ArrayList<String>();
         for (String sha : loaded.keySet()) {
-            if (inUse == null || !inUse.contains(sha)) {
-                unused.add(sha);
+            if (inUse != null && inUse.contains(sha)) {
+                continue;
             }
+            if (ageOf(sha) >= stale) {
+                // Drawn within the grace: a player may still hold it, and a
+                // delete would leave the game with a missing texture.
+                continue;
+            }
+            unused.add(sha);
         }
         Collections.sort(unused, new Comparator<String>() {
             @Override

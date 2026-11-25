@@ -99,11 +99,15 @@ public final class CosmeticsManager implements ImageSource {
         settings.reload();
         if (!settings.isConfigured() || mc.theWorld == null) {
             restoreAll();
+            // Nothing is applied any more, so the textures are released once
+            // they are old enough: a world that was left frees its memory.
+            retainTextures();
             return;
         }
         List<AbstractClientPlayer> players = players();
         remember(players);
         apply(players);
+        retainTextures();
         resolve();
     }
 
@@ -184,7 +188,6 @@ public final class CosmeticsManager implements ImageSource {
     /** Asks the game to draw what is known, and asks for the images of what is not. */
     private void apply(List<AbstractClientPlayer> players) {
         int requested = 0;
-        Set<String> inUse = new HashSet<String>();
         for (AbstractClientPlayer player : players) {
             UUID id = player.getUniqueID();
             PlayerCosmetics data = cache.player(id.toString());
@@ -219,22 +222,41 @@ public final class CosmeticsManager implements ImageSource {
                 continue;
             }
             String model = skinImage == null ? null : (skinImage.slim() ? "slim" : "default");
-            if (applier.apply(player, skin, cape, model)) {
-                Applied entry = applied.get(id);
-                if (entry == null || !entry.version.equals(data.version())) {
-                    applied.put(id, new Applied(player, data.version()));
-                }
-                if (skin != null && skinImage != null) {
-                    inUse.add(skinImage.sha256());
-                }
-                if (cape != null && capeImage != null) {
-                    inUse.add(capeImage.sha256());
-                }
+            if (!applier.apply(player, skin, cape, model)) {
+                continue;
+            }
+            // What this player shows now is what the textures are kept for: a
+            // digest the game is still drawing is never released, and a new
+            // player object replaces the record of the one that is gone.
+            String skinSha = skin != null && skinImage != null ? skinImage.sha256() : null;
+            String capeSha = cape != null && capeImage != null ? capeImage.sha256() : null;
+            Applied entry = applied.get(id);
+            if (entry == null || entry.player != player || !entry.version.equals(data.version())
+                    || !same(entry.skinSha, skinSha) || !same(entry.capeSha, capeSha)) {
+                applied.put(id, new Applied(player, data.version(), skinSha, capeSha));
             }
         }
-        // The textures the game is drawing now stay; the ones it stopped
-        // drawing are released once the cache is over its own bound.
+    }
+
+    /** Keeps the textures the applied players show, and lets the rest age out. */
+    private void retainTextures() {
+        Set<String> inUse = new HashSet<String>();
+        for (Applied entry : applied.values()) {
+            if (entry.player == null) {
+                continue;
+            }
+            if (entry.skinSha != null) {
+                inUse.add(entry.skinSha);
+            }
+            if (entry.capeSha != null) {
+                inUse.add(entry.capeSha);
+            }
+        }
         textures.retain(inUse);
+    }
+
+    private static boolean same(String left, String right) {
+        return left == null ? right == null : left.equals(right);
     }
 
     /** Hands one round to the worker when something is unknown and a minute has passed. */
@@ -352,15 +374,20 @@ public final class CosmeticsManager implements ImageSource {
         }
     }
 
-    /** One player this mod replaced the game's skin for, and the answer's version. */
+    /** One player this mod replaced the game's skin for, and what the game draws. */
     private static final class Applied {
 
         private final AbstractClientPlayer player;
         private final String version;
+        private final String skinSha;
+        private final String capeSha;
 
-        private Applied(AbstractClientPlayer player, String version) {
+        private Applied(AbstractClientPlayer player, String version, String skinSha,
+                String capeSha) {
             this.player = player;
             this.version = version;
+            this.skinSha = skinSha;
+            this.capeSha = capeSha;
         }
     }
 }

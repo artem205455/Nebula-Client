@@ -36,11 +36,19 @@ import net.minecraft.util.ResourceLocation;
  * second is that a cape is written only when this service has one for the
  * player: a Mojang cape is the game's own, and this mod never removes it.</p>
  *
+ * <p>What is remembered belongs to one player object and to one tab-list entry,
+ * and the game makes both again: a world is joined, a server is changed, a
+ * player is re-added to the tab list. A record whose object or whose entry is
+ * not the one in front of it is dropped, never applied to the new object —
+ * otherwise a new world would inherit a restore that puts back the previous
+ * world's values, or a skin this mod no longer has an answer for.</p>
+ *
  * <p>The local player in a single player world is the one player the game does
- * not track: it has no entry in the tab list, so there is no field for the
- * game to read a skin from. Such an entry is made for it here
- * ({@link #install}), and taking it away again is what a restore is — the game
- * is then exactly where it was.</p>
+ * not track: it has no entry in the tab list, so there is no field for the game
+ * to read a skin from. Such an entry is made for it here ({@link #install}),
+ * and taking it away again is what a restore is — the game is then exactly
+ * where it was. An entry the game made itself is never removed, only its three
+ * values are put back.</p>
  *
  * <p>A write the game refuses switches this class off for the rest of the
  * session: one refused field must not be retried twenty times a second, and
@@ -99,8 +107,16 @@ public final class SkinApplier {
         UUID id = player.getUniqueID();
         try {
             Original original = originals.get(id);
+            if (original != null && (original.player != player || original.info != info)) {
+                // The game made a new player object or a new tab-list entry:
+                // what was recorded belongs to the one that is gone, and its
+                // values are not this object's.
+                originals.remove(id);
+                original = null;
+            }
             if (original == null) {
-                original = new Original((ResourceLocation) skinField.get(info),
+                original = new Original(player, info,
+                        (ResourceLocation) skinField.get(info),
                         capeField == null ? null : (ResourceLocation) capeField.get(info),
                         typeField == null ? null : (String) typeField.get(info),
                         created ? info : null);
@@ -145,10 +161,13 @@ public final class SkinApplier {
         if (player == null) {
             return;
         }
-        Original original = originals.remove(player.getUniqueID());
-        if (original == null) {
+        Original original = originals.get(player.getUniqueID());
+        if (original == null || original.player != player) {
+            // Nothing was recorded for this object: the one in front of it is
+            // a new world's, and the record belongs to a player that is gone.
             return;
         }
+        originals.remove(player.getUniqueID());
         if (original.made != null) {
             // This mod made the entry the game did not have, so taking it away
             // again is exactly the state the game was in — and only while the
@@ -170,7 +189,7 @@ public final class SkinApplier {
             return;
         }
         NetworkPlayerInfo info = info(player);
-        if (info == null) {
+        if (info == null || info != original.info) {
             return;
         }
         try {
@@ -274,26 +293,41 @@ public final class SkinApplier {
     }
 
     /**
-     * One tab-list entry for a player the game does not track, made with
-     * whichever of the game's two ways this build can reach. Both are tried
-     * because neither name is this source's in a release jar.
+     * One tab-list entry for a player the game does not track.
+     *
+     * <p>The game has two ways to make one, and neither name is this source's
+     * in a release jar, so both are tried and the one that exists answers.
+     * The entry is then checked against the player: an entry that names
+     * another profile is somebody else's, and this mod never draws a skin on a
+     * player it does not belong to.</p>
      */
     private static NetworkPlayerInfo create(AbstractClientPlayer player) {
+        NetworkPlayerInfo info = construct(EntityPlayer.class, player);
+        if (info == null) {
+            info = construct(GameProfile.class, player.getGameProfile());
+        }
+        if (info == null) {
+            Log.warn("[nebula] cosmetics: the game's tab-list entry could not be made;"
+                    + " a local player keeps the game's own skin");
+            return null;
+        }
+        GameProfile profile = info.getGameProfile();
+        if (profile == null || !player.getUniqueID().equals(profile.getId())) {
+            Log.warn("[nebula] cosmetics: a made tab-list entry names another profile;"
+                    + " a local player keeps the game's own skin");
+            return null;
+        }
+        return info;
+    }
+
+    private static NetworkPlayerInfo construct(Class<?> argument, Object value) {
         try {
             Constructor<NetworkPlayerInfo> constructor =
-                    NetworkPlayerInfo.class.getDeclaredConstructor(GameProfile.class);
+                    NetworkPlayerInfo.class.getDeclaredConstructor(argument);
             constructor.setAccessible(true);
-            return constructor.newInstance(player.getGameProfile());
-        } catch (Exception withoutProfile) {
-            try {
-                Constructor<NetworkPlayerInfo> constructor =
-                        NetworkPlayerInfo.class.getDeclaredConstructor(EntityPlayer.class);
-                constructor.setAccessible(true);
-                return constructor.newInstance(player);
-            } catch (Exception withoutPlayer) {
-                Log.warn("[nebula] cosmetics: the game's tab-list entry could not be made");
-                return null;
-            }
+            return constructor.newInstance(value);
+        } catch (Exception missing) {
+            return null;
         }
     }
 
@@ -376,19 +410,26 @@ public final class SkinApplier {
         }
     }
 
-    /** What the game showed before this mod replaced it. */
+    /** What the game showed before this mod replaced it, and for which object. */
     private static final class Original {
 
+        /** The player object this was recorded from, never another one. */
+        private final AbstractClientPlayer player;
+        /** The tab-list entry it was recorded from, never another one. */
+        private final NetworkPlayerInfo info;
+        /** This mod's own tab-list entry, or null when the game had one. */
+        private final NetworkPlayerInfo made;
         private final ResourceLocation skin;
         private final ResourceLocation cape;
         private final String type;
-        /** This mod's own tab-list entry, or null when the game had one. */
-        private final NetworkPlayerInfo made;
         private boolean skinWritten;
         private boolean capeWritten;
 
-        private Original(ResourceLocation skin, ResourceLocation cape, String type,
+        private Original(AbstractClientPlayer player, NetworkPlayerInfo info,
+                ResourceLocation skin, ResourceLocation cape, String type,
                 NetworkPlayerInfo made) {
+            this.player = player;
+            this.info = info;
             this.skin = skin;
             this.cape = cape;
             this.type = type;

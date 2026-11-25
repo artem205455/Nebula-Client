@@ -1,22 +1,38 @@
 package com.nebula.client.cosmetics;
 
 import java.awt.image.BufferedImage;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 
 /**
  * What the build can check about the cosmetics package without the game.
  *
- * <p>Nothing here loads Minecraft: the legacy skin conversion is plain
- * {@link BufferedImage} work ({@link LegacySkin}), and the batch cap is a
- * constant the compiler inlines. That is deliberate — a client that draws
- * nothing is not something CI can see, so the part that can be seen is checked
- * here, by {@code gradle nebulaCosmeticsCheck}, in the {@code test} job.</p>
+ * <p>Two things are checked, and neither needs a running client. The first is
+ * the legacy skin conversion, which is plain {@link BufferedImage} work
+ * ({@link LegacySkin}) and a wrong pixel would break visibly. The second is the
+ * game's own classes: the fields and methods {@code SkinApplier} finds at
+ * runtime are checked here against Minecraft 1.8.9's deobfuscated classes — by
+ * what they are, not by name, because that is exactly how the applier finds
+ * them.</p>
+ *
+ * <p>It reads class metadata only ({@code Class.forName(name, false, …)}): no
+ * static initialiser runs, no game object is made, and no window is opened. A
+ * class that is not on the classpath is a failure rather than a skip, so a
+ * build whose classpath lost Minecraft cannot pretend the check passed.</p>
  *
  * <p>It is a main rather than a JUnit test because this project has no JUnit
- * harness and no dependency it would need one for: the build already compiles
- * and runs Java, and one class with four checks is enough to keep a
- * conversion that a wrong pixel would break visibly.</p>
+ * harness and needs none for this: the build already compiles and runs Java.</p>
  */
 public final class CosmeticsCheck {
+
+    /** The game's classes, by the deobfuscated names this source compiles against. */
+    private static final String INFO = "net.minecraft.client.network.NetworkPlayerInfo";
+    private static final String PLAYER = "net.minecraft.client.entity.AbstractClientPlayer";
+    private static final String IMAGE = "net.minecraft.util.ResourceLocation";
+    private static final String PROFILE = "com.mojang.authlib.GameProfile";
+    private static final String ENTITY_PLAYER = "net.minecraft.entity.player.EntityPlayer";
 
     private static final int FAILED = 1;
 
@@ -31,6 +47,7 @@ public final class CosmeticsCheck {
         checkTheTopHalfIsKept();
         checkTheArmAndTheLegMoveToTheBottom();
         checkTheRestOfTheWidenedSkinIsEmpty();
+        checkTheGameHasWhatTheApplierFinds();
         System.out.println("nebula: " + checks + " cosmetics checks passed");
     }
 
@@ -93,6 +110,96 @@ public final class CosmeticsCheck {
         checks++;
     }
 
+    /**
+     * The fields and methods the applier finds at runtime, against the game's
+     * own classes: two image fields and their getters, one model field and its
+     * getter, the player's profile, the player's own tab-list field and getter,
+     * and at least one of the two ways to make an entry.
+     */
+    private static void checkTheGameHasWhatTheApplierFinds() {
+        Class<?> info = load(INFO);
+        Class<?> player = load(PLAYER);
+
+        int images = 0;
+        int texts = 0;
+        int profiles = 0;
+        for (Field field : info.getDeclaredFields()) {
+            if (Modifier.isStatic(field.getModifiers())) {
+                continue;
+            }
+            if (is(field.getType(), IMAGE)) {
+                images++;
+            } else if (field.getType() == String.class) {
+                texts++;
+            } else if (is(field.getType(), PROFILE)) {
+                profiles++;
+            }
+        }
+        atLeast(INFO + " image fields", 2, images);
+        atLeast(INFO + " model fields", 1, texts);
+        atLeast(INFO + " profile fields", 1, profiles);
+
+        int imageGetters = 0;
+        int textGetters = 0;
+        int profileGetters = 0;
+        for (Method method : info.getDeclaredMethods()) {
+            if (Modifier.isStatic(method.getModifiers())
+                    || method.getParameterTypes().length != 0) {
+                continue;
+            }
+            if (is(method.getReturnType(), IMAGE)) {
+                imageGetters++;
+            } else if (method.getReturnType() == String.class) {
+                textGetters++;
+            } else if (is(method.getReturnType(), PROFILE)) {
+                profileGetters++;
+            }
+        }
+        atLeast(INFO + " image getters", 2, imageGetters);
+        atLeast(INFO + " model getter", 1, textGetters);
+        atLeast(INFO + " profile getter", 1, profileGetters);
+
+        boolean fromPlayer = false;
+        boolean fromProfile = false;
+        for (Constructor<?> constructor : info.getDeclaredConstructors()) {
+            Class<?>[] parameters = constructor.getParameterTypes();
+            if (parameters.length == 1 && is(parameters[0], ENTITY_PLAYER)) {
+                fromPlayer = true;
+            } else if (parameters.length == 1 && is(parameters[0], PROFILE)) {
+                fromProfile = true;
+            }
+        }
+        if (!fromPlayer && !fromProfile) {
+            fail(INFO + " has neither constructor the applier tries");
+        }
+        checks++;
+
+        int infoFields = 0;
+        int infoGetters = 0;
+        for (Class<?> type = player; type != null && type != Object.class;
+                type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (!Modifier.isStatic(field.getModifiers()) && is(field.getType(), INFO)) {
+                    infoFields++;
+                }
+            }
+            for (Method method : type.getDeclaredMethods()) {
+                if (Modifier.isStatic(method.getModifiers())
+                        || method.getParameterTypes().length != 0
+                        || !is(method.getReturnType(), INFO)) {
+                    continue;
+                }
+                infoGetters++;
+                if (!Modifier.isPublic(method.getModifiers())
+                        && !Modifier.isProtected(method.getModifiers())) {
+                    fail(PLAYER + "'s tab-list getter is neither public nor protected");
+                }
+            }
+        }
+        atLeast(PLAYER + " tab-list fields", 1, infoFields);
+        atLeast(PLAYER + " tab-list getters", 1, infoGetters);
+    }
+
     /** One 64×32 skin where every pixel is its own colour, so a copy is visible. */
     private static BufferedImage legacySkin() {
         BufferedImage legacy = new BufferedImage(64, 32, BufferedImage.TYPE_INT_ARGB);
@@ -102,6 +209,24 @@ public final class CosmeticsCheck {
             }
         }
         return legacy;
+    }
+
+    /**
+     * One of the game's classes, read without initialising it. A class the
+     * classpath does not have is a failure: a check that quietly skips itself
+     * proves nothing.
+     */
+    private static Class<?> load(String name) {
+        try {
+            return Class.forName(name, false, CosmeticsCheck.class.getClassLoader());
+        } catch (ClassNotFoundException missing) {
+            fail("the game's class " + name + " is not on the check's classpath");
+            return Object.class;
+        }
+    }
+
+    private static boolean is(Class<?> type, String name) {
+        return type != null && type.getName().equals(name);
     }
 
     private static void equal(String what, int want, int actual) {
@@ -114,6 +239,13 @@ public final class CosmeticsCheck {
     private static void equal(String what, boolean want, boolean actual) {
         if (want != actual) {
             fail(what + " is " + actual + ", want " + want);
+        }
+        checks++;
+    }
+
+    private static void atLeast(String what, int want, int actual) {
+        if (actual < want) {
+            fail(what + ": " + actual + ", want at least " + want);
         }
         checks++;
     }

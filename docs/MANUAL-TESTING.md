@@ -7,7 +7,10 @@ The build proves three things about the cosmetics and nothing more:
 * `gradle nebulaVerify` finds every source in the package it declares, and a
   release jar that carries the mod and not the game (`test`);
 * `gradle nebulaCosmeticsCheck` widens a legacy 64×32 skin to the 64×64 shape
-  pixel by pixel, and keeps one batch at the contract's 64 UUIDs (`test`).
+  pixel by pixel, keeps one batch at the contract's 64 UUIDs, and checks the
+  game's own classes against what the applier finds in them: two image fields,
+  a model field, a profile field, their getters, the player's tab-list field and
+  getter, and at least one of the two ways to make an entry (`test`).
 
 What no CI can show is what the game draws: that needs a client. The table
 below is that half, and each row says what a failure looks like. Do them in a
