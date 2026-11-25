@@ -81,7 +81,9 @@ public final class CosmeticsCheck {
 
     private static void checkTheRestOfTheWidenedSkinIsEmpty() {
         BufferedImage modern = LegacySkin.widen(legacySkin());
-        int[] empty = {0, 0, 48, 48, 0, 63, 63, 63, 63, 32};
+        // Only the region the old image did not have at all: below the top
+        // half, beside the leg the copy left at 16,48, and past the arm.
+        int[] empty = {0, 48, 48, 48, 0, 63, 63, 63, 63, 32};
         for (int index = 0; index < empty.length; index += 2) {
             int pixel = modern.getRGB(empty[index], empty[index + 1]);
             if (pixel != 0) {
