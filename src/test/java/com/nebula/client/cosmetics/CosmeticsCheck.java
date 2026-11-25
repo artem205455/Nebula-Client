@@ -5,8 +5,10 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.nio.charset.Charset;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -53,7 +55,63 @@ public final class CosmeticsCheck {
         checkTheRestOfTheWidenedSkinIsEmpty();
         checkTheGameHasWhatTheApplierFinds();
         checkTheRetentionForgetsWhatTheGameReplaced();
+        checkTheImageAddressIsThisAPIsOwnOrigin();
+        checkTheDigestIsCheckedBeforeTheImageIsUsed();
         System.out.println("nebula: " + checks + " cosmetics checks passed");
+    }
+
+    /**
+     * An address in an answer is data, not a permission: an image is fetched
+     * from the Nebula origin this build was made for, and from nowhere else.
+     */
+    private static void checkTheImageAddressIsThisAPIsOwnOrigin() {
+        String base = "https://installer.nebula.xyz.ci/api/skins";
+        equal("the API's own skin image", true, ImageOrigin.trusted(base,
+                "https://installer.nebula.xyz.ci/api/skins/v1/users/7c9e6679/skin.png"));
+        equal("the API's own cape image", true, ImageOrigin.trusted(base,
+                "https://installer.nebula.xyz.ci/api/skins/v1/capes/3/image.png"));
+        equal("the API's own image with a query", true, ImageOrigin.trusted(base,
+                "https://installer.nebula.xyz.ci/api/skins/v1/capes/3/image.png?v=2"));
+
+        equal("another host", false, ImageOrigin.trusted(base,
+                "https://evil.example/api/skins/v1/users/7c9e6679/skin.png"));
+        equal("a host that merely ends the same", false, ImageOrigin.trusted(base,
+                "https://installer.nebula.xyz.ci.evil.example/api/skins/skin.png"));
+        equal("plain http", false, ImageOrigin.trusted(base,
+                "http://installer.nebula.xyz.ci/api/skins/skin.png"));
+        equal("another port", false, ImageOrigin.trusted(base,
+                "https://installer.nebula.xyz.ci:8443/api/skins/skin.png"));
+        equal("a path outside the API", false, ImageOrigin.trusted(base,
+                "https://installer.nebula.xyz.ci/other/skin.png"));
+        equal("a path that only shares the prefix's letters", false, ImageOrigin.trusted(base,
+                "https://installer.nebula.xyz.ci/api/skinsX/skin.png"));
+        equal("a user in the address", false, ImageOrigin.trusted(base,
+                "https://user@installer.nebula.xyz.ci/api/skins/skin.png"));
+        equal("a fragment", false, ImageOrigin.trusted(base,
+                "https://installer.nebula.xyz.ci/api/skins/skin.png#x"));
+        equal("no address", false, ImageOrigin.trusted(base, ""));
+        equal("no base", false, ImageOrigin.trusted("", base + "/v1/users/x/skin.png"));
+    }
+
+    /**
+     * A digest in an answer is not a promise: the file is hashed and compared
+     * with it before a decoder, and therefore the game, sees the file.
+     */
+    private static void checkTheDigestIsCheckedBeforeTheImageIsUsed() {
+        Charset utf8 = Charset.forName("UTF-8");
+        byte[] bytes = "abc".getBytes(utf8);
+        String digest = Digests.sha256(bytes);
+        equal("the digest's length", 64, digest.length());
+        equal("the digest of abc",
+                "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                digest);
+        equal("a matching file", true, Digests.matches(bytes, digest));
+        equal("a matching file in upper case", true,
+                Digests.matches(bytes, digest.toUpperCase(Locale.ROOT)));
+        equal("another file", false, Digests.matches("abd".getBytes(utf8), digest));
+        equal("no digest", false, Digests.matches(bytes, ""));
+        equal("no bytes", false, Digests.matches(new byte[0], digest));
+        equal("a truncated file", false, Digests.matches("ab".getBytes(utf8), digest));
     }
 
     /**
@@ -273,6 +331,13 @@ public final class CosmeticsCheck {
 
     private static void equal(String what, boolean want, boolean actual) {
         if (want != actual) {
+            fail(what + " is " + actual + ", want " + want);
+        }
+        checks++;
+    }
+
+    private static void equal(String what, String want, String actual) {
+        if (!want.equals(actual)) {
             fail(what + " is " + actual + ", want " + want);
         }
         checks++;

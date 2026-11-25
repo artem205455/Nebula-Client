@@ -11,7 +11,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
-import java.net.URI;
 import java.net.URL;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
@@ -167,21 +166,42 @@ public final class CosmeticsApi {
     }
 
     /**
-     * One PNG: a skin or a cape. The signature is checked here, so a page that
-     * answered instead of an image is refused before a decoder sees it.
+     * One PNG: a skin or a cape, and the bytes must be the image the answer
+     * named.
+     *
+     * <p>The address is checked against this API's own origin — an address in
+     * an answer is data, not a permission — and the body against the digest
+     * the answer named, so a substituted or a damaged file is refused before
+     * a decoder or the game sees it. A redirect is not followed either: the
+     * only image fetched is the one the answer named.</p>
      */
-    public byte[] image(String address) throws CosmeticsException {
-        if (!isHttps(address)) {
-            throw new CosmeticsException("a cosmetic image is not an https address: " + address,
+    public byte[] image(String sha256, String address) throws CosmeticsException {
+        if (sha256 == null || sha256.isEmpty()) {
+            throw new CosmeticsException("an image was asked for without its digest",
+                    0, 0L, null);
+        }
+        if (!ImageOrigin.trusted(base, address)) {
+            throw new CosmeticsException("a cosmetic image is not on this API's origin",
                     0, 0L, null);
         }
         IOException last = null;
         for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
             try {
                 Answer answer = exchange("GET", address, null, MAX_IMAGE_BYTES);
+                if (answer.status >= 300 && answer.status < 400) {
+                    // A redirect is never followed: the address of an image
+                    // is the one the answer named.
+                    throw unexpected("a cosmetic image answered a redirect: "
+                            + answer.status);
+                }
                 if (answer.status == 200) {
                     if (!isPNG(answer.body)) {
-                        throw unexpected("an image is not a PNG: " + address);
+                        throw unexpected("an image is not a PNG");
+                    }
+                    if (!Digests.matches(answer.body, sha256)) {
+                        // The file is not the image the answer named: a
+                        // substituted or damaged file is refused here.
+                        throw unexpected("an image does not match its digest");
                     }
                     return answer.body;
                 }
@@ -200,7 +220,7 @@ public final class CosmeticsApi {
                 }
             }
         }
-        throw new CosmeticsException("the cosmetic image could not be fetched: " + address,
+        throw new CosmeticsException("the cosmetic image could not be fetched",
                 0, 0L, last);
     }
 
@@ -375,19 +395,6 @@ public final class CosmeticsApi {
 
     private static boolean isUuid(String value) {
         return parseUuid(value) != null;
-    }
-
-    private static boolean isHttps(String address) {
-        if (address == null || address.isEmpty()) {
-            return false;
-        }
-        try {
-            URI uri = new URI(address);
-            return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null
-                    && !uri.getHost().isEmpty();
-        } catch (Exception error) {
-            return false;
-        }
     }
 
     private static boolean isPNG(byte[] body) {

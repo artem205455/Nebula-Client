@@ -141,8 +141,17 @@ public final class CosmeticsTextures {
     public void load(String sha256, String url, boolean cape) {
         try {
             byte[] bytes = cache.readTexture(sha256);
+            if (bytes != null && !Digests.matches(bytes, sha256)) {
+                // A file this disk holds is not the image the answer named:
+                // the cache is damaged or was substituted, so it is removed
+                // and the image is fetched again.
+                Log.warn("[nebula] cosmetics: a cached image does not match its digest: {}",
+                        sha256);
+                cache.removeTexture(sha256);
+                bytes = null;
+            }
             if (bytes == null) {
-                bytes = source.image(url);
+                bytes = source.image(sha256, url);
                 cache.writeTexture(sha256, bytes);
             }
             BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));

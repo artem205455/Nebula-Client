@@ -189,6 +189,18 @@ public final class CosmeticsCache {
         }
     }
 
+    /**
+     * Removes one image this disk holds, for a file that is not the image it
+     * was named as: a damaged or substituted file is dropped rather than read
+     * again on the next launch.
+     */
+    public void removeTexture(String sha256) {
+        File file = textureFile(sha256);
+        if (file != null && file.isFile() && !file.delete()) {
+            Log.warn("[nebula] cosmetics: {} could not be removed", file.getAbsolutePath());
+        }
+    }
+
     /** Keeps the folder of images to a few hundred files, oldest deleted first. */
     public void pruneTextures() {
         File[] files = texturesDirectory.listFiles();

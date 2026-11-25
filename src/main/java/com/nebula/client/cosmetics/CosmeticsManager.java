@@ -78,8 +78,8 @@ public final class CosmeticsManager implements ImageSource {
     }
 
     @Override
-    public byte[] image(String url) throws CosmeticsException {
-        return api().image(url);
+    public byte[] image(String sha256, String url) throws CosmeticsException {
+        return api().image(sha256, url);
     }
 
     /** The API at the address the launcher named, rebuilt when that address changes. */
