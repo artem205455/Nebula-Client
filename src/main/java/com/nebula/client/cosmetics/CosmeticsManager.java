@@ -1,0 +1,337 @@
+package com.nebula.client.cosmetics;
+
+import com.nebula.client.core.Log;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.AbstractClientPlayer;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.ResourceLocation;
+
+/**
+ * The game's cosmetics: who is a Nebula user, what they show, and what the game
+ * draws for them.
+ *
+ * <p>One tick does four things, all on the game thread and all cheap:</p>
+ *
+ * <ol>
+ *   <li>the launcher's file is re-read when it changed, and an image that
+ *       arrived is registered as a texture;</li>
+ *   <li>the players in the world are remembered, and a player who left is
+ *       forgotten;</li>
+ *   <li>what is known is asked of the game, and an image that is missing is
+ *       asked for once;</li>
+ *   <li>when something is still unknown and the last round is a minute old, one
+ *       round is handed to the worker.</li>
+ * </ol>
+ *
+ * <p>Nothing here waits on the network. The requests and the images are the
+ * worker's ({@link CosmeticsWorker}), the round paces itself by the API's own
+ * rule — a batch a minute per address (§5 of the contract) — and a service that
+ * is down is a line in the log and a game that draws its own skins: a server
+ * join is the game's own connection and this mod never delays it.</p>
+ *
+ * <p>Identities are never joined by name. A player is looked up by the
+ * Minecraft UUID the game already knows (§2.4), and this mod asks the API which
+ * Nebula UUID that is; a display name is data, never a key. The local player is
+ * the one exception, and it is not one: the launcher proved that link and wrote
+ * it down, so the game reads it instead of asking.</p>
+ */
+public final class CosmeticsManager implements ImageSource {
+
+    /** One resolve round a minute, which is the batch's own rule (§5). */
+    private static final long RESOLVE_SPACING_MS = 61_000L;
+
+    /** A round that failed is asked again after this, unless the answer named a wait. */
+    private static final long FAILURE_SPACING_MS = 30_000L;
+
+    /** How many images one tick asks for, so a tab list is not a burst. */
+    private static final int MAX_TEXTURES_PER_TICK = 4;
+
+    private final Minecraft mc = Minecraft.getMinecraft();
+    private final NebulaSettings settings;
+    private final CosmeticsCache cache;
+    private final CosmeticsWorker worker = new CosmeticsWorker();
+    private final CosmeticsTextures textures;
+    private final SkinApplier applier = new SkinApplier();
+
+    private final Map<UUID, Applied> applied = new HashMap<UUID, Applied>();
+
+    private volatile List<UUID> wanted = new ArrayList<UUID>();
+    private volatile String selfMinecraft = "";
+    private volatile String selfNebula = "";
+    private volatile long nextResolveAt;
+    private volatile CosmeticsApi api;
+
+    public CosmeticsManager() {
+        File gameDirectory = mc.mcDataDir;
+        this.settings = new NebulaSettings(gameDirectory);
+        this.cache = new CosmeticsCache(new File(new File(new File(gameDirectory, "config"), "nebula"),
+                "cosmetics"));
+        this.textures = new CosmeticsTextures(cache, worker, this);
+    }
+
+    @Override
+    public byte[] image(String url) throws CosmeticsException {
+        return api().image(url);
+    }
+
+    /** The API at the address the launcher named, rebuilt when that address changes. */
+    CosmeticsApi api() {
+        String base = settings.apiBase();
+        CosmeticsApi current = api;
+        if (current == null || !current.base().equals(base)) {
+            current = new CosmeticsApi(base);
+            api = current;
+        }
+        return current;
+    }
+
+    /** One client tick: draw what is known, and ask for what is missing. */
+    public void tick() {
+        textures.poll();
+        settings.reload();
+        if (!settings.isConfigured() || mc.theWorld == null) {
+            restoreAll();
+            return;
+        }
+        List<AbstractClientPlayer> players = players();
+        remember(players);
+        apply(players);
+        resolve();
+    }
+
+    /**
+     * The players in the world, at most one batch of them. The list is the
+     * game's own and it is read defensively: it is the main thread's copy of
+     * what the server sent, and a player who left between two reads is simply
+     * not seen.
+     */
+    private List<AbstractClientPlayer> players() {
+        List<AbstractClientPlayer> players = new ArrayList<AbstractClientPlayer>();
+        if (mc.theWorld == null) {
+            return players;
+        }
+        try {
+            List<EntityPlayer> entities = mc.theWorld.playerEntities;
+            for (EntityPlayer entity : entities) {
+                if (entity instanceof AbstractClientPlayer) {
+                    players.add((AbstractClientPlayer) entity);
+                    if (players.size() >= CosmeticsApi.MAX_UUIDS) {
+                        break;
+                    }
+                }
+            }
+        } catch (RuntimeException changed) {
+            // The list changed while it was read: what was read is enough for
+            // one tick, and the next tick reads it again.
+            Log.warn("[nebula] cosmetics: the player list changed while it was read");
+        }
+        return players;
+    }
+
+    /** Remembers the players of this tick, and forgets the ones who left. */
+    private void remember(List<AbstractClientPlayer> players) {
+        Set<UUID> present = new HashSet<UUID>();
+        List<UUID> current = new ArrayList<UUID>(players.size());
+        for (AbstractClientPlayer player : players) {
+            UUID id = player.getUniqueID();
+            present.add(id);
+            current.add(id);
+        }
+        wanted = current;
+
+        List<UUID> gone = new ArrayList<UUID>();
+        for (UUID id : applied.keySet()) {
+            if (!present.contains(id)) {
+                gone.add(id);
+            }
+        }
+        for (UUID id : gone) {
+            applied.remove(id);
+            applier.forget(id);
+        }
+
+        selfMinecraft = mc.thePlayer == null ? "" : mc.thePlayer.getUniqueID().toString();
+        selfNebula = settings.nebulaUuid();
+    }
+
+    /** Asks the game to draw what is known, and asks for the images of what is not. */
+    private void apply(List<AbstractClientPlayer> players) {
+        int requested = 0;
+        for (AbstractClientPlayer player : players) {
+            UUID id = player.getUniqueID();
+            PlayerCosmetics data = cache.player(id.toString());
+            if (data == null) {
+                continue;
+            }
+            if (!data.showsNebulaCosmetics()) {
+                // A Microsoft account, or an answer that shows nothing: the
+                // game's own skin comes back if this mod replaced it.
+                restore(player);
+                continue;
+            }
+            ResourceLocation skin = null;
+            ResourceLocation cape = null;
+            if (data.skin() != null) {
+                PlayerCosmetics.Image image = data.skin();
+                skin = textures.location(image.sha256());
+                if (skin == null && requested < MAX_TEXTURES_PER_TICK) {
+                    textures.request(image.sha256(), image.url(), false);
+                    requested++;
+                }
+            }
+            if (data.cape() != null) {
+                PlayerCosmetics.Image image = data.cape();
+                cape = textures.location(image.sha256());
+                if (cape == null && requested < MAX_TEXTURES_PER_TICK) {
+                    textures.request(image.sha256(), image.url(), true);
+                    requested++;
+                }
+            }
+            if (skin == null && cape == null) {
+                continue;
+            }
+            String model = data.skin() == null ? null : (data.skin().slim() ? "slim" : "default");
+            if (applier.apply(player, skin, cape, model)) {
+                Applied entry = applied.get(id);
+                if (entry == null || !entry.version.equals(data.version())) {
+                    applied.put(id, new Applied(player, data.version()));
+                }
+            }
+        }
+    }
+
+    /** Hands one round to the worker when something is unknown and a minute has passed. */
+    private void resolve() {
+        if (worker.busy()) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now < nextResolveAt) {
+            return;
+        }
+        List<UUID> missing = new ArrayList<UUID>();
+        for (UUID id : wanted) {
+            if (cache.player(id.toString()) == null) {
+                missing.add(id);
+            }
+        }
+        if (missing.isEmpty()) {
+            return;
+        }
+        nextResolveAt = now + RESOLVE_SPACING_MS;
+        final List<UUID> round = missing;
+        final String self = selfMinecraft;
+        final String nebula = selfNebula;
+        worker.submit(new Runnable() {
+            @Override
+            public void run() {
+                resolveRound(round, self, nebula);
+            }
+        });
+    }
+
+    /**
+     * One round, on the worker: the disk first, then the lookup, then the
+     * cosmetics. Nothing here touches the game.
+     */
+    private void resolveRound(List<UUID> players, String selfMinecraftUuid, String selfNebulaUuid) {
+        try {
+            for (UUID id : players) {
+                cache.load(id.toString());
+            }
+
+            // The launcher proved the link of this player and wrote it down,
+            // so the game uses it instead of asking the API for it.
+            if (!selfMinecraftUuid.isEmpty() && !selfNebulaUuid.isEmpty()
+                    && cache.link(selfMinecraftUuid) == null) {
+                cache.rememberLink(selfMinecraftUuid, selfNebulaUuid);
+            }
+
+            List<UUID> unlinked = new ArrayList<UUID>();
+            for (UUID id : players) {
+                if (cache.link(id.toString()) == null) {
+                    unlinked.add(id);
+                }
+            }
+            if (!unlinked.isEmpty()) {
+                Map<UUID, String> links = api().lookup(unlinked);
+                for (Map.Entry<UUID, String> entry : links.entrySet()) {
+                    cache.rememberLink(entry.getKey().toString(), entry.getValue());
+                }
+            }
+
+            Map<String, UUID> owner = new HashMap<String, UUID>();
+            List<String> needed = new ArrayList<String>();
+            for (UUID id : players) {
+                String key = id.toString();
+                String nebula = cache.link(key);
+                if (nebula == null || cache.player(key) != null) {
+                    continue;
+                }
+                owner.put(nebula, id);
+                needed.add(nebula);
+            }
+            if (!needed.isEmpty()) {
+                Map<String, PlayerCosmetics> answer = api().cosmetics(needed);
+                for (String nebula : needed) {
+                    UUID id = owner.get(nebula);
+                    if (id == null) {
+                        continue;
+                    }
+                    PlayerCosmetics cosmetics = answer.get(nebula);
+                    if (cosmetics == null) {
+                        // The batch did not name this UUID: the link is not
+                        // one this service knows, so nothing is shown for it,
+                        // and that answer is kept rather than asked again.
+                        cosmetics = PlayerCosmetics.none(nebula);
+                    }
+                    cache.remember(id.toString(), cosmetics);
+                }
+            }
+            nextResolveAt = System.currentTimeMillis() + RESOLVE_SPACING_MS;
+        } catch (CosmeticsException error) {
+            long wait = error.retryAfterMs() > 0L ? error.retryAfterMs() : FAILURE_SPACING_MS;
+            nextResolveAt = System.currentTimeMillis() + wait;
+            Log.warn("[nebula] cosmetics: {} (the next attempt is in {} s)",
+                    error.getMessage(), Long.valueOf(wait / 1000L));
+        }
+    }
+
+    private void restore(AbstractClientPlayer player) {
+        UUID id = player.getUniqueID();
+        if (applied.remove(id) != null) {
+            applier.restore(player);
+        }
+    }
+
+    private void restoreAll() {
+        if (applied.isEmpty()) {
+            return;
+        }
+        List<Applied> entries = new ArrayList<Applied>(applied.values());
+        applied.clear();
+        for (Applied entry : entries) {
+            applier.restore(entry.player);
+        }
+    }
+
+    /** One player this mod replaced the game's skin for, and the answer's version. */
+    private static final class Applied {
+
+        private final AbstractClientPlayer player;
+        private final String version;
+
+        private Applied(AbstractClientPlayer player, String version) {
+            this.player = player;
+            this.version = version;
+        }
+    }
+}
