@@ -72,7 +72,12 @@ The first lines of a session that works:
 [nebula] cosmetics: the local player is 069a79f4-44e9-4726-a5be-fca90e38aaf5
 ```
 
-The first is the mod naming the game's three fields **it found**. A session
+The names in the first two lines are the game's own: in a development client
+(`gradle runClient`) they read as above, and in an installed jar they are the
+game's internal names (`field_…`, `func_…`). What matters is that the line is
+there and names three fields and a getter, not their spelling.
+
+The first line is the mod naming the game's three fields **it found**. A session
 without it, or with `… was not found`, drew the game's own skins and nothing
 else: that is the intended fallback, not a crash. Include these lines in any
 report.
