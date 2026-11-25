@@ -161,27 +161,35 @@ public final class CosmeticsManager implements ImageSource {
 
     /** Remembers the players of this tick, and forgets the ones who left. */
     private void remember(List<AbstractClientPlayer> players) {
-        Set<UUID> present = new HashSet<UUID>();
         List<UUID> current = new ArrayList<UUID>(players.size());
+        Map<UUID, Object> now = new HashMap<UUID, Object>();
         for (AbstractClientPlayer player : players) {
             UUID id = player.getUniqueID();
-            present.add(id);
             current.add(id);
+            now.put(id, player);
         }
         wanted = current;
 
-        List<UUID> gone = new ArrayList<UUID>();
-        for (UUID id : applied.keySet()) {
-            if (!present.contains(id)) {
-                gone.add(id);
-            }
+        // A player who left the world, and a player object the game made again
+        // for the same identity, are both forgotten: what was applied belongs
+        // to the object that is gone, and a new object starts from the game's
+        // own values rather than from another world's.
+        Map<UUID, Object> recorded = new HashMap<UUID, Object>(applied.size());
+        for (Map.Entry<UUID, Applied> entry : applied.entrySet()) {
+            recorded.put(entry.getKey(), entry.getValue().player);
         }
-        for (UUID id : gone) {
+        for (UUID id : Retention.stale(recorded, now)) {
             applied.remove(id);
             applier.forget(id);
         }
 
-        selfMinecraft = mc.thePlayer == null ? "" : mc.thePlayer.getUniqueID().toString();
+        String self = mc.thePlayer == null ? "" : mc.thePlayer.getUniqueID().toString();
+        if (!self.equals(selfMinecraft)) {
+            selfMinecraft = self;
+            if (!self.isEmpty()) {
+                Log.info("[nebula] cosmetics: the local player is {}", self);
+            }
+        }
         selfNebula = settings.nebulaUuid();
     }
 
@@ -234,6 +242,11 @@ public final class CosmeticsManager implements ImageSource {
             if (entry == null || entry.player != player || !entry.version.equals(data.version())
                     || !same(entry.skinSha, skinSha) || !same(entry.capeSha, capeSha)) {
                 applied.put(id, new Applied(player, data.version(), skinSha, capeSha));
+                Log.info("[nebula] cosmetics: drawing {} for {} (model: {})",
+                        skinSha != null && capeSha != null ? "a skin and a cape"
+                                : (skinSha != null ? "a skin" : "a cape"),
+                        id,
+                        model == null ? "the game's own" : model);
             }
         }
     }

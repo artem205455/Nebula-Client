@@ -73,6 +73,12 @@ public final class SkinApplier {
     private Field infoField;
     private boolean infoFieldSearched;
 
+    /** Which of the game's constructors was used, said once. */
+    private static String constructorName = "";
+
+    /** Whether a failure to make an entry was already explained. */
+    private static boolean createFailed;
+
     /**
      * Asks the game to draw this skin, this cape and this model for one
      * player, and puts the game's own value back for whatever this answer no
@@ -177,6 +183,8 @@ public final class SkinApplier {
                 try {
                     if (infoField.get(player) == original.made) {
                         infoField.set(player, null);
+                        Log.info("[nebula] cosmetics: the made tab-list entry of {} was removed",
+                                player.getUniqueID());
                     }
                 } catch (Exception error) {
                     Log.error("[nebula] cosmetics: the made tab-list entry could not be removed",
@@ -202,6 +210,8 @@ public final class SkinApplier {
             if (capeField != null && original.capeWritten) {
                 capeField.set(info, original.cape);
             }
+            Log.info("[nebula] cosmetics: the game's own cosmetics are put back for {}",
+                    player.getUniqueID());
         } catch (Exception error) {
             Log.error("[nebula] cosmetics: the game's own skin could not be put back", error);
         }
@@ -235,6 +245,8 @@ public final class SkinApplier {
                     return null;
                 }
                 infoMethod = method;
+                Log.info("[nebula] cosmetics: the game's tab-list entry is read through {}",
+                        method.getName());
             }
             return (NetworkPlayerInfo) method.invoke(player);
         } catch (Exception error) {
@@ -285,6 +297,8 @@ public final class SkinApplier {
         }
         try {
             infoField.set(player, info);
+            Log.info("[nebula] cosmetics: the game had no tab-list entry for {}, so one was made",
+                    player.getUniqueID());
             return info;
         } catch (Exception error) {
             Log.error("[nebula] cosmetics: the game refused a made tab-list entry", error);
@@ -303,21 +317,40 @@ public final class SkinApplier {
      */
     private static NetworkPlayerInfo create(AbstractClientPlayer player) {
         NetworkPlayerInfo info = construct(EntityPlayer.class, player);
-        if (info == null) {
+        if (info != null) {
+            noteConstructor("NetworkPlayerInfo(EntityPlayer)");
+        } else {
             info = construct(GameProfile.class, player.getGameProfile());
+            if (info != null) {
+                noteConstructor("NetworkPlayerInfo(GameProfile)");
+            }
         }
         if (info == null) {
-            Log.warn("[nebula] cosmetics: the game's tab-list entry could not be made;"
-                    + " a local player keeps the game's own skin");
+            if (!createFailed) {
+                createFailed = true;
+                Log.warn("[nebula] cosmetics: the game's tab-list entry could not be made;"
+                        + " a local player keeps the game's own skin");
+            }
             return null;
         }
         GameProfile profile = info.getGameProfile();
         if (profile == null || !player.getUniqueID().equals(profile.getId())) {
-            Log.warn("[nebula] cosmetics: a made tab-list entry names another profile;"
-                    + " a local player keeps the game's own skin");
+            if (!createFailed) {
+                createFailed = true;
+                Log.warn("[nebula] cosmetics: a made tab-list entry names another profile;"
+                        + " a local player keeps the game's own skin");
+            }
             return null;
         }
         return info;
+    }
+
+    /** Says once which of the game's two ways this build can make an entry with. */
+    private static void noteConstructor(String name) {
+        if (!name.equals(constructorName)) {
+            constructorName = name;
+            Log.info("[nebula] cosmetics: the tab-list entry is made with {}", name);
+        }
     }
 
     private static NetworkPlayerInfo construct(Class<?> argument, Object value) {

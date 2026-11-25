@@ -250,6 +250,8 @@ public final class CosmeticsTextures {
         }
         try {
             mc.getTextureManager().deleteTexture(location);
+            Log.info("[nebula] cosmetics: a texture was released ({} kept)",
+                    Integer.valueOf(loaded.size()));
         } catch (Throwable error) {
             // A texture the driver refuses to release is the only thing lost:
             // the digest is forgotten here, and the game draws what it drew.

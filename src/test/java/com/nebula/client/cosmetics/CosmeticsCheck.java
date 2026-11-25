@@ -5,6 +5,10 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * What the build can check about the cosmetics package without the game.
@@ -48,7 +52,38 @@ public final class CosmeticsCheck {
         checkTheArmAndTheLegMoveToTheBottom();
         checkTheRestOfTheWidenedSkinIsEmpty();
         checkTheGameHasWhatTheApplierFinds();
+        checkTheRetentionForgetsWhatTheGameReplaced();
         System.out.println("nebula: " + checks + " cosmetics checks passed");
+    }
+
+    /**
+     * The cleanup the manager does every tick: a player who left the world is
+     * forgotten, and so is one whose object the game made again for the same
+     * identity — the record belongs to the object that is gone.
+     */
+    private static void checkTheRetentionForgetsWhatTheGameReplaced() {
+        UUID left = UUID.fromString("00000000-0000-4000-8000-000000000001");
+        UUID replaced = UUID.fromString("00000000-0000-4000-8000-000000000002");
+        UUID kept = UUID.fromString("00000000-0000-4000-8000-000000000003");
+        Object oldObject = new Object();
+        Object newObject = new Object();
+
+        Map<UUID, Object> recorded = new HashMap<UUID, Object>();
+        recorded.put(left, oldObject);
+        recorded.put(replaced, oldObject);
+        recorded.put(kept, newObject);
+
+        Map<UUID, Object> now = new HashMap<UUID, Object>();
+        now.put(replaced, newObject);
+        now.put(kept, newObject);
+
+        List<UUID> stale = Retention.stale(recorded, now);
+        equal("the player who left", true, stale.contains(left));
+        equal("the player the game made again", true, stale.contains(replaced));
+        equal("the player who is still here", false, stale.contains(kept));
+        equal("the number of forgotten players", 2, stale.size());
+        equal("an empty record keeps nothing", 0, Retention.stale(
+                new HashMap<UUID, Object>(), now).size());
     }
 
     /** §5 of the contract: one batch carries at most 64 UUIDs. */
