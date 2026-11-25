@@ -162,6 +162,9 @@ The in-game smoke test is manual and written down step by step in
 ClickGUI, `RCONTROL` for the HUD editor, and a relaunch to prove settings survive.
 Nothing here claims a passing run of it.
 
+The cosmetics have their own table, because they are the one thing that needs a
+second account and a server: [docs/MANUAL-TESTING.md](docs/MANUAL-TESTING.md).
+
 
 ## License
 

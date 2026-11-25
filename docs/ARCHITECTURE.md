@@ -129,7 +129,18 @@ The second half is the game: `SkinApplier` finds the fields the game reads a
 skin from — by what the game's own getters answer, not by name, because a
 release jar's names are not these — remembers what they held, and writes ours.
 `CosmeticsManager` decides who is a Nebula user and what to draw, and puts the
-game's values back when the answer says there is nothing of ours.
+game's values back when the answer says there is nothing of ours — including a
+cape or a skin the service stopped carrying.
+
+The local player in a single player world is the one player the game does not
+track: it has no tab-list entry, so there is no field for the game to read a
+skin from. `SkinApplier` makes that entry for it, and taking it away again is
+what a restore is — the game is then exactly where it was. Every other player
+is left alone unless this service has something to draw for them.
+
+Nothing grows without a bound: a digest that is already registered is never
+registered again, and the textures the game stopped drawing are released, oldest
+first, once the cache is over 192.
 
 A batch is a minute's budget on the server (§5 of the contract), so a round is
 paced at one a minute and the game draws the cached answer in between. That is

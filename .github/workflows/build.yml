@@ -107,3 +107,9 @@ jobs:
       # keeps the failure readable when someone bumps only one of the two places.
       - name: Version agreement
         run: gradle checkBrandVersion --no-daemon --console=plain
+
+      # The cosmetics logic that runs without the game: a legacy 64x32 skin is
+      # widened to the 64x64 shape the game draws, and one batch carries at
+      # most the contract's 64 UUIDs.
+      - name: Cosmetics checks
+        run: gradle nebulaCosmeticsCheck --no-daemon --console=plain

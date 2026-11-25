@@ -1,6 +1,8 @@
 package com.nebula.client.cosmetics;
 
+import com.mojang.authlib.GameProfile;
 import com.nebula.client.core.Log;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -11,6 +13,7 @@ import java.util.Map;
 import java.util.UUID;
 import net.minecraft.client.entity.AbstractClientPlayer;
 import net.minecraft.client.network.NetworkPlayerInfo;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.ResourceLocation;
 
 /**
@@ -28,9 +31,16 @@ import net.minecraft.util.ResourceLocation;
  * <p>Two rules keep the game's own rendering intact. The first is that a value
  * the game already shows is remembered before it is replaced ({@link Original}),
  * so a player who is no longer a Nebula user — or a link that is gone — gets
- * the game's own skin back instead of a stale one. The second is that a cape is
- * written only when this service has one for the player: a Mojang cape is the
- * game's own, and this mod never removes it.</p>
+ * the game's own skin back instead of a stale one, and a cape or a skin that
+ * the service stopped carrying is put back the moment the answer says so. The
+ * second is that a cape is written only when this service has one for the
+ * player: a Mojang cape is the game's own, and this mod never removes it.</p>
+ *
+ * <p>The local player in a single player world is the one player the game does
+ * not track: it has no entry in the tab list, so there is no field for the
+ * game to read a skin from. Such an entry is made for it here
+ * ({@link #install}), and taking it away again is what a restore is — the game
+ * is then exactly where it was.</p>
  *
  * <p>A write the game refuses switches this class off for the rest of the
  * session: one refused field must not be retried twenty times a second, and
@@ -51,17 +61,39 @@ public final class SkinApplier {
     private static Method infoMethod;
     private static boolean infoSearched;
 
+    /** The player's own tab-list field, found once, and whether it was looked for. */
+    private Field infoField;
+    private boolean infoFieldSearched;
+
     /**
      * Asks the game to draw this skin, this cape and this model for one
-     * player. A null skin keeps the game's own, and a null cape keeps it too.
+     * player, and puts the game's own value back for whatever this answer no
+     * longer carries — a cape cleared on the service, or a skin removed.
+     *
+     * <p>A player the game does not track, which is the local player in a
+     * single player world, gets an entry of its own here
+     * ({@link #install}): without one there is no field for the game to read a
+     * skin from.</p>
      */
     public boolean apply(AbstractClientPlayer player, ResourceLocation skin,
             ResourceLocation cape, String type) {
-        if (player == null || (skin == null && cape == null)) {
+        if (player == null) {
+            return false;
+        }
+        if (skin == null && cape == null) {
+            restore(player);
             return false;
         }
         NetworkPlayerInfo info = info(player);
-        if (info == null || !identify(info)) {
+        boolean created = false;
+        if (info == null) {
+            info = install(player);
+            if (info == null) {
+                return false;
+            }
+            created = true;
+        }
+        if (!identify(info)) {
             return false;
         }
         UUID id = player.getUniqueID();
@@ -70,18 +102,32 @@ public final class SkinApplier {
             if (original == null) {
                 original = new Original((ResourceLocation) skinField.get(info),
                         capeField == null ? null : (ResourceLocation) capeField.get(info),
-                        typeField == null ? null : (String) typeField.get(info));
+                        typeField == null ? null : (String) typeField.get(info), created);
                 originals.put(id, original);
             }
             if (skin != null) {
                 skinField.set(info, skin);
-            }
-            if (type != null && typeField != null) {
-                typeField.set(info, type);
+                original.skinWritten = true;
+                if (type != null && typeField != null) {
+                    typeField.set(info, type);
+                }
+            } else if (original.skinWritten) {
+                // The service has no skin for this player any more: the game's
+                // own comes back, with the model it had.
+                skinField.set(info, original.skin);
+                if (typeField != null && original.type != null) {
+                    typeField.set(info, original.type);
+                }
+                original.skinWritten = false;
             }
             if (cape != null && capeField != null) {
                 capeField.set(info, cape);
                 original.capeWritten = true;
+            } else if (cape == null && capeField != null && original.capeWritten) {
+                // A cape that was cleared on the service is the player's own
+                // again: a Mojang cape is not this mod's to remove.
+                capeField.set(info, original.cape);
+                original.capeWritten = false;
             }
             return true;
         } catch (Exception error) {
@@ -95,11 +141,27 @@ public final class SkinApplier {
 
     /** Puts back what the game showed before this mod replaced it. */
     public void restore(AbstractClientPlayer player) {
-        if (player == null || !usable) {
+        if (player == null) {
             return;
         }
         Original original = originals.remove(player.getUniqueID());
         if (original == null) {
+            return;
+        }
+        if (original.created) {
+            // This mod made the entry the game did not have, so taking it away
+            // again is exactly the state the game was in.
+            if (infoField != null) {
+                try {
+                    infoField.set(player, null);
+                } catch (Exception error) {
+                    Log.error("[nebula] cosmetics: the made tab-list entry could not be removed",
+                            error);
+                }
+            }
+            return;
+        }
+        if (!usable) {
             return;
         }
         NetworkPlayerInfo info = info(player);
@@ -107,7 +169,9 @@ public final class SkinApplier {
             return;
         }
         try {
-            skinField.set(info, original.skin);
+            if (original.skinWritten) {
+                skinField.set(info, original.skin);
+            }
             if (typeField != null && original.type != null) {
                 typeField.set(info, original.type);
             }
@@ -165,6 +229,75 @@ public final class SkinApplier {
                 }
                 method.setAccessible(true);
                 return method;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Makes the tab-list entry the game did not: the local player in a single
+     * player world has none, and a player without one has no field for the
+     * game to read a skin from. The entry holds nothing of the game's own
+     * skin, so the first call that reads it starts the game's own load, which
+     * this mod then overwrites with the answer it holds.
+     */
+    private NetworkPlayerInfo install(AbstractClientPlayer player) {
+        if (infoField == null && !infoFieldSearched) {
+            infoFieldSearched = true;
+            infoField = findInfoField(player.getClass());
+        }
+        if (infoField == null) {
+            Log.warn("[nebula] cosmetics: the game's tab-list field was not found;"
+                    + " a local player keeps the game's own skin");
+            return null;
+        }
+        NetworkPlayerInfo info = create(player);
+        if (info == null) {
+            return null;
+        }
+        try {
+            infoField.set(player, info);
+            return info;
+        } catch (Exception error) {
+            Log.error("[nebula] cosmetics: the game refused a made tab-list entry", error);
+            return null;
+        }
+    }
+
+    /**
+     * One tab-list entry for a player the game does not track, made with
+     * whichever of the game's two ways this build can reach. Both are tried
+     * because neither name is this source's in a release jar.
+     */
+    private static NetworkPlayerInfo create(AbstractClientPlayer player) {
+        try {
+            Constructor<NetworkPlayerInfo> constructor =
+                    NetworkPlayerInfo.class.getDeclaredConstructor(GameProfile.class);
+            constructor.setAccessible(true);
+            return constructor.newInstance(player.getGameProfile());
+        } catch (Exception withoutProfile) {
+            try {
+                Constructor<NetworkPlayerInfo> constructor =
+                        NetworkPlayerInfo.class.getDeclaredConstructor(EntityPlayer.class);
+                constructor.setAccessible(true);
+                return constructor.newInstance(player);
+            } catch (Exception withoutPlayer) {
+                Log.warn("[nebula] cosmetics: the game's tab-list entry could not be made");
+                return null;
+            }
+        }
+    }
+
+    private static Field findInfoField(Class<?> type) {
+        for (Class<?> current = type; current != null && current != Object.class;
+                current = current.getSuperclass()) {
+            for (Field field : current.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers())
+                        || field.getType() != NetworkPlayerInfo.class) {
+                    continue;
+                }
+                field.setAccessible(true);
+                return field;
             }
         }
         return null;
@@ -240,12 +373,16 @@ public final class SkinApplier {
         private final ResourceLocation skin;
         private final ResourceLocation cape;
         private final String type;
+        /** True when this mod made the tab-list entry the game did not have. */
+        private final boolean created;
+        private boolean skinWritten;
         private boolean capeWritten;
 
-        private Original(ResourceLocation skin, ResourceLocation cape, String type) {
+        private Original(ResourceLocation skin, ResourceLocation cape, String type, boolean created) {
             this.skin = skin;
             this.cape = cape;
             this.type = type;
+            this.created = created;
         }
     }
 }

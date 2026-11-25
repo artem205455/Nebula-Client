@@ -6,10 +6,13 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -31,9 +34,16 @@ import net.minecraft.util.ResourceLocation;
  * {@link #poll()}: a {@code DynamicTexture} asks the graphics driver for a
  * texture name, which is the one call that must not happen on a worker.</p>
  *
- * <p>A legacy skin (64×32) is widened to 64×64 before the game sees it, with
- * the arm and the leg the modern layout keeps at the bottom. A cape stays
- * 64×32, which is the shape the game's own capes have.</p>
+ * <p>A legacy skin (64×32) is widened to 64×64 before the game sees it
+ * ({@link LegacySkin}), with the arm and the leg the modern layout keeps at
+ * the bottom. A cape stays 64×32, which is the shape the game's own capes
+ * have.</p>
+ *
+ * <p>Nothing grows without a bound: {@link #retain(Set)} is called by the
+ * manager with the digests the game is drawing now, and the textures that are
+ * not among them are deleted — oldest first — once the cache holds more than
+ * its limit. A digest that was already registered is never registered again,
+ * which is what would leak a texture per tick.</p>
  *
  * <p>A failure is remembered for five minutes, so an address that does not
  * answer is not asked for every tick: the game keeps drawing what it drew, and
@@ -41,10 +51,12 @@ import net.minecraft.util.ResourceLocation;
  */
 public final class CosmeticsTextures {
 
-    /** The side of one image, and the two heights (§4 of the contract). */
-    private static final int SIDE = 64;
-    private static final int LEGACY_HEIGHT = 32;
+    /** The side of one image, and the height of a cape (§4 of the contract). */
+    private static final int SIDE = LegacySkin.SIDE;
     private static final int CAPE_HEIGHT = 32;
+
+    /** How many textures are kept: beyond this, the ones not drawn are deleted. */
+    private static final int MAX_TEXTURES = 192;
 
     private static final long RETRY_MS = 5 * 60 * 1000L;
 
@@ -57,6 +69,9 @@ public final class CosmeticsTextures {
 
     /** Registered textures, by digest. Only the game thread reads this map. */
     private final Map<String, ResourceLocation> loaded = new HashMap<String, ResourceLocation>();
+
+    /** When each texture was last drawn, by digest. Only the game thread. */
+    private final Map<String, Long> usedAt = new HashMap<String, Long>();
 
     /** Decoded images waiting for the game thread, written by the worker. */
     private final Map<String, BufferedImage> decoded = new HashMap<String, BufferedImage>();
@@ -126,8 +141,8 @@ public final class CosmeticsTextures {
                 throw new IOException("the image could not be decoded");
             }
             BufferedImage ready = image;
-            if (!cape && image.getWidth() == SIDE && image.getHeight() == LEGACY_HEIGHT) {
-                ready = widen(image);
+            if (!cape && LegacySkin.needsWidening(image.getWidth(), image.getHeight())) {
+                ready = LegacySkin.widen(image);
             }
             boolean shape = ready.getWidth() == SIDE
                     && (cape ? ready.getHeight() == CAPE_HEIGHT : ready.getHeight() == SIDE);
@@ -170,7 +185,66 @@ public final class CosmeticsTextures {
         }
     }
 
+    /**
+     * Keeps the textures the game is drawing now and deletes the rest once the
+     * cache is over its limit, oldest first. It is called once per tick, on the
+     * game thread, with the digests the manager just applied.
+     */
+    public void retain(Set<String> inUse) {
+        long now = System.currentTimeMillis();
+        if (inUse != null) {
+            for (String sha : inUse) {
+                if (sha != null && loaded.containsKey(sha)) {
+                    usedAt.put(sha, Long.valueOf(now));
+                }
+            }
+        }
+        if (loaded.size() <= MAX_TEXTURES) {
+            return;
+        }
+        List<String> unused = new ArrayList<String>();
+        for (String sha : loaded.keySet()) {
+            if (inUse == null || !inUse.contains(sha)) {
+                unused.add(sha);
+            }
+        }
+        Collections.sort(unused, new Comparator<String>() {
+            @Override
+            public int compare(String left, String right) {
+                return Long.valueOf(ageOf(left)).compareTo(Long.valueOf(ageOf(right)));
+            }
+        });
+        int remove = loaded.size() - MAX_TEXTURES;
+        for (int index = 0; index < unused.size() && index < remove; index++) {
+            drop(unused.get(index));
+        }
+    }
+
+    private long ageOf(String sha256) {
+        Long used = usedAt.get(sha256);
+        return used == null ? 0L : used.longValue();
+    }
+
+    /** Deletes one texture the game is not drawing, and forgets it. */
+    private void drop(String sha256) {
+        ResourceLocation location = loaded.remove(sha256);
+        usedAt.remove(sha256);
+        if (location == null) {
+            return;
+        }
+        try {
+            mc.getTextureManager().deleteTexture(location);
+        } catch (Throwable error) {
+            // A texture the driver refuses to release is the only thing lost:
+            // the digest is forgotten here, and the game draws what it drew.
+            Log.warn("[nebula] cosmetics: a texture could not be released: {}", sha256);
+        }
+    }
+
     private void register(String sha256, BufferedImage image) {
+        if (loaded.containsKey(sha256)) {
+            return;
+        }
         try {
             int width = image.getWidth();
             int height = image.getHeight();
@@ -181,26 +255,11 @@ public final class CosmeticsTextures {
             ResourceLocation location = new ResourceLocation(Brand.MOD_ID, "skins/" + sha256);
             mc.getTextureManager().loadTexture(location, texture);
             loaded.put(sha256, location);
+            usedAt.put(sha256, Long.valueOf(System.currentTimeMillis()));
         } catch (Throwable error) {
             // A texture the driver refuses is not a reason to close the game:
             // the player keeps what the game draws.
             Log.error("[nebula] cosmetics: a texture could not be registered", error);
         }
-    }
-
-    /**
-     * Widens a legacy 64×32 skin to 64×64. The arm and the leg are the two
-     * regions the modern layout keeps at the bottom of the image, and the rest
-     * of the new image stays transparent.
-     */
-    private static BufferedImage widen(BufferedImage legacy) {
-        BufferedImage modern = new BufferedImage(SIDE, SIDE, BufferedImage.TYPE_INT_ARGB);
-        int[] top = legacy.getRGB(0, 0, SIDE, LEGACY_HEIGHT, null, 0, SIDE);
-        modern.setRGB(0, 0, SIDE, LEGACY_HEIGHT, top, 0, SIDE);
-        int[] leg = legacy.getRGB(0, 16, 16, 16, null, 0, 16);
-        modern.setRGB(16, 48, 16, 16, leg, 0, 16);
-        int[] arm = legacy.getRGB(40, 16, 16, 16, null, 0, 16);
-        modern.setRGB(32, 48, 16, 16, arm, 0, 16);
-        return modern;
     }
 }

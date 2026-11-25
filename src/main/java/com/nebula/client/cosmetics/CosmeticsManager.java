@@ -108,10 +108,15 @@ public final class CosmeticsManager implements ImageSource {
     }
 
     /**
-     * The players in the world, at most one batch of them. The list is the
-     * game's own and it is read defensively: it is the main thread's copy of
-     * what the server sent, and a player who left between two reads is simply
-     * not seen.
+     * The players in the world, at most one batch of them, and the local
+     * player. The list is the game's own and it is read defensively: it is the
+     * main thread's copy of what the server sent, and a player who left
+     * between two reads is simply not seen.
+     *
+     * <p>The local player is in that list in a joined world, and it is added
+     * here for the one case it is not: the tab list is the server's, and the
+     * client's own skin must not depend on it. It is added by UUID, so it is
+     * never asked for twice.</p>
      */
     private List<AbstractClientPlayer> players() {
         List<AbstractClientPlayer> players = new ArrayList<AbstractClientPlayer>();
@@ -132,6 +137,20 @@ public final class CosmeticsManager implements ImageSource {
             // The list changed while it was read: what was read is enough for
             // one tick, and the next tick reads it again.
             Log.warn("[nebula] cosmetics: the player list changed while it was read");
+        }
+        EntityPlayer self = mc.thePlayer;
+        if (self instanceof AbstractClientPlayer && players.size() < CosmeticsApi.MAX_UUIDS) {
+            UUID id = self.getUniqueID();
+            boolean present = false;
+            for (AbstractClientPlayer player : players) {
+                if (id.equals(player.getUniqueID())) {
+                    present = true;
+                    break;
+                }
+            }
+            if (!present) {
+                players.add((AbstractClientPlayer) self);
+            }
         }
         return players;
     }
@@ -165,6 +184,7 @@ public final class CosmeticsManager implements ImageSource {
     /** Asks the game to draw what is known, and asks for the images of what is not. */
     private void apply(List<AbstractClientPlayer> players) {
         int requested = 0;
+        Set<String> inUse = new HashSet<String>();
         for (AbstractClientPlayer player : players) {
             UUID id = player.getUniqueID();
             PlayerCosmetics data = cache.player(id.toString());
@@ -177,35 +197,44 @@ public final class CosmeticsManager implements ImageSource {
                 restore(player);
                 continue;
             }
+            PlayerCosmetics.Image skinImage = data.skin();
+            PlayerCosmetics.Image capeImage = data.cape();
             ResourceLocation skin = null;
             ResourceLocation cape = null;
-            if (data.skin() != null) {
-                PlayerCosmetics.Image image = data.skin();
-                skin = textures.location(image.sha256());
+            if (skinImage != null) {
+                skin = textures.location(skinImage.sha256());
                 if (skin == null && requested < MAX_TEXTURES_PER_TICK) {
-                    textures.request(image.sha256(), image.url(), false);
+                    textures.request(skinImage.sha256(), skinImage.url(), false);
                     requested++;
                 }
             }
-            if (data.cape() != null) {
-                PlayerCosmetics.Image image = data.cape();
-                cape = textures.location(image.sha256());
+            if (capeImage != null) {
+                cape = textures.location(capeImage.sha256());
                 if (cape == null && requested < MAX_TEXTURES_PER_TICK) {
-                    textures.request(image.sha256(), image.url(), true);
+                    textures.request(capeImage.sha256(), capeImage.url(), true);
                     requested++;
                 }
             }
             if (skin == null && cape == null) {
                 continue;
             }
-            String model = data.skin() == null ? null : (data.skin().slim() ? "slim" : "default");
+            String model = skinImage == null ? null : (skinImage.slim() ? "slim" : "default");
             if (applier.apply(player, skin, cape, model)) {
                 Applied entry = applied.get(id);
                 if (entry == null || !entry.version.equals(data.version())) {
                     applied.put(id, new Applied(player, data.version()));
                 }
+                if (skin != null && skinImage != null) {
+                    inUse.add(skinImage.sha256());
+                }
+                if (cape != null && capeImage != null) {
+                    inUse.add(capeImage.sha256());
+                }
             }
         }
+        // The textures the game is drawing now stay; the ones it stopped
+        // drawing are released once the cache is over its own bound.
+        textures.retain(inUse);
     }
 
     /** Hands one round to the worker when something is unknown and a minute has passed. */
