@@ -210,11 +210,17 @@ public final class CosmeticsApi {
                 Answer answer = exchange("POST", base + path, body.getBytes(UTF8),
                         MAX_ANSWER_BYTES);
                 if (answer.status == 200) {
-                    JsonElement parsed = new JsonParser().parse(new String(answer.body, UTF8));
-                    if (!parsed.isJsonObject()) {
-                        throw unexpected("the answer is not an object: " + path);
+                    try {
+                        JsonElement parsed = new JsonParser().parse(new String(answer.body, UTF8));
+                        if (!parsed.isJsonObject()) {
+                            throw unexpected("the answer is not an object: " + path);
+                        }
+                        return parsed.getAsJsonObject();
+                    } catch (RuntimeException broken) {
+                        // A page that answered instead of JSON is a refused
+                        // answer, not a crash of the worker.
+                        throw unexpected("the answer is not JSON: " + path);
                     }
-                    return parsed.getAsJsonObject();
                 }
                 if (answer.status >= 500) {
                     if (attempt < ATTEMPTS) {
