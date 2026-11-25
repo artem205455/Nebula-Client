@@ -102,7 +102,8 @@ public final class SkinApplier {
             if (original == null) {
                 original = new Original((ResourceLocation) skinField.get(info),
                         capeField == null ? null : (ResourceLocation) capeField.get(info),
-                        typeField == null ? null : (String) typeField.get(info), created);
+                        typeField == null ? null : (String) typeField.get(info),
+                        created ? info : null);
                 originals.put(id, original);
             }
             if (skin != null) {
@@ -148,12 +149,16 @@ public final class SkinApplier {
         if (original == null) {
             return;
         }
-        if (original.created) {
+        if (original.made != null) {
             // This mod made the entry the game did not have, so taking it away
-            // again is exactly the state the game was in.
+            // again is exactly the state the game was in — and only while the
+            // game has not put an entry of its own there in the meantime, which
+            // is what joining a server does.
             if (infoField != null) {
                 try {
-                    infoField.set(player, null);
+                    if (infoField.get(player) == original.made) {
+                        infoField.set(player, null);
+                    }
                 } catch (Exception error) {
                     Log.error("[nebula] cosmetics: the made tab-list entry could not be removed",
                             error);
@@ -242,13 +247,17 @@ public final class SkinApplier {
      * this mod then overwrites with the answer it holds.
      */
     private NetworkPlayerInfo install(AbstractClientPlayer player) {
-        if (infoField == null && !infoFieldSearched) {
+        if (!infoFieldSearched) {
             infoFieldSearched = true;
             infoField = findInfoField(player.getClass());
+            if (infoField == null) {
+                // One line for the session, not one per tick: a field that is
+                // not there is not going to appear.
+                Log.warn("[nebula] cosmetics: the game's tab-list field was not found;"
+                        + " a local player keeps the game's own skin");
+            }
         }
         if (infoField == null) {
-            Log.warn("[nebula] cosmetics: the game's tab-list field was not found;"
-                    + " a local player keeps the game's own skin");
             return null;
         }
         NetworkPlayerInfo info = create(player);
@@ -373,16 +382,17 @@ public final class SkinApplier {
         private final ResourceLocation skin;
         private final ResourceLocation cape;
         private final String type;
-        /** True when this mod made the tab-list entry the game did not have. */
-        private final boolean created;
+        /** This mod's own tab-list entry, or null when the game had one. */
+        private final NetworkPlayerInfo made;
         private boolean skinWritten;
         private boolean capeWritten;
 
-        private Original(ResourceLocation skin, ResourceLocation cape, String type, boolean created) {
+        private Original(ResourceLocation skin, ResourceLocation cape, String type,
+                NetworkPlayerInfo made) {
             this.skin = skin;
             this.cape = cape;
             this.type = type;
-            this.created = created;
+            this.made = made;
         }
     }
 }
