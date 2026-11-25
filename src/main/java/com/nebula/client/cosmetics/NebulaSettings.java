@@ -29,8 +29,9 @@ import java.util.UUID;
  * loop.</p>
  *
  * <p>The file is re-read when its timestamp changes, so a link that finishes
- * while the game runs takes effect without a restart. The read is one
- * {@code lastModified} call per tick; the parse happens only on a change.</p>
+ * while the game runs takes effect without a restart. The check is one
+ * {@code isFile} and one {@code lastModified} per tick, and the parse happens
+ * only on a change.</p>
  */
 public final class NebulaSettings {
 
