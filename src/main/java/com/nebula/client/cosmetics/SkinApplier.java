@@ -2,6 +2,7 @@ package com.nebula.client.cosmetics;
 
 import com.nebula.client.core.Log;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -45,6 +46,10 @@ public final class SkinApplier {
 
     private boolean searched;
     private boolean usable;
+
+    /** The game's tab-list getter, found once, and whether it was looked for. */
+    private static Method infoMethod;
+    private static boolean infoSearched;
 
     /**
      * Asks the game to draw this skin, this cape and this model for one
@@ -119,14 +124,50 @@ public final class SkinApplier {
         originals.remove(player);
     }
 
+    /**
+     * The game's own tab-list entry for one player.
+     *
+     * <p>The game's getter is protected, and its name in a release jar is not
+     * the name this source has, so it is found by what it is: the one method
+     * of the player that takes nothing and answers an entry of the tab
+     * list.</p>
+     */
     private static NetworkPlayerInfo info(AbstractClientPlayer player) {
         try {
-            return player.getPlayerInfo();
-        } catch (RuntimeException error) {
-            // The game's own answer is the only one: a player without an entry
-            // in the tab list has nothing here to replace.
+            Method method = infoMethod;
+            if (method == null) {
+                if (infoSearched) {
+                    return null;
+                }
+                infoSearched = true;
+                method = findInfoMethod(player.getClass());
+                if (method == null) {
+                    Log.warn("[nebula] cosmetics: the game's tab-list entry was not found;"
+                            + " the game's own skins are drawn");
+                    return null;
+                }
+                infoMethod = method;
+            }
+            return (NetworkPlayerInfo) method.invoke(player);
+        } catch (Exception error) {
             return null;
         }
+    }
+
+    private static Method findInfoMethod(Class<?> type) {
+        for (Class<?> current = type; current != null && current != Object.class;
+                current = current.getSuperclass()) {
+            for (Method method : current.getDeclaredMethods()) {
+                if (Modifier.isStatic(method.getModifiers())
+                        || method.getParameterTypes().length != 0
+                        || method.getReturnType() != NetworkPlayerInfo.class) {
+                    continue;
+                }
+                method.setAccessible(true);
+                return method;
+            }
+        }
+        return null;
     }
 
     /**

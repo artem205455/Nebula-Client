@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import com.nebula.client.core.Brand;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -100,7 +101,7 @@ public final class CosmeticsApi {
         JsonObject request = new JsonObject();
         JsonArray uuids = new JsonArray();
         for (UUID uuid : asked) {
-            uuids.add(uuid.toString());
+            uuids.add(new JsonPrimitive(uuid.toString()));
         }
         request.add("minecraftUuids", uuids);
 
@@ -144,7 +145,7 @@ public final class CosmeticsApi {
         JsonObject request = new JsonObject();
         JsonArray uuids = new JsonArray();
         for (String uuid : asked) {
-            uuids.add(uuid);
+            uuids.add(new JsonPrimitive(uuid));
         }
         request.add("nebulaUuids", uuids);
 
