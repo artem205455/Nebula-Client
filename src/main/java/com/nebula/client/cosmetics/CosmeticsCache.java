@@ -13,6 +13,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
 
@@ -58,10 +59,23 @@ public final class CosmeticsCache {
     private final Map<String, Entry> entries = new HashMap<String, Entry>();
     private final Map<String, Link> links = new HashMap<String, Link>();
 
+    /** The clock, which the build check replaces so eviction needs no waiting. */
+    private final Clock clock;
+
     public CosmeticsCache(File directory) {
+        this(directory, new Clock() {
+            @Override
+            public long now() {
+                return System.currentTimeMillis();
+            }
+        });
+    }
+
+    CosmeticsCache(File directory, Clock clock) {
         this.directory = directory;
         this.playersDirectory = new File(directory, "players");
         this.texturesDirectory = new File(directory, "textures");
+        this.clock = clock;
     }
 
     public File directory() {
@@ -77,7 +91,7 @@ public final class CosmeticsCache {
         if (entry == null) {
             return null;
         }
-        if (System.currentTimeMillis() - entry.readAt > MEMORY_TTL_MS) {
+        if (clock.now() - entry.readAt > MEMORY_TTL_MS) {
             return null;
         }
         return entry.player;
@@ -92,7 +106,7 @@ public final class CosmeticsCache {
         if (link == null) {
             return null;
         }
-        if (System.currentTimeMillis() - link.readAt > DISK_TTL_MS) {
+        if (clock.now() - link.readAt > DISK_TTL_MS) {
             return null;
         }
         return link.nebulaUuid;
@@ -115,7 +129,7 @@ public final class CosmeticsCache {
             }
             JsonObject document = parsed.getAsJsonObject();
             long readAt = document.has("readAt") ? document.get("readAt").getAsLong() : 0L;
-            long now = System.currentTimeMillis();
+            long now = clock.now();
             if (readAt <= 0L || now - readAt > DISK_TTL_MS) {
                 return;
             }
@@ -143,7 +157,7 @@ public final class CosmeticsCache {
         if (minecraft == null || minecraft.isEmpty() || nebula == null || nebula.isEmpty()) {
             return;
         }
-        long now = System.currentTimeMillis();
+        long now = clock.now();
         String uuid = nebula.toLowerCase(Locale.ROOT);
         links.put(minecraft, new Link(uuid, now));
         write(minecraft, now, uuid, entries.get(minecraft));
@@ -154,7 +168,7 @@ public final class CosmeticsCache {
         if (minecraft == null || minecraft.isEmpty() || cosmetics == null) {
             return;
         }
-        long now = System.currentTimeMillis();
+        long now = clock.now();
         Entry entry = new Entry(cosmetics, now);
         entries.put(minecraft, entry);
         links.put(minecraft, new Link(cosmetics.nebulaUuid(), now));
@@ -198,6 +212,33 @@ public final class CosmeticsCache {
         File file = textureFile(sha256);
         if (file != null && file.isFile() && !file.delete()) {
             Log.warn("[nebula] cosmetics: {} could not be removed", file.getAbsolutePath());
+        }
+    }
+
+    /**
+     * Forgets entries that aged out of their own window.
+     *
+     * <p>The manager calls this once a tick. A player who left the world is
+     * still forgotten by the applier, but the cache itself was the one map
+     * that never let go: an evening on a busy server kept one entry per
+     * player ever seen for the life of the game. Only the age is used here,
+     * not the list of players in this tick: the worker can learn a link for
+     * a player who has not been applied yet, and removing by that list would
+     * drop the link before its answer arrives.</p>
+     */
+    public synchronized void retain() {
+        long now = clock.now();
+        Iterator<Map.Entry<String, Entry>> answers = entries.entrySet().iterator();
+        while (answers.hasNext()) {
+            if (now - answers.next().getValue().readAt > MEMORY_TTL_MS) {
+                answers.remove();
+            }
+        }
+        Iterator<Map.Entry<String, Link>> remembered = links.entrySet().iterator();
+        while (remembered.hasNext()) {
+            if (now - remembered.next().getValue().readAt > DISK_TTL_MS) {
+                remembered.remove();
+            }
         }
     }
 
@@ -304,5 +345,10 @@ public final class CosmeticsCache {
             this.nebulaUuid = nebulaUuid;
             this.readAt = readAt;
         }
+    }
+
+    /** The time this cache reads, so a check can advance it without sleeping. */
+    interface Clock {
+        long now();
     }
 }
