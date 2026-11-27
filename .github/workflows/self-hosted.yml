@@ -1,95 +1,118 @@
-name: CI on Windows (self-hosted)
+name: Nebula CI on Windows (self-hosted)
 
-# Opt-in CI for the Forge 1.8.9 mod on the owner's own Windows 11 machine.
+# Free CI on the owner's own Windows 11 x64 machine: no GitHub-hosted minutes,
+# no Docker, no WSL2, no virtual machine.
 #
-# This is additive: build.yml keeps both required check names (build, test) and
-# its Linux jobs. This workflow repeats those checks on Windows with the exact
-# same toolchain (JDK 8, Gradle 2.14.1), but starts only when a human presses
-# "Run workflow" in the Actions tab. Nothing runs on the PC by itself.
+# `concurrency` groups are scoped to ONE repository, so a group name shared with
+# the other Nebula repositories serializes nothing. The real cross-repository
+# mechanism is the named Windows Mutex `Global\NebulaSelfHostedCI`, taken by
+# `.github/scripts/nebula-ci-lock.ps1` below and released by `always()`. It is a
+# backstop: one runner also runs one job at a time.
 #
-# The global concurrency group nebula-self-hosted is shared with the other two
-# Nebula repositories. Only one heavy job from all three repos can run at a
-# time, which keeps the 8 GB machine from thrashing.
-
+# This repository is private, and a token scoped to it cannot check the other two
+# out, so this workflow tests this repository only. Nebula-Installer's
+# docs/SELF-HOSTED-CI.md has the full reasoning, the toolchain and the runner
+# setup.
+#
+# `workflow_dispatch` is only offered for a workflow on the default branch; the
+# `push` trigger on `ci/**` is what makes this file runnable before it is
+# merged. There is no `pull_request` trigger: a self-hosted runner must never
+# execute code from a fork.
 on:
   workflow_dispatch:
+    inputs:
+      checks:
+        description: "Which checks to run"
+        required: true
+        type: choice
+        default: all
+        options: [all, build, package]
+  push:
+    branches: ["ci/**"]
 
 permissions:
   contents: read
 
 concurrency:
-  group: nebula-self-hosted
+  group: ci-${{ github.repository }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  verify:
-    name: test and build (self-hosted Windows)
+  windows:
+    name: Client on Windows
     runs-on: [self-hosted, nebula-win11]
-    timeout-minutes: 120
+    # The lock is held for 90 minutes, so this job must end inside that window.
+    timeout-minutes: 70
+    env:
+      CHECKS: ${{ github.event_name == 'push' && 'all' || inputs.checks }}
+      # One Gradle daemon and a bounded heap: this machine has 8 GB in total.
+      GRADLE_OPTS: "-Xmx1536m"
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Check out this repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
-      # The runner guide pins JAVA_HOME_8_X64 and GRADLE_HOME to these exact
-      # versions. A wrong JDK is the most common cause of an unexplained 1.8.9
-      # build failure, so say which one is in use instead of guessing.
-      - name: Check the local toolchain
+      - name: Acquire the machine-wide build lock
+        shell: pwsh
+        run: ./.github/scripts/nebula-ci-lock.ps1 -Action acquire -Seconds 5400 -WaitSeconds 60
+
+      - name: Check the toolchain
         shell: pwsh
         run: |
-          $java = Get-Command java -ErrorAction SilentlyContinue
-          if (-not $java) { throw "java is not in PATH; install Temurin JDK 8" }
-          & java -version
-          $gradle = Get-Command gradle -ErrorAction SilentlyContinue
-          if (-not $gradle) { throw "gradle is not in PATH; install Gradle 2.14.1" }
-          & gradle --version
-          if ($env:JAVA_HOME -and $env:JAVA_HOME -notmatch '8') {
-            Write-Host "::warning::JAVA_HOME is $env:JAVA_HOME; this project needs JDK 8"
+          $ErrorActionPreference = 'Stop'
+          if (-not (Get-Command java -ErrorAction SilentlyContinue)) {
+            throw 'java is not on PATH; install Temurin JDK 8 (1.8.x)'
           }
+          if (-not (Get-Command gradle -ErrorAction SilentlyContinue)) {
+            throw 'gradle is not on PATH; install Gradle 2.14.1'
+          }
+          $javaPrinted = (& java -version 2>&1) -join "`n"
+          Write-Host $javaPrinted
+          # ForgeGradle 2.1 and the 1.8.9 mappings need exactly Java 8.
+          if ($javaPrinted -notmatch 'version "1\.8') {
+            throw 'this is not Java 8; Minecraft 1.8.9 cannot be built with another runtime'
+          }
+          $gradlePrinted = (& gradle --version 2>&1) -join "`n"
+          Write-Host $gradlePrinted
+          if ($gradlePrinted -notmatch 'Gradle 2\.14\.1') {
+            throw 'this is not Gradle 2.14.1; ForgeGradle 2.1 cannot run on another Gradle'
+          }
+          Get-Content gradle.properties | Select-String -Pattern 'nebula_version|minecraft_version|forge_full_version' | ForEach-Object { $_.Line }
 
-      # test job: the structural checks, the version agreement and the
-      # cosmetics checks. build.dependsOn nebulaCosmeticsCheck, so the gradle
-      # build step also runs them; keeping them explicit names each check on
-      # this workflow's timeline.
-      - name: Structural checks (test)
-        shell: pwsh
-        run: gradle nebulaVerify --no-daemon --console=plain
-        env:
-          GRADLE_OPTS: "-Xmx1536m"
-
-      - name: Version agreement (test)
-        shell: pwsh
-        run: gradle checkBrandVersion --no-daemon --console=plain
-        env:
-          GRADLE_OPTS: "-Xmx1536m"
-
-      - name: Cosmetics checks (test)
-        shell: pwsh
-        run: gradle nebulaCosmeticsCheck --no-daemon --console=plain
-        env:
-          GRADLE_OPTS: "-Xmx1536m"
-
-      # build job: compile, assemble the package the launcher installs and
-      # check the digest and size recorded for the jar.
-      - name: Build the mod jar (build)
-        shell: pwsh
-        run: gradle build --no-daemon --console=plain
-        env:
-          GRADLE_OPTS: "-Xmx1536m"
-
-      - name: Assemble and verify the client package (build)
-        shell: pwsh
-        run: gradle nebulaClientPackage nebulaVerifyClientPackage --no-daemon --console=plain
-        env:
-          GRADLE_OPTS: "-Xmx1536m"
-
-      - name: Zip the client package (build)
+      - name: Build the mod
         shell: pwsh
         run: |
-          $version = (Select-String -Path gradle.properties -Pattern '^nebula_version=').Line.Split('=')[1]
-          $jar = "build/client/mods/NebulaClient-$version.jar"
-          if (-not (Test-Path -LiteralPath $jar)) { throw "$jar is missing" }
-          if (-not (Test-Path -LiteralPath build/client/nebula-files.json)) { throw "nebula-files.json is missing" }
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive -Path "build/client/*" -DestinationPath "dist/nebula-client-$version.zip" -Force
-          Get-ChildItem -LiteralPath dist
+          $ErrorActionPreference = 'Stop'
+          if ($env:CHECKS -ne 'all' -and $env:CHECKS -ne 'build' -and $env:CHECKS -ne 'package') {
+            Write-Host "skipped: $env:CHECKS"; exit 0
+          }
+          # `build` also runs checkBrandVersion and nebulaCosmeticsCheck, and
+          # compiles src/test, which is where the cosmetics check class lives.
+          gradle build --no-daemon --console=plain
+          if ($LASTEXITCODE -ne 0) { throw 'gradle build failed' }
+          $version = (Select-String -Path gradle.properties -Pattern '^nebula_version=').Line -replace '^nebula_version=', ''
+          $jar = "build/libs/NebulaClient-$version.jar"
+          if (-not (Test-Path -LiteralPath $jar)) { throw "$jar was not produced" }
+          Write-Host "$jar is $((Get-Item -LiteralPath $jar).Length) bytes"
+
+      - name: Structural checks and the client package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:CHECKS -ne 'all' -and $env:CHECKS -ne 'package') {
+            Write-Host "skipped: $env:CHECKS"; exit 0
+          }
+          # nebulaVerify depends on nebulaVerifyClientPackage, which depends on
+          # nebulaClientPackage and therefore on the build above.
+          gradle nebulaVerify --no-daemon --console=plain
+          if ($LASTEXITCODE -ne 0) { throw 'nebulaVerify failed' }
+          if (-not (Test-Path -LiteralPath 'build/client/nebula-files.json')) {
+            throw 'build/client/nebula-files.json was not produced'
+          }
+          Get-ChildItem -LiteralPath 'build/client/mods' | ForEach-Object { Write-Host $_.Name }
+
+      - name: Release the machine-wide build lock
+        if: ${{ always() }}
+        shell: pwsh
+        run: ./.github/scripts/nebula-ci-lock.ps1 -Action release
