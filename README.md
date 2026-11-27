@@ -1,5 +1,18 @@
 # Nebula Client
 
+## Supported and tested operating systems
+
+**Supported (as part of Nebula):** Windows 10 x64, Windows 11 x64.
+
+**Tested:** Windows 11 x64 only.
+
+This mod is Java bytecode and has no native library of its own. A 32-bit JVM
+with Forge 1.8.9 could load it in principle, but Nebula as a product does not
+support Windows 10 x86: the mandatory Installer and Launcher are Wails v2
+applications with no 32-bit Windows target, and the launcher supplies an x64
+Java 8 runtime. A standalone 32-bit Forge setup is not a supported Nebula
+configuration. See [docs/PLATFORMS.md](docs/PLATFORMS.md).
+
 Nebula Client is a Minecraft Java Edition **1.8.9** Forge client: its own main
 menu, a ClickGUI, a configurable HUD, profiles, and a small set of client-side
 modules — built as a normal Forge mod, installed and updated by
