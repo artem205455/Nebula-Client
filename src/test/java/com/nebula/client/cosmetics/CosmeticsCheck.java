@@ -126,21 +126,34 @@ public final class CosmeticsCheck {
         equal("a fresh link is held", true, cache.link(player) != null);
         equal("a fresh answer is held", true, cache.player(other) != null);
 
-        cache.retain();
-        equal("fresh entries survive", true, cache.link(player) != null
-                && cache.player(other) != null);
+        // The public getters hide an expired entry by design, so the maps
+        // themselves are read here: that is what retain() must empty.
+        try {
+            Field links = CosmeticsCache.class.getDeclaredField("links");
+            Field entries = CosmeticsCache.class.getDeclaredField("entries");
+            links.setAccessible(true);
+            entries.setAccessible(true);
+            Map<?, ?> linkMap = (Map<?, ?>) links.get(cache);
+            Map<?, ?> entryMap = (Map<?, ?>) entries.get(cache);
 
-        // The answer window is ten minutes and the link window is a day:
-        // advancing an hour must drop both while leaving a fresh one alone.
-        now[0] += 60 * 60 * 1000L;
-        cache.rememberLink(player, nebula);
-        cache.retain();
-        equal("an old answer is evicted", true, cache.player(other) == null);
-        equal("a refreshed link is kept", true, cache.link(player) != null);
+            cache.retain();
+            equal("fresh entries survive", true, linkMap.containsKey(player)
+                    && entryMap.containsKey(other));
 
-        now[0] += 25 * 60 * 60 * 1000L;
-        cache.retain();
-        equal("an old link is evicted", true, cache.link(player) == null);
+            // An hour later the answer is past its ten minutes, while a
+            // refreshed link is still inside its day.
+            now[0] += 60 * 60 * 1000L;
+            cache.rememberLink(player, nebula);
+            cache.retain();
+            equal("an old answer is removed by retain()", true, !entryMap.containsKey(other));
+            equal("a refreshed link is kept", true, linkMap.containsKey(player));
+
+            now[0] += 25 * 60 * 60 * 1000L;
+            cache.retain();
+            equal("an old link is removed by retain()", true, !linkMap.containsKey(player));
+        } catch (Exception error) {
+            fail("the cache's maps could not be read: " + error);
+        }
     }
 
     /**
