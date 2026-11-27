@@ -289,7 +289,11 @@ public final class CosmeticsCache {
         document.addProperty("schema", Integer.valueOf(SCHEMA));
         document.addProperty("readAt", Long.valueOf(readAt));
         document.addProperty("nebulaUuid", nebula);
-        if (entry != null) {
+        // An answer that has already aged out is not written beside a fresh
+        // link. The document carries one readAt for both, and the next launch
+        // trusts it: keeping a stale answer here would hand it a new lifetime
+        // and serve a skin or a cape that expired half an hour ago as fresh.
+        if (entry != null && readAt - entry.readAt <= MEMORY_TTL_MS) {
             document.add("player", entry.player.toJson());
         }
         try {
