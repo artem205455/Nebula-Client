@@ -94,6 +94,18 @@ public final class CosmeticsCheck {
                 "https://installer.nebula.xyz.ci/other/skin.png"));
         equal("a path that only shares the prefix's letters", false, ImageOrigin.trusted(base,
                 "https://installer.nebula.xyz.ci/api/skinsX/skin.png"));
+        // A dot segment starts with the prefix and still leaves it: the raw
+        // path of "/api/skins/../admin" begins with "/api/skins/".
+        equal("a path that walks out of the API's prefix", false, ImageOrigin.trusted(base,
+                base + "/../admin"));
+        equal("an encoded path that walks out of the prefix", false, ImageOrigin.trusted(base,
+                base + "/%2e%2e/admin"));
+        equal("an upper-case encoded dot", false, ImageOrigin.trusted(base,
+                base + "/%2E%2E/admin"));
+        equal("a single dot segment", false, ImageOrigin.trusted(base,
+                base + "/./x"));
+        equal("a plain path under the prefix", true, ImageOrigin.trusted(base,
+                base + "/v1/users/7c9e6679/skin.png"));
         equal("a user in the address", false, ImageOrigin.trusted(base,
                 "https://user@installer.nebula.xyz.ci/api/skins/skin.png"));
         equal("a fragment", false, ImageOrigin.trusted(base,

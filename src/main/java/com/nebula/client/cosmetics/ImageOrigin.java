@@ -51,7 +51,28 @@ final class ImageOrigin {
         if (path.isEmpty()) {
             return false;
         }
-        return path.equals(prefix) || path.startsWith(prefix + "/");
+        if (!path.equals(prefix) && !path.startsWith(prefix + "/")) {
+            return false;
+        }
+        // The prefix test above compares the raw path, and "/api/skins/../x"
+        // does start with "/api/skins/". A dot segment therefore still reaches
+        // another path on this origin, which is what this class promises an
+        // answer cannot do. The segments are refused rather than normalised,
+        // because the server may normalise them differently from java.net.URI.
+        String remainder = path.equals(prefix) ? "" : path.substring(prefix.length() + 1);
+        for (String segment : remainder.split("/", -1)) {
+            if (dotSegment(segment)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // dotSegment reports a segment that means "." or "..", in plain and in the
+    // percent-encoded forms a server may decode before it routes a request.
+    private static boolean dotSegment(String segment) {
+        String decoded = segment.replace("%2e", ".").replace("%2E", ".");
+        return decoded.equals(".") || decoded.equals("..");
     }
 
     private static URI parse(String value) {
