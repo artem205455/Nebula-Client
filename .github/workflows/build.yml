@@ -114,6 +114,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          echo "TMPDIR=$RUNNER_TEMP/nebula-tmp" >> "$GITHUB_ENV"
+          echo "GOTMPDIR=$RUNNER_TEMP/nebula-go-tmp" >> "$GITHUB_ENV"
+          echo "GRADLE_USER_HOME=$RUNNER_TEMP/nebula-gradle-home" >> "$GITHUB_ENV"
+          export TMPDIR="$RUNNER_TEMP/nebula-tmp"
+          export GOTMPDIR="$RUNNER_TEMP/nebula-go-tmp"
+          export GRADLE_USER_HOME="$RUNNER_TEMP/nebula-gradle-home"
           echo "===== Filesystem capacity ====="
           df -hT
           echo "===== Inode capacity ====="
