@@ -105,6 +105,11 @@ jobs:
             build/client/nebula-files.json
           if-no-files-found: error
 
+      - name: Cleanup build workspace and temporary files
+        if: always() && hashFiles('scripts/runner-maintenance.sh') != ''
+        shell: bash
+        run: bash scripts/runner-maintenance.sh --job-cleanup
+
   test:
     name: test
     runs-on: [self-hosted, linux, x64]
@@ -155,3 +160,8 @@ jobs:
       # keeps the failure readable when someone bumps only one of the two places.
       - name: Version agreement
         run: gradle checkBrandVersion --no-daemon --console=plain
+
+      - name: Cleanup test workspace and temporary files
+        if: always() && hashFiles('scripts/runner-maintenance.sh') != ''
+        shell: bash
+        run: bash scripts/runner-maintenance.sh --job-cleanup
