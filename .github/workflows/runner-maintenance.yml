@@ -18,13 +18,60 @@ jobs:
     runs-on: [self-hosted, linux, x64]
     timeout-minutes: 15
     steps:
+      # Run before checkout so stale temp files can be reclaimed even when
+      # the work volume is nearly full.
+      - name: Pre-checkout cleanup and disk report
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          RUNNER_HOME="$HOME/.nebula-runners/Nebula-Client"
+          WORK_ROOT="$RUNNER_HOME/_work"
+          case "$RUNNER_HOME" in
+            "$HOME"/.nebula-runners/*) ;;
+            *) echo "Unsafe runner path; refusing cleanup."; exit 2 ;;
+          esac
+
+          if [[ -d "$WORK_ROOT/_temp" ]]; then
+            find "$WORK_ROOT/_temp" -mindepth 1 -maxdepth 1 -mmin +1440 -print -exec rm -rf -- {} +
+          fi
+          find /tmp -mindepth 1 -maxdepth 1 -type d -name 'nebula-ci-*' -mmin +1440 -print -exec rm -rf -- {} + 2>/dev/null || true
+
+          USED="$(df -P "$HOME" | awk 'NR==2 {gsub(/%/, "", $5); print $5}')"
+          INODES="$(df -Pi "$HOME" | awk 'NR==2 {gsub(/%/, "", $5); print $5}')"
+          USED="${USED:-0}"
+          INODES="${INODES:-0}"
+          echo "Home disk usage: ${USED}%"
+          echo "Home inode usage: ${INODES}%"
+
+          if (( USED >= 85 || INODES >= 85 )); then
+            echo "High storage pressure: pruning rebuildable Gradle cache only."
+            GRADLE_HOME="$HOME/.gradle"
+            if [[ -d "$GRADLE_HOME/daemon" ]]; then
+              find "$GRADLE_HOME/daemon" -type f \( -name '*.out.log' -o -name '*.log' \) -mtime +14 -delete
+            fi
+            if [[ -d "$GRADLE_HOME/caches" ]]; then
+              find "$GRADLE_HOME/caches" -mindepth 1 -maxdepth 1 -type d -name 'build-cache-*' -prune -exec rm -rf -- {} +
+            fi
+            if [[ -d "$GRADLE_HOME/caches/modules-2/files-2.1" ]]; then
+              find "$GRADLE_HOME/caches/modules-2/files-2.1" -type f -mtime +90 -delete
+              find "$GRADLE_HOME/caches/modules-2/files-2.1" -depth -type d -empty -delete
+            fi
+          else
+            echo "Storage healthy; preserving Gradle dependency cache."
+          fi
+
+          echo "===== Disk ====="
+          df -hT "$HOME" /tmp || true
+          echo "===== Inodes ====="
+          df -i "$HOME" /tmp || true
+
       - uses: actions/checkout@v4
 
-      - name: Clean stale temporary files and inspect disk/inodes
+      - name: Detailed maintenance report
         shell: bash
         run: bash scripts/runner-maintenance.sh --maintenance
 
-      - name: Report final filesystem state
+      - name: Final filesystem state
         if: always()
         shell: bash
         run: |
