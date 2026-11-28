@@ -83,3 +83,13 @@ test:
     # The brand version is checked by the build already; running it on its own
     # keeps the failure readable when someone bumps only one of the two places.
     - gradle checkBrandVersion --no-daemon --console=plain
+    # The cosmetics check belongs to the mod's cosmetics work: it is run when the
+    # tree declares it, and said out loud when it does not, so a tree without the
+    # task is not reported as a passing check and one with it is never skipped.
+    - |
+      set -e
+      if grep -q 'nebulaCosmeticsCheck' build.gradle; then
+        gradle nebulaCosmeticsCheck --no-daemon --console=plain
+      else
+        echo "nebulaCosmeticsCheck is not declared in build.gradle of this tree; it arrives with the mod's cosmetics work"
+      fi
