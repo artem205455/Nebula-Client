@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Safe disk maintenance for the Nebula self-hosted GitHub Actions runner.
-# Never touches runner credentials, registration files, diagnostics or tool cache.
+# Safe maintenance for Nebula's self-hosted GitHub Actions runner.
+# Deliberately preserves runner credentials, registration, diagnostics and tool cache.
 set -Eeuo pipefail
 
 MODE="${1:---maintenance}"
@@ -12,31 +12,63 @@ PRESSURE_LIMIT="${NEBULA_DISK_PRESSURE_PERCENT:-85}"
 
 log() { printf '[nebula-maintenance] %s\n' "$*"; }
 
-safe_rm_tree() {
-  local target="$1"
-  case "$target" in
-    /tmp/nebula-ci-*)
-      [[ -d "$target" ]] && rm -rf -- "$target"
-      ;;
-    "$WORK_ROOT/_temp/"*)
-      [[ -d "$target" || -f "$target" ]] && rm -rf -- "$target"
-      ;;
+assert_safe_runner_root() {
+  case "$RUNNER_HOME" in
+    "$HOME"/.nebula-runners/*) ;;
     *)
-      log "Refusing unsafe cleanup path: $target"
-      return 2
+      log "Refusing unexpected runner root: $RUNNER_HOME"
+      exit 2
       ;;
   esac
 }
 
+remove_stale_temps() {
+  local path
+  if [[ -d "$WORK_ROOT/_temp" ]]; then
+    while IFS= read -r -d '' path; do
+      log "Removing stale runner temp: $path"
+      rm -rf -- "$path"
+    done < <(find "$WORK_ROOT/_temp" -mindepth 1 -maxdepth 1 -mmin +"$STALE_MINUTES" -print0)
+  fi
+
+  while IFS= read -r -d '' path; do
+    log "Removing stale Nebula temp: $path"
+    rm -rf -- "$path"
+  done < <(find /tmp -mindepth 1 -maxdepth 1 -type d -name 'nebula-ci-*' -mmin +"$STALE_MINUTES" -print0 2>/dev/null || true)
+}
+
 report_storage() {
-  log "Filesystem capacity:"
+  log "Disk space:"
   df -hT "$HOME" /tmp 2>/dev/null || true
-  log "Inode capacity:"
+  log "Inodes:"
   df -i "$HOME" /tmp 2>/dev/null || true
-  log "Runner and cache usage:"
   for path in "$RUNNER_HOME" "$WORK_ROOT/_temp" "$GRADLE_HOME" /tmp; do
     [[ -e "$path" ]] && du -xsh "$path" 2>/dev/null || true
   done
+}
+
+prune_rebuildable_cache_under_pressure() {
+  local used inode_used
+  used="$(df -P "$HOME" | awk 'NR==2 {gsub(/%/, "", $5); print $5}')"
+  inode_used="$(df -Pi "$HOME" | awk 'NR==2 {gsub(/%/, "", $5); print $5}')"
+  used="${used:-0}"
+  inode_used="${inode_used:-0}"
+
+  if (( used >= PRESSURE_LIMIT || inode_used >= PRESSURE_LIMIT )); then
+    log "Pressure detected (disk ${used}%, inodes ${inode_used}%). Pruning only rebuildable/old Gradle cache files."
+    if [[ -d "$GRADLE_HOME/daemon" ]]; then
+      find "$GRADLE_HOME/daemon" -type f \( -name '*.out.log' -o -name '*.log' \) -mtime +14 -delete
+    fi
+    if [[ -d "$GRADLE_HOME/caches" ]]; then
+      find "$GRADLE_HOME/caches" -mindepth 1 -maxdepth 1 -type d -name 'build-cache-*' -prune -exec rm -rf -- {} +
+    fi
+    if [[ -d "$GRADLE_HOME/caches/modules-2/files-2.1" ]]; then
+      find "$GRADLE_HOME/caches/modules-2/files-2.1" -type f -mtime +90 -delete
+      find "$GRADLE_HOME/caches/modules-2/files-2.1" -depth -type d -empty -delete
+    fi
+  else
+    log "Disk healthy (disk ${used}%, inodes ${inode_used}%); preserving Gradle dependencies."
+  fi
 }
 
 job_cleanup() {
@@ -45,81 +77,35 @@ job_cleanup() {
     case "$workspace" in
       "$WORK_ROOT/"*)
         for name in build dist .gradle build.log; do
-          target="$workspace/$name"
-          if [[ -e "$target" ]]; then
-            log "Removing job output: $target"
-            rm -rf -- "$target"
+          if [[ -e "$workspace/$name" ]]; then
+            log "Removing job output: $workspace/$name"
+            rm -rf -- "$workspace/$name"
           fi
         done
         ;;
       *)
-        log "Workspace is outside the runner work root; leaving it untouched."
+        log "Workspace is outside runner work root; skipping workspace cleanup."
         ;;
     esac
   fi
 
   local tmp="${TMPDIR:-}"
-  if [[ "$tmp" == /tmp/nebula-ci-*` ]]; then
-    safe_rm_tree "$tmp"
+  if [[ "$tmp" == /tmp/nebula-ci-* && -d "$tmp" ]]; then
+    log "Removing this job's temp directory: $tmp"
+    rm -rf -- "$tmp"
   fi
 }
 
 maintenance() {
-  # Guard against accidental use against a different runner installation.
-  case "$RUNNER_HOME" in
-    "$HOME"/.nebula-runners/*) ;;
-    *)
-      log "Runner root is outside ~/.nebula-runners; refusing cleanup."
-      exit 2
-      ;;
-  esac
-
+  assert_safe_runner_root
   report_storage
-
-  # Remove only old temporary job directories. Recent/current job data stays.
-  if [[ -d "$WORK_ROOT/_temp" ]]; then
-    while IFS= read -r -d '' path; do
-      log "Removing stale runner temp: $path"
-      safe_rm_tree "$path"
-    done < <(find "$WORK_ROOT/_temp" -mindepth 1 -maxdepth 1 -mmin +"$STALE_MINUTES" -print0)
-  fi
-
-  while IFS= read -r -d '' path; do
-    log "Removing stale Nebula temp: $path"
-    safe_rm_tree "$path"
-  done < <(find /tmp -mindepth 1 -maxdepth 1 -type d -name 'nebula-ci-*' -mmin +"$STALE_MINUTES" -print0 2>/dev/null || true)
-
-  # Keep the warm Gradle dependency cache in normal conditions. Only prune
-  # rebuildable/old entries when the home filesystem is under real pressure.
-  local used inode_used
-  used="$(df -P "$HOME" | awk 'NR==2 {gsub(/%/, "", $5); print $5}')"
-  inode_used="$(df -Pi "$HOME" | awk 'NR==2 {gsub(/%/, "", $5); print $5}')"
-  used="${used:-0}"
-  inode_used="${inode_used:-0}"
-
-  if (( used >= PRESSURE_LIMIT || inode_used >= PRESSURE_LIMIT )); then
-    log "Disk/inode pressure detected (disk ${used}%, inodes ${inode_used}%). Pruning rebuildable Gradle cache."
-    # Do not delete live lock files or runner tool installations.
-    if [[ -d "$GRADLE_HOME/daemon" ]]; then
-      find "$GRADLE_HOME/daemon" -type f \( -name '*.out.log' -o -name '*.log' \) -mtime +14 -delete
-    fi
-    if [[ -d "$GRADLE_HOME/caches" ]]; then
-      find "$GRADLE_HOME/caches" -mindepth 1 -maxdepth 1 -type d -name 'build-cache-*' -prune -exec rm -rf -- {} +
-    fi
-    if [[ -d "$GRADLE_HOME/caches/modules-2/files-2.1" ]]; then
-      # Old dependency blobs can be downloaded again by Gradle when required.
-      find "$GRADLE_HOME/caches/modules-2/files-2.1" -type f -mtime +90 -delete
-      find "$GRADLE_HOME/caches/modules-2/files-2.1" -depth -type d -empty -delete
-    fi
-  else
-    log "Disk healthy (disk ${used}%, inodes ${inode_used}%); preserving Gradle dependency cache."
-  fi
-
+  remove_stale_temps
+  prune_rebuildable_cache_under_pressure
   report_storage
 }
 
 case "$MODE" in
-  --job-cleanup) job_cleanup ;;
+  --job-cleanup) assert_safe_runner_root; job_cleanup ;;
   --maintenance) maintenance ;;
   *)
     echo "Usage: $0 [--maintenance|--job-cleanup]" >&2
