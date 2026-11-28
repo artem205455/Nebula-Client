@@ -90,9 +90,16 @@ job_cleanup() {
   fi
 
   local tmp="${TMPDIR:-}"
-  if [[ "$tmp" == /tmp/nebula-ci-* && -d "$tmp" ]]; then
-    log "Removing this job's temp directory: $tmp"
-    rm -rf -- "$tmp"
+  if [[ -n "$tmp" && -d "$tmp" ]]; then
+    case "$tmp" in
+      "$WORK_ROOT/_temp/"*|/tmp/nebula-ci-*)
+        log "Removing this job's temp directory: $tmp"
+        rm -rf -- "$tmp"
+        ;;
+      *)
+        log "TMPDIR is outside Nebula's approved temp roots; leaving it untouched."
+        ;;
+    esac
   fi
 }
 
