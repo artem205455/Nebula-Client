@@ -22,29 +22,30 @@ jobs:
     name: build
     runs-on: [self-hosted, linux, x64]
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Diagnose runner storage and prepare temporary space
+      # Diagnose and reserve temporary paths before checkout. Keep Gradle's
+      # dependency cache persistent: putting a fresh cache under RUNNER_TEMP
+      # duplicates downloads and makes a quota-constrained runner fill faster.
+      - name: Diagnose runner storage
         shell: bash
         run: |
           set -euo pipefail
-          echo "TMPDIR=$RUNNER_TEMP/nebula-tmp" >> "$GITHUB_ENV"
-          echo "GOTMPDIR=$RUNNER_TEMP/nebula-go-tmp" >> "$GITHUB_ENV"
-          echo "GRADLE_USER_HOME=$RUNNER_TEMP/nebula-gradle-home" >> "$GITHUB_ENV"
-          export TMPDIR="$RUNNER_TEMP/nebula-tmp"
-          export GOTMPDIR="$RUNNER_TEMP/nebula-go-tmp"
-          export GRADLE_USER_HOME="$RUNNER_TEMP/nebula-gradle-home"
+          export TMPDIR="/tmp/nebula-ci-$GITHUB_RUN_ID-$GITHUB_JOB"
+          echo "TMPDIR=$TMPDIR" >> "$GITHUB_ENV"
+          echo "GRADLE_USER_HOME=$HOME/.gradle" >> "$GITHUB_ENV"
+          export GRADLE_USER_HOME="$HOME/.gradle"
+          mkdir -p "$TMPDIR"
           echo "===== Filesystem capacity ====="
           df -hT
           echo "===== Inode capacity ====="
           df -i
-          echo "===== Relevant directory usage ====="
-          for path in /home/container /home/container/.nebula-runners /home/container/.tools /home/container/.cache /home/container/go /home/container/.gradle /tmp "$RUNNER_TEMP" "$GITHUB_WORKSPACE"; do
+          echo "===== Runner storage usage ====="
+          for path in "$HOME/.gradle" "$HOME/.nebula-runners" "$HOME/.cache" "$HOME/.m2" "$RUNNER_TEMP" "$GITHUB_WORKSPACE" "$TMPDIR"; do
             if [ -e "$path" ]; then du -xsh "$path" 2>/dev/null || true; fi
           done
           echo "===== Home directory breakdown ====="
-          du -x -h --max-depth=1 /home/container 2>/dev/null | sort -h | tail -n 25 || true
-          mkdir -p "$TMPDIR" "$GOTMPDIR"
+          du -x -h --max-depth=1 "$HOME" 2>/dev/null | sort -h | tail -n 25 || true
+
+      - uses: actions/checkout@v4
 
 
       # Minecraft 1.8.9 and ForgeGradle 2.1 only run on Java 8.
@@ -108,29 +109,30 @@ jobs:
     name: test
     runs-on: [self-hosted, linux, x64]
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Diagnose runner storage and prepare temporary space
+      # Diagnose and reserve temporary paths before checkout. Keep Gradle's
+      # dependency cache persistent: putting a fresh cache under RUNNER_TEMP
+      # duplicates downloads and makes a quota-constrained runner fill faster.
+      - name: Diagnose runner storage
         shell: bash
         run: |
           set -euo pipefail
-          echo "TMPDIR=$RUNNER_TEMP/nebula-tmp" >> "$GITHUB_ENV"
-          echo "GOTMPDIR=$RUNNER_TEMP/nebula-go-tmp" >> "$GITHUB_ENV"
-          echo "GRADLE_USER_HOME=$RUNNER_TEMP/nebula-gradle-home" >> "$GITHUB_ENV"
-          export TMPDIR="$RUNNER_TEMP/nebula-tmp"
-          export GOTMPDIR="$RUNNER_TEMP/nebula-go-tmp"
-          export GRADLE_USER_HOME="$RUNNER_TEMP/nebula-gradle-home"
+          export TMPDIR="/tmp/nebula-ci-$GITHUB_RUN_ID-$GITHUB_JOB"
+          echo "TMPDIR=$TMPDIR" >> "$GITHUB_ENV"
+          echo "GRADLE_USER_HOME=$HOME/.gradle" >> "$GITHUB_ENV"
+          export GRADLE_USER_HOME="$HOME/.gradle"
+          mkdir -p "$TMPDIR"
           echo "===== Filesystem capacity ====="
           df -hT
           echo "===== Inode capacity ====="
           df -i
-          echo "===== Relevant directory usage ====="
-          for path in /home/container /home/container/.nebula-runners /home/container/.tools /home/container/.cache /home/container/go /home/container/.gradle /tmp "$RUNNER_TEMP" "$GITHUB_WORKSPACE"; do
+          echo "===== Runner storage usage ====="
+          for path in "$HOME/.gradle" "$HOME/.nebula-runners" "$HOME/.cache" "$HOME/.m2" "$RUNNER_TEMP" "$GITHUB_WORKSPACE" "$TMPDIR"; do
             if [ -e "$path" ]; then du -xsh "$path" 2>/dev/null || true; fi
           done
           echo "===== Home directory breakdown ====="
-          du -x -h --max-depth=1 /home/container 2>/dev/null | sort -h | tail -n 25 || true
-          mkdir -p "$TMPDIR" "$GOTMPDIR"
+          du -x -h --max-depth=1 "$HOME" 2>/dev/null | sort -h | tail -n 25 || true
+
+      - uses: actions/checkout@v4
 
 
       - uses: actions/setup-java@v5
