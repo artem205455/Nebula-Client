@@ -29,7 +29,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export TMPDIR="/tmp/nebula-ci-$GITHUB_RUN_ID-$GITHUB_JOB"
+          export TMPDIR="$RUNNER_TEMP/nebula-tmp"
           echo "TMPDIR=$TMPDIR" >> "$GITHUB_ENV"
           echo "GRADLE_USER_HOME=$HOME/.gradle" >> "$GITHUB_ENV"
           export GRADLE_USER_HOME="$HOME/.gradle"
@@ -121,7 +121,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export TMPDIR="/tmp/nebula-ci-$GITHUB_RUN_ID-$GITHUB_JOB"
+          export TMPDIR="$RUNNER_TEMP/nebula-tmp"
           echo "TMPDIR=$TMPDIR" >> "$GITHUB_ENV"
           echo "GRADLE_USER_HOME=$HOME/.gradle" >> "$GITHUB_ENV"
           export GRADLE_USER_HOME="$HOME/.gradle"
