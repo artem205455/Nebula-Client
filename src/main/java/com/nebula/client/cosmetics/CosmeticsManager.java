@@ -170,6 +170,13 @@ public final class CosmeticsManager implements ImageSource {
         }
         wanted = current;
 
+        // The cache is the one map that outlives a player leaving the world:
+        // without this, an evening on a busy server keeps every player ever
+        // seen in memory. Entries are dropped by age, never by the players
+        // in this tick: the worker may have just learned a link for a player
+        // the game has not applied yet.
+        cache.retain();
+
         // A player who left the world, and a player object the game made again
         // for the same identity, are both forgotten: what was applied belongs
         // to the object that is gone, and a new object starts from the game's

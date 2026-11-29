@@ -18,7 +18,7 @@ import java.util.UUID;
  * writes when a link finishes (docs/CONTRACT-SKINS.md §2.2, step 5):</p>
  *
  * <pre>
- * {"schema":1,"nebulaUuid":"7c9e6679-…","apiBase":"https://installer.nebula.xyz.ci/api/skins"}
+ * {"schema":1,"nebulaUuid":"7c9e6679-…","apiBase":"https://installer.nebula.xyz.ci:39079/api/skins"}
  * </pre>
  *
  * <p>It carries no token and no secret, because the mod reads public data only:
@@ -40,11 +40,13 @@ public final class NebulaSettings {
 
     /**
      * The address a build uses when the launcher names none. It is the same
-     * prefix the launcher's own build carries
-     * ({@code internal/config.SkinsBaseURL}); a build that names another one
-     * overrides it in this file, and nothing else does.
+     * address the launcher's own build carries
+     * ({@code internal/config.SkinsBaseURL}) — the distribution server's
+     * gateway port and the API's prefix. The port is part of the origin: the
+     * service renders image addresses from its own public base, and an image
+     * from a different origin is refused before a request is made.
      */
-    public static final String DEFAULT_API_BASE = "https://installer.nebula.xyz.ci/api/skins";
+    public static final String DEFAULT_API_BASE = "https://installer.nebula.xyz.ci:39079/api/skins";
 
     private static final Charset UTF8 = Charset.forName("UTF-8");
 

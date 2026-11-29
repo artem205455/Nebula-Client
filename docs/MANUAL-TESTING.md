@@ -34,7 +34,7 @@ of that; a client built with anything newer does not load.
 {
   "schema": 1,
   "nebulaUuid": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-  "apiBase": "https://installer.nebula.xyz.ci/api/skins"
+  "apiBase": "https://installer.nebula.xyz.ci:39079/api/skins"
 }
 ```
 
@@ -43,7 +43,7 @@ of that; a client built with anything newer does not load.
   catalogue off and the game draws its own skins.
 * **`apiBase`** — required in practice. An absolute **https** address with no
   query, fragment or user. A missing value falls back to the build's own default
-  (`https://installer.nebula.xyz.ci/api/skins`); a value that is not https is
+  (`https://installer.nebula.xyz.ci:39079/api/skins`); a value that is not https is
   refused with a line in the log, not a request.
 * **`schema`** — written by the launcher, and not read for anything but the
   document's shape.

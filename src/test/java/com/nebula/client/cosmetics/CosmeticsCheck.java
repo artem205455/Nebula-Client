@@ -57,6 +57,8 @@ public final class CosmeticsCheck {
         checkTheRetentionForgetsWhatTheGameReplaced();
         checkTheImageAddressIsThisAPIsOwnOrigin();
         checkTheDigestIsCheckedBeforeTheImageIsUsed();
+        checkTheCacheEvictsStaleAnswers();
+        checkTheManagerEvictsTheCache();
         System.out.println("nebula: " + checks + " cosmetics checks passed");
     }
 
@@ -64,33 +66,123 @@ public final class CosmeticsCheck {
      * An address in an answer is data, not a permission: an image is fetched
      * from the Nebula origin this build was made for, and from nowhere else.
      */
+    private static final String API_BASE = "https://installer.nebula.xyz.ci:39079/api/skins";
+
     private static void checkTheImageAddressIsThisAPIsOwnOrigin() {
-        String base = "https://installer.nebula.xyz.ci/api/skins";
+        String base = API_BASE;
+        equal("the build's default API base", API_BASE, NebulaSettings.DEFAULT_API_BASE);
         equal("the API's own skin image", true, ImageOrigin.trusted(base,
-                "https://installer.nebula.xyz.ci/api/skins/v1/users/7c9e6679/skin.png"));
+                "https://installer.nebula.xyz.ci:39079/api/skins/v1/users/7c9e6679/skin.png"));
         equal("the API's own cape image", true, ImageOrigin.trusted(base,
-                "https://installer.nebula.xyz.ci/api/skins/v1/capes/3/image.png"));
+                "https://installer.nebula.xyz.ci:39079/api/skins/v1/capes/3/image.png"));
         equal("the API's own image with a query", true, ImageOrigin.trusted(base,
-                "https://installer.nebula.xyz.ci/api/skins/v1/capes/3/image.png?v=2"));
+                "https://installer.nebula.xyz.ci:39079/api/skins/v1/capes/3/image.png?v=2"));
 
         equal("another host", false, ImageOrigin.trusted(base,
                 "https://evil.example/api/skins/v1/users/7c9e6679/skin.png"));
         equal("a host that merely ends the same", false, ImageOrigin.trusted(base,
-                "https://installer.nebula.xyz.ci.evil.example/api/skins/skin.png"));
+                "https://installer.nebula.xyz.ci:39079.evil.example/api/skins/skin.png"));
         equal("plain http", false, ImageOrigin.trusted(base,
-                "http://installer.nebula.xyz.ci/api/skins/skin.png"));
+                "http://installer.nebula.xyz.ci:39079/api/skins/skin.png"));
+        equal("the port the old build used", false, ImageOrigin.trusted(base,
+                "https://installer.nebula.xyz.ci/api/skins/v1/users/7c9e6679/skin.png"));
+        equal("no port at all", false, ImageOrigin.trusted(base,
+                "https://installer.nebula.xyz.ci:443/api/skins/skin.png"));
         equal("another port", false, ImageOrigin.trusted(base,
                 "https://installer.nebula.xyz.ci:8443/api/skins/skin.png"));
         equal("a path outside the API", false, ImageOrigin.trusted(base,
                 "https://installer.nebula.xyz.ci/other/skin.png"));
         equal("a path that only shares the prefix's letters", false, ImageOrigin.trusted(base,
                 "https://installer.nebula.xyz.ci/api/skinsX/skin.png"));
+        // A dot segment starts with the prefix and still leaves it: the raw
+        // path of "/api/skins/../admin" begins with "/api/skins/".
+        equal("a path that walks out of the API's prefix", false, ImageOrigin.trusted(base,
+                base + "/../admin"));
+        equal("an encoded path that walks out of the prefix", false, ImageOrigin.trusted(base,
+                base + "/%2e%2e/admin"));
+        equal("an upper-case encoded dot", false, ImageOrigin.trusted(base,
+                base + "/%2E%2E/admin"));
+        equal("a single dot segment", false, ImageOrigin.trusted(base,
+                base + "/./x"));
+        equal("a plain path under the prefix", true, ImageOrigin.trusted(base,
+                base + "/v1/users/7c9e6679/skin.png"));
         equal("a user in the address", false, ImageOrigin.trusted(base,
                 "https://user@installer.nebula.xyz.ci/api/skins/skin.png"));
         equal("a fragment", false, ImageOrigin.trusted(base,
                 "https://installer.nebula.xyz.ci/api/skins/skin.png#x"));
         equal("no address", false, ImageOrigin.trusted(base, ""));
         equal("no base", false, ImageOrigin.trusted("", base + "/v1/users/x/skin.png"));
+        equal("no base with the gateway port", false, ImageOrigin.trusted("", base));
+    }
+
+    /**
+     * A cache that only grows is a leak on a long-lived server. Age-based
+     * eviction is checked with an injected clock so no test waits for a day.
+     */
+    private static void checkTheCacheEvictsStaleAnswers() {
+        final long[] now = {1_000_000L};
+        CosmeticsCache.Clock clock = new CosmeticsCache.Clock() {
+            @Override
+            public long now() {
+                return now[0];
+            }
+        };
+        CosmeticsCache cache = new CosmeticsCache(new java.io.File(System.getProperty("java.io.tmpdir"),
+                "nebula-cache-check-" + System.nanoTime()), clock);
+        String player = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+        String other = "2f8c3db0-3c9e-4fb0-8b67-2e4f3d47a9c1";
+        String nebula = "3c4e5f60-7a8b-49cd-9012-3456789abcde";
+
+        cache.rememberLink(player, nebula);
+        cache.remember(other, PlayerCosmetics.none("4d5f6a71-8b9c-4ade-a123-456789abcdef"));
+        equal("a fresh link is held", true, cache.link(player) != null);
+        equal("a fresh answer is held", true, cache.player(other) != null);
+
+        // The public getters hide an expired entry by design, so the maps
+        // themselves are read here: that is what retain() must empty.
+        try {
+            Field links = CosmeticsCache.class.getDeclaredField("links");
+            Field entries = CosmeticsCache.class.getDeclaredField("entries");
+            links.setAccessible(true);
+            entries.setAccessible(true);
+            Map<?, ?> linkMap = (Map<?, ?>) links.get(cache);
+            Map<?, ?> entryMap = (Map<?, ?>) entries.get(cache);
+
+            cache.retain();
+            equal("fresh entries survive", true, linkMap.containsKey(player)
+                    && entryMap.containsKey(other));
+
+            // An hour later the answer is past its ten minutes, while a
+            // refreshed link is still inside its day.
+            now[0] += 60 * 60 * 1000L;
+            cache.rememberLink(player, nebula);
+            cache.retain();
+            equal("an old answer is removed by retain()", true, !entryMap.containsKey(other));
+            equal("a refreshed link is kept", true, linkMap.containsKey(player));
+
+            now[0] += 25 * 60 * 60 * 1000L;
+            cache.retain();
+            equal("an old link is removed by retain()", true, !linkMap.containsKey(player));
+        } catch (Exception error) {
+            fail("the cache's maps could not be read: " + error);
+        }
+    }
+
+    /**
+     * The manager owns the tick, so a cache method nobody calls is dead code.
+     * The source is read as text: the check runs without the game on the
+     * classpath.
+     */
+    private static void checkTheManagerEvictsTheCache() {
+        try {
+            java.io.File source = new java.io.File("src/main/java/com/nebula/client/cosmetics/"
+                    + "CosmeticsManager.java");
+            String text = new String(java.nio.file.Files.readAllBytes(source.toPath()),
+                    Charset.forName("UTF-8"));
+            equal("the manager calls cache.retain()", true, text.contains("cache.retain()"));
+        } catch (java.io.IOException error) {
+            fail("CosmeticsManager.java could not be read: " + error);
+        }
     }
 
     /**
