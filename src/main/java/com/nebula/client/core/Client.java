@@ -2,6 +2,7 @@ package com.nebula.client.core;
 
 import com.nebula.client.config.ConfigManager;
 import com.nebula.client.config.ProfileManager;
+import com.nebula.client.cosmetics.CosmeticsManager;
 import com.nebula.client.events.EventBus;
 import com.nebula.client.events.ForgeBridge;
 import com.nebula.client.events.GameTickEvent;
@@ -38,6 +39,7 @@ public final class Client {
     private ConfigManager config;
     private ProfileManager profiles;
     private Keybinds keybinds;
+    private CosmeticsManager cosmetics;
 
     private boolean bootstrapped;
 
@@ -58,6 +60,7 @@ public final class Client {
         config = new ConfigManager();
         profiles = new ProfileManager();
         keybinds = new Keybinds();
+        cosmetics = new CosmeticsManager();
 
         events.subscribe(Render2DEvent.class, event -> frames.frame());
         events.subscribe(GameTickEvent.class, this::onTick);
@@ -81,6 +84,7 @@ public final class Client {
         modules.pollKeys();
         keybinds.poll();
         config.tick();
+        cosmetics.tick();
     }
 
     public EventBus events() {
@@ -113,5 +117,9 @@ public final class Client {
 
     public Keybinds keybinds() {
         return keybinds;
+    }
+
+    public CosmeticsManager cosmetics() {
+        return cosmetics;
     }
 }

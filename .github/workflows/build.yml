@@ -22,39 +22,19 @@ jobs:
     name: build
     runs-on: [self-hosted, linux, x64]
     steps:
-      # Diagnose and reserve temporary paths before checkout. Keep Gradle's
-      # dependency cache persistent: putting a fresh cache under RUNNER_TEMP
-      # duplicates downloads and makes a quota-constrained runner fill faster.
-      - name: Diagnose runner storage
-        shell: bash
-        run: |
-          set -euo pipefail
-          export TMPDIR="$RUNNER_TEMP/nebula-tmp"
-          echo "TMPDIR=$TMPDIR" >> "$GITHUB_ENV"
-          echo "GRADLE_USER_HOME=$HOME/.gradle" >> "$GITHUB_ENV"
-          export GRADLE_USER_HOME="$HOME/.gradle"
-          mkdir -p "$TMPDIR"
-          echo "===== Filesystem capacity ====="
-          df -hT
-          echo "===== Inode capacity ====="
-          df -i
-          echo "===== Runner storage usage ====="
-          for path in "$HOME/.gradle" "$HOME/.nebula-runners" "$HOME/.cache" "$HOME/.m2" "$RUNNER_TEMP" "$GITHUB_WORKSPACE" "$TMPDIR"; do
-            if [ -e "$path" ]; then du -xsh "$path" 2>/dev/null || true; fi
-          done
-          echo "===== Home directory breakdown ====="
-          du -x -h --max-depth=1 "$HOME" 2>/dev/null | sort -h | tail -n 25 || true
-
-      - uses: actions/checkout@v4
-
+      # Nothing here pushes to the repository, so the checkout does not keep
+      # the token in the working tree's git configuration.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       # Minecraft 1.8.9 and ForgeGradle 2.1 only run on Java 8.
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: "8"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: "2.14.1"
 
@@ -97,7 +77,7 @@ jobs:
           ls -la dist
 
       - name: Keep the package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: nebula-client-package
           path: |
@@ -105,47 +85,22 @@ jobs:
             build/client/nebula-files.json
           if-no-files-found: error
 
-      - name: Cleanup build workspace and temporary files
-        if: always() && hashFiles('scripts/runner-maintenance.sh') != ''
-        shell: bash
-        run: bash scripts/runner-maintenance.sh --job-cleanup
-
   test:
     name: test
     runs-on: [self-hosted, linux, x64]
     steps:
-      # Diagnose and reserve temporary paths before checkout. Keep Gradle's
-      # dependency cache persistent: putting a fresh cache under RUNNER_TEMP
-      # duplicates downloads and makes a quota-constrained runner fill faster.
-      - name: Diagnose runner storage
-        shell: bash
-        run: |
-          set -euo pipefail
-          export TMPDIR="$RUNNER_TEMP/nebula-tmp"
-          echo "TMPDIR=$TMPDIR" >> "$GITHUB_ENV"
-          echo "GRADLE_USER_HOME=$HOME/.gradle" >> "$GITHUB_ENV"
-          export GRADLE_USER_HOME="$HOME/.gradle"
-          mkdir -p "$TMPDIR"
-          echo "===== Filesystem capacity ====="
-          df -hT
-          echo "===== Inode capacity ====="
-          df -i
-          echo "===== Runner storage usage ====="
-          for path in "$HOME/.gradle" "$HOME/.nebula-runners" "$HOME/.cache" "$HOME/.m2" "$RUNNER_TEMP" "$GITHUB_WORKSPACE" "$TMPDIR"; do
-            if [ -e "$path" ]; then du -xsh "$path" 2>/dev/null || true; fi
-          done
-          echo "===== Home directory breakdown ====="
-          du -x -h --max-depth=1 "$HOME" 2>/dev/null | sort -h | tail -n 25 || true
+      # Nothing here pushes to the repository, so the checkout does not keep
+      # the token in the working tree's git configuration.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/checkout@v4
-
-
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: "8"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: "2.14.1"
 
@@ -161,7 +116,8 @@ jobs:
       - name: Version agreement
         run: gradle checkBrandVersion --no-daemon --console=plain
 
-      - name: Cleanup test workspace and temporary files
-        if: always() && hashFiles('scripts/runner-maintenance.sh') != ''
-        shell: bash
-        run: bash scripts/runner-maintenance.sh --job-cleanup
+      # The cosmetics logic that runs without the game: a legacy 64x32 skin is
+      # widened to the 64x64 shape the game draws, and one batch carries at
+      # most the contract's 64 UUIDs.
+      - name: Cosmetics checks
+        run: gradle nebulaCosmeticsCheck --no-daemon --console=plain
