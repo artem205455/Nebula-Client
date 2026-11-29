@@ -40,6 +40,7 @@ than re-inventing them.
 | Safe performance switches | `modules/performance/`, `optimization/` |
 | Forge 1.8.9 integration | `Nebula`, `events/ForgeBridge` |
 | Install layout, integrity check, launcher handshake | `integrity/`, `docs/INSTALL-LAYOUT.md` |
+| Skins and capes of Nebula users, the game's own for everyone else | `cosmetics/` |
 
 Everything in that table is implemented. There is no placeholder module, no menu
 entry that opens nothing, and no "coming soon" panel.
@@ -92,6 +93,7 @@ carry a different set.
     │   ├── config/              settings.json, profiles, interface settings
     │   ├── optimization/        frame clock, the switches themselves
     │   ├── integrity/           install record and checksum verification
+    │   ├── cosmetics/           Nebula skins and capes, asked for and drawn
     │   └── rendering/           palette, text, flat 2D drawing, the mark
     └── resources/mcmod.info
 ```
@@ -159,6 +161,9 @@ The in-game smoke test is manual and written down step by step in
 [docs/BUILD.md](docs/BUILD.md#smoke-test): the main menu, `RSHIFT` for the
 ClickGUI, `RCONTROL` for the HUD editor, and a relaunch to prove settings survive.
 Nothing here claims a passing run of it.
+
+The cosmetics have their own table, because they are the one thing that needs a
+second account and a server: [docs/MANUAL-TESTING.md](docs/MANUAL-TESTING.md).
 
 
 ## License

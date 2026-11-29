@@ -1,0 +1,43 @@
+name: Security
+
+# gitleaks over the **whole** history of this repository, not the last commit:
+# a secret that was deleted from a file is still in the history, and that is
+# exactly what this job is for. It runs here because there is no shell on the
+# machine the change was written on, so the tool runs as the action itself and
+# its answer is a check on this commit rather than a claim in a report.
+#
+# The same configuration as Nebula-Installer's security workflow: the action is
+# pinned by commit, the checkout keeps no credentials, and the job reads the
+# repository only.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gitleaks:
+    name: gitleaks
+    runs-on: [self-hosted, linux, x64]
+    # The action lists the pull request's own commits to scan them: that is a
+    # read of `pull-requests`, and it writes nothing.
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # Every commit, not the tip: a removed secret is still there.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
