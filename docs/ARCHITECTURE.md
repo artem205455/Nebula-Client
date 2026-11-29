@@ -1,6 +1,6 @@
 # Architecture
 
-One Forge mod, nine packages, and a dependency arrow that only ever points in one
+One Forge mod, ten packages, and a dependency arrow that only ever points in one
 direction. Nothing is constructed in two places, and no subsystem knows how the
 others are built.
 
@@ -20,6 +20,7 @@ others are built.
                   │       │           │        │
         ┌─────────▼───────▼───────────▼────────▼────────┐
         │ core · events · rendering · integrity         │   leaves: no back edges
+        │ cosmetics                                     │
         └───────────────────────────────────────────────┘
 ```
 
@@ -63,7 +64,8 @@ Forge TickEvent.ClientTickEvent (END)
                         ├─ ModuleManager.tick()      every enabled module, throttled
                         ├─ ModuleManager.pollKeys()  press and release edges
                         ├─ Keybinds.poll()           ClickGUI / HUD editor
-                        └─ ConfigManager.tick()      debounced autosave
+                        ├─ ConfigManager.tick()      debounced autosave
+                        └─ CosmeticsManager.tick()   what the players show
 
 Forge RenderGameOverlayEvent.Post (ALL)
         │  ForgeBridge
@@ -113,6 +115,44 @@ place instead of throwing — a damaged config costs a setting, not a launch.
 Writes are atomic (temporary file, then a move), the same guarantee the installer
 gives its installation record.
 
+## The cosmetics model
+
+`cosmetics` has two halves. The first is data: `NebulaSettings` reads the file
+the launcher wrote, `CosmeticsApi` asks the two public batches, `CosmeticsCache`
+keeps the answers (ten minutes in memory, a day on disk), and
+`CosmeticsTextures` turns one image into one texture keyed by its digest. All of
+that runs on one daemon worker, so the game thread never waits for a socket; the
+one call that must happen on the game thread is the texture's own creation, and
+the tick does that and nothing else there.
+
+The second half is the game: `SkinApplier` finds the fields the game reads a
+skin from — by what the game's own getters answer, not by name, because a
+release jar's names are not these — remembers what they held, and writes ours.
+`CosmeticsManager` decides who is a Nebula user and what to draw, and puts the
+game's values back when the answer says there is nothing of ours — including a
+cape or a skin the service stopped carrying.
+
+The local player in a single player world is the one player the game does not
+track: it has no tab-list entry, so there is no field for the game to read a
+skin from. `SkinApplier` makes that entry for it, and taking it away again is
+what a restore is — the game is then exactly where it was. Every other player
+is left alone unless this service has something to draw for them.
+
+Nothing grows without a bound: a digest that is already registered is never
+registered again, and a texture the game stopped drawing is released — but only
+once it has been out of use for ten minutes and the cache is over 192, so a
+digest a player still holds is never taken away from under the renderer.
+
+What the applier remembers belongs to one player object and one tab-list entry,
+and the game makes both again when a world is joined or a server is changed. A
+record whose object or entry is not the one in front of it is dropped rather
+than applied, so a new world never inherits the previous world's restore.
+
+A batch is a minute's budget on the server (§5 of the contract), so a round is
+paced at one a minute and the game draws the cached answer in between. That is
+why a changed skin appears within about ten minutes rather than at once: what is
+drawn is the answer in memory, and that answer is a minute old or less.
+
 ## Known limits
 
 * There is no in-game test suite: `gradle nebulaVerify` checks the source layout,
@@ -126,3 +166,8 @@ gives its installation record.
   value until the next launch, which re-applies it from the config.
 * Interface preferences are global, not per profile. That is a decision, not an
   oversight: a profile changes what the client does, not how it looks.
+* The mod finds the game's skin fields at runtime, from the values the game's
+  own getters answer. CI proves that the code compiles; it cannot prove that the
+  three fields are found, because that needs the game. The line
+  `cosmetics: … is the skin, … is the cape, … is the model` in the log is that
+  proof for one session, and a session without it drew the game's own skins.
