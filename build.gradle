@@ -38,6 +38,10 @@ compileJava {
     options.encoding = "UTF-8"
 }
 
+compileTestJava {
+    options.encoding = "UTF-8"
+}
+
 minecraft {
     version = project.forge_full_version
     runDir = "run"
