@@ -48,7 +48,7 @@ jobs:
       # runner needs Go before the last step.
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.22"
+          go-version: "1.25.x"
           cache: false
 
       # The release takes the version from the tag and refuses when the tag and
