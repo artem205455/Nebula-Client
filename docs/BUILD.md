@@ -108,6 +108,19 @@ a real failure, not a flaky one — and treat a green run as proof of compilatio
 only, not of a working in-game UI.
 
 
+## Release preflight
+
+`.github/workflows/release-preflight.yml` runs everything `release.yml` does
+except the publication: the version agreement between `gradle.properties` and
+`core/Brand.java`, the mod jar, `nebulaClientPackage` with
+`nebulaVerifyClientPackage`, the ZIP the launcher installs, and a signed
+`client-manifest.json` read back with its own public key. The signature comes
+from a key generated for that run only, so the production key
+(`CLIENT_SIGNING_KEY`) is never read, nothing is uploaded, and the run has
+read-only permissions. It also proves that a manifest signed with another key, and
+a client release that names an entrypoint, are both refused. Its last step prints
+what it skipped.
+
 ## Releasing
 
 ```bash
