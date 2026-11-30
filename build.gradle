@@ -38,6 +38,10 @@ compileJava {
     options.encoding = "UTF-8"
 }
 
+compileTestJava {
+    options.encoding = "UTF-8"
+}
+
 minecraft {
     version = project.forge_full_version
     runDir = "run"
@@ -68,6 +72,28 @@ task checkBrandVersion {
 }
 
 build.dependsOn checkBrandVersion
+
+/*
+ * The cosmetics logic that needs no Minecraft client.
+ *
+ * Drawing a skin needs the game, but two things about it do not: the legacy
+ * 64x32 skin is widened to the 64x64 shape before the game sees it, and one
+ * batch carries at most the contract's 64 UUIDs. Both are checked here, by one
+ * main class rather than by JUnit — this project has no JUnit harness, and a
+ * pure function does not need one: the build already compiles and runs Java.
+ *
+ * It runs in the `test` job, so a conversion that a wrong pixel would break
+ * visibly fails CI rather than a player's session.
+ */
+task nebulaCosmeticsCheck(type: JavaExec, dependsOn: "testClasses") {
+    description = "Check the cosmetics logic that needs no Minecraft client."
+    group = "nebula"
+
+    classpath = sourceSets.test.runtimeClasspath
+    main = "com.nebula.client.cosmetics.CosmeticsCheck"
+}
+
+build.dependsOn nebulaCosmeticsCheck
 
 repositories {
     mavenCentral()
