@@ -1,0 +1,32 @@
+name: Validate GitHub Actions workflows
+
+# The same lint the installer and launcher repositories run: actionlint reads
+# every workflow and fails on a syntax error, an unknown runner label, a
+# malformed expression or a reference to a step output that does not exist. It
+# runs on the repository's own runner, like every other job here.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  actionlint:
+    name: actionlint
+    runs-on: [self-hosted, linux, x64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate every workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/*.yml
