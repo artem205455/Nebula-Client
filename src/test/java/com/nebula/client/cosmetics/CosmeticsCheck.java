@@ -66,34 +66,40 @@ public final class CosmeticsCheck {
      * An address in an answer is data, not a permission: an image is fetched
      * from the Nebula origin this build was made for, and from nowhere else.
      */
-    private static final String API_BASE = "https://installer.nebula.xyz.ci:39079/api/skins";
+    private static final String API_BASE = "https://nebula.xyz.ci/api/skins";
 
     private static void checkTheImageAddressIsThisAPIsOwnOrigin() {
         String base = API_BASE;
         equal("the build's default API base", API_BASE, NebulaSettings.DEFAULT_API_BASE);
         equal("the API's own skin image", true, ImageOrigin.trusted(base,
-                "https://installer.nebula.xyz.ci:39079/api/skins/v1/users/7c9e6679/skin.png"));
+                "https://nebula.xyz.ci/api/skins/v1/users/7c9e6679/skin.png"));
         equal("the API's own cape image", true, ImageOrigin.trusted(base,
-                "https://installer.nebula.xyz.ci:39079/api/skins/v1/capes/3/image.png"));
+                "https://nebula.xyz.ci/api/skins/v1/capes/3/image.png"));
         equal("the API's own image with a query", true, ImageOrigin.trusted(base,
-                "https://installer.nebula.xyz.ci:39079/api/skins/v1/capes/3/image.png?v=2"));
+                "https://nebula.xyz.ci/api/skins/v1/capes/3/image.png?v=2"));
+        // The default port of https is the base's own port, so an address that
+        // names it is the same origin.
+        equal("the default port named", true, ImageOrigin.trusted(base,
+                "https://nebula.xyz.ci:443/api/skins/v1/users/7c9e6679/skin.png"));
 
         equal("another host", false, ImageOrigin.trusted(base,
                 "https://evil.example/api/skins/v1/users/7c9e6679/skin.png"));
         equal("a host that merely ends the same", false, ImageOrigin.trusted(base,
-                "https://installer.nebula.xyz.ci:39079.evil.example/api/skins/skin.png"));
-        equal("plain http", false, ImageOrigin.trusted(base,
-                "http://installer.nebula.xyz.ci:39079/api/skins/skin.png"));
-        equal("the port the old build used", false, ImageOrigin.trusted(base,
+                "https://nebula.xyz.ci.evil.example/api/skins/skin.png"));
+        // The distribution host serves the releases, and no cosmetics read is
+        // on it: an answer that named it is refused like any other origin.
+        equal("the distribution host", false, ImageOrigin.trusted(base,
+                "https://installer.nebula.xyz.ci:39079/api/skins/v1/users/7c9e6679/skin.png"));
+        equal("the distribution host on 443", false, ImageOrigin.trusted(base,
                 "https://installer.nebula.xyz.ci/api/skins/v1/users/7c9e6679/skin.png"));
-        equal("no port at all", false, ImageOrigin.trusted(base,
-                "https://installer.nebula.xyz.ci:443/api/skins/skin.png"));
+        equal("plain http", false, ImageOrigin.trusted(base,
+                "http://nebula.xyz.ci/api/skins/skin.png"));
         equal("another port", false, ImageOrigin.trusted(base,
-                "https://installer.nebula.xyz.ci:8443/api/skins/skin.png"));
+                "https://nebula.xyz.ci:8443/api/skins/skin.png"));
         equal("a path outside the API", false, ImageOrigin.trusted(base,
-                "https://installer.nebula.xyz.ci/other/skin.png"));
+                "https://nebula.xyz.ci/other/skin.png"));
         equal("a path that only shares the prefix's letters", false, ImageOrigin.trusted(base,
-                "https://installer.nebula.xyz.ci/api/skinsX/skin.png"));
+                "https://nebula.xyz.ci/api/skinsX/skin.png"));
         // A dot segment starts with the prefix and still leaves it: the raw
         // path of "/api/skins/../admin" begins with "/api/skins/".
         equal("a path that walks out of the API's prefix", false, ImageOrigin.trusted(base,
@@ -107,12 +113,12 @@ public final class CosmeticsCheck {
         equal("a plain path under the prefix", true, ImageOrigin.trusted(base,
                 base + "/v1/users/7c9e6679/skin.png"));
         equal("a user in the address", false, ImageOrigin.trusted(base,
-                "https://user@installer.nebula.xyz.ci/api/skins/skin.png"));
+                "https://user@nebula.xyz.ci/api/skins/skin.png"));
         equal("a fragment", false, ImageOrigin.trusted(base,
-                "https://installer.nebula.xyz.ci/api/skins/skin.png#x"));
+                "https://nebula.xyz.ci/api/skins/skin.png#x"));
         equal("no address", false, ImageOrigin.trusted(base, ""));
         equal("no base", false, ImageOrigin.trusted("", base + "/v1/users/x/skin.png"));
-        equal("no base with the gateway port", false, ImageOrigin.trusted("", base));
+        equal("no base with an address", false, ImageOrigin.trusted("", base));
     }
 
     /**

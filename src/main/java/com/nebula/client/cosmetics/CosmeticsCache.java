@@ -175,6 +175,21 @@ public final class CosmeticsCache {
         write(minecraft, now, cosmetics.nebulaUuid(), entry);
     }
 
+    /**
+     * Remembers one answer for this run only.
+     *
+     * <p>It is the profile the launcher named: the game asks for it every
+     * round, so a copy on this disk could only be a stale skin after a change
+     * in the Dashboard. It is therefore never written, and a restart asks the
+     * service again before it draws anything.</p>
+     */
+    public synchronized void rememberOnly(String minecraft, PlayerCosmetics cosmetics) {
+        if (minecraft == null || minecraft.isEmpty() || cosmetics == null) {
+            return;
+        }
+        entries.put(minecraft, new Entry(cosmetics, clock.now()));
+    }
+
     /** The bytes of one image, or null when this disk does not hold it. */
     public byte[] readTexture(String sha256) {
         File file = textureFile(sha256);

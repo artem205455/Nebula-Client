@@ -66,6 +66,10 @@ public final class CosmeticsManager implements ImageSource {
     private volatile List<UUID> wanted = new ArrayList<UUID>();
     private volatile String selfMinecraft = "";
     private volatile String selfNebula = "";
+    /** The Minecraft profile the launcher named, or an empty string. */
+    private volatile String selfNick = "";
+    /** When the profile's answer last arrived, so it is asked again a minute later. */
+    private volatile long selfFetchedAt;
     private volatile long nextResolveAt;
     private volatile CosmeticsApi api;
 
@@ -78,8 +82,8 @@ public final class CosmeticsManager implements ImageSource {
     }
 
     @Override
-    public byte[] image(String sha256, String url) throws CosmeticsException {
-        return api().image(sha256, url);
+    public byte[] image(String key, String url, boolean verified) throws CosmeticsException {
+        return api().image(key, url, verified);
     }
 
     /** The API at the address the launcher named, rebuilt when that address changes. */
@@ -198,6 +202,7 @@ public final class CosmeticsManager implements ImageSource {
             }
         }
         selfNebula = settings.nebulaUuid();
+        selfNick = settings.minecraftNick();
     }
 
     /** Asks the game to draw what is known, and asks for the images of what is not. */
@@ -220,16 +225,16 @@ public final class CosmeticsManager implements ImageSource {
             ResourceLocation skin = null;
             ResourceLocation cape = null;
             if (skinImage != null) {
-                skin = textures.location(skinImage.sha256());
+                skin = textures.location(skinImage.key());
                 if (skin == null && requested < MAX_TEXTURES_PER_TICK) {
-                    textures.request(skinImage.sha256(), skinImage.url(), false);
+                    textures.request(skinImage.key(), skinImage.url(), false, skinImage.verified());
                     requested++;
                 }
             }
             if (capeImage != null) {
-                cape = textures.location(capeImage.sha256());
+                cape = textures.location(capeImage.key());
                 if (cape == null && requested < MAX_TEXTURES_PER_TICK) {
-                    textures.request(capeImage.sha256(), capeImage.url(), true);
+                    textures.request(capeImage.key(), capeImage.url(), true, capeImage.verified());
                     requested++;
                 }
             }
@@ -243,8 +248,8 @@ public final class CosmeticsManager implements ImageSource {
             // What this player shows now is what the textures are kept for: a
             // digest the game is still drawing is never released, and a new
             // player object replaces the record of the one that is gone.
-            String skinSha = skin != null && skinImage != null ? skinImage.sha256() : null;
-            String capeSha = cape != null && capeImage != null ? capeImage.sha256() : null;
+            String skinSha = skin != null && skinImage != null ? skinImage.key() : null;
+            String capeSha = cape != null && capeImage != null ? capeImage.key() : null;
             Applied entry = applied.get(id);
             if (entry == null || entry.player != player || !entry.version.equals(data.version())
                     || !same(entry.skinSha, skinSha) || !same(entry.capeSha, capeSha)) {
@@ -294,36 +299,56 @@ public final class CosmeticsManager implements ImageSource {
                 missing.add(id);
             }
         }
-        if (missing.isEmpty()) {
+        // The profile the launcher named is asked again every round. A copy
+        // held for longer — on this disk, or in this map — is exactly the
+        // stale skin a change in the Dashboard must not leave on a player.
+        boolean refresh = !selfNick.isEmpty() && !selfMinecraft.isEmpty()
+                && now - selfFetchedAt >= RESOLVE_SPACING_MS;
+        if (missing.isEmpty() && !refresh) {
             return;
         }
         nextResolveAt = now + RESOLVE_SPACING_MS;
         final List<UUID> round = missing;
         final String self = selfMinecraft;
         final String nebula = selfNebula;
+        final String nick = selfNick;
+        final boolean refetch = refresh;
         worker.submit(new Runnable() {
             @Override
             public void run() {
-                resolveRound(round, self, nebula);
+                resolveRound(round, self, nebula, nick, refetch);
             }
         });
     }
 
     /**
-     * One round, on the worker: the disk first, then the lookup, then the
-     * cosmetics. Nothing here touches the game.
+     * One round, on the worker: the disk first, then the profile the launcher
+     * named, then the lookup, then the cosmetics. Nothing here touches the
+     * game.
      */
-    private void resolveRound(List<UUID> players, String selfMinecraftUuid, String selfNebulaUuid) {
+    private void resolveRound(List<UUID> players, String selfMinecraftUuid, String selfNebulaUuid,
+            String selfNick, boolean refresh) {
         try {
             for (UUID id : players) {
                 cache.load(id.toString());
             }
 
             // The launcher proved the link of this player and wrote it down,
-            // so the game uses it instead of asking the API for it.
+            // so the game uses it instead of asking the API for it. It is
+            // written before the profile's answer, so the answer itself is
+            // never part of the document: a copy there could only be a stale
+            // skin after a change in the Dashboard.
             if (!selfMinecraftUuid.isEmpty() && !selfNebulaUuid.isEmpty()
                     && cache.link(selfMinecraftUuid) == null) {
                 cache.rememberLink(selfMinecraftUuid, selfNebulaUuid);
+            }
+
+            // The profile the player chose: its own route, its own Minecraft
+            // name, and an answer that is never written to this disk.
+            if (refresh && !selfNick.isEmpty() && !selfMinecraftUuid.isEmpty()) {
+                PlayerCosmetics local = api().localPlayer(selfNick, selfNebulaUuid);
+                cache.rememberOnly(selfMinecraftUuid, local);
+                selfFetchedAt = System.currentTimeMillis();
             }
 
             List<UUID> unlinked = new ArrayList<UUID>();

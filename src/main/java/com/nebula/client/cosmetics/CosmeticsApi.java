@@ -26,8 +26,8 @@ import java.util.UUID;
 /**
  * The API the game itself uses, and the two images it names.
  *
- * <p>Three calls, all public and none with a token (the mod holds none, §7 of
- * the contract):</p>
+ * <p>Three calls of the batch contract, all public and none with a token (the
+ * mod holds none, §7 of the contract):</p>
  *
  * <ul>
  *   <li>{@code POST /v1/lookup/minecraft} — up to 64 Minecraft UUIDs, and the
@@ -36,6 +36,15 @@ import java.util.UUID;
  *       cape and the version of each (§6.4);</li>
  *   <li>{@code GET} of the two image addresses that answer names
  *       ({@code /v1/users/{u}/skin.png}, {@code /v1/capes/{id}/image.png}).</li>
+ * </ul>
+ *
+ * <p>And the profile call, on the product's main domain:</p>
+ *
+ * <ul>
+ *   <li>{@code GET /api/client/cosmetics?nick=<minecraft name>} — the skin and
+ *       the cape of the account that plays under that name. It is the profile
+ *       the launcher named, so it is asked every round and never held on disk
+ *       ({@link #localPlayer}).</li>
  * </ul>
  *
  * <p>Every call runs on the cosmetics worker, never on the game thread: a
@@ -59,6 +68,9 @@ public final class CosmeticsApi {
 
     /** The most UUIDs one batch may carry (§5), and the most a caller sends. */
     public static final int MAX_UUIDS = 64;
+
+    /** The length of a Minecraft display name. */
+    private static final int MAX_NICK = 16;
 
     private static final int CONNECT_TIMEOUT_MS = 4000;
     private static final int READ_TIMEOUT_MS = 6000;
@@ -167,17 +179,19 @@ public final class CosmeticsApi {
 
     /**
      * One PNG: a skin or a cape, and the bytes must be the image the answer
-     * named.
+     * named when the answer named a digest.
      *
      * <p>The address is checked against this API's own origin — an address in
-     * an answer is data, not a permission — and the body against the digest
-     * the answer named, so a substituted or a damaged file is refused before
-     * a decoder or the game sees it. A redirect is not followed either: the
-     * only image fetched is the one the answer named.</p>
+     * an answer is data, not a permission — and a body that named a digest is
+     * checked against it, so a substituted or a damaged file is refused before
+     * a decoder or the game sees it. An answer that named an address and no
+     * digest is checked as a PNG and by its shape where it is decoded. A
+     * redirect is not followed either: the only image fetched is the one the
+     * answer named.</p>
      */
-    public byte[] image(String sha256, String address) throws CosmeticsException {
-        if (sha256 == null || sha256.isEmpty()) {
-            throw new CosmeticsException("an image was asked for without its digest",
+    public byte[] image(String key, String address, boolean verified) throws CosmeticsException {
+        if (key == null || key.isEmpty()) {
+            throw new CosmeticsException("an image was asked for without its name",
                     0, 0L, null);
         }
         if (!ImageOrigin.trusted(base, address)) {
@@ -198,7 +212,7 @@ public final class CosmeticsApi {
                     if (!isPNG(answer.body)) {
                         throw unexpected("an image is not a PNG");
                     }
-                    if (!Digests.matches(answer.body, sha256)) {
+                    if (verified && !Digests.matches(answer.body, key)) {
                         // The file is not the image the answer named: a
                         // substituted or damaged file is refused here.
                         throw unexpected("an image does not match its digest");
@@ -222,6 +236,68 @@ public final class CosmeticsApi {
         }
         throw new CosmeticsException("the cosmetic image could not be fetched",
                 0, 0L, last);
+    }
+
+    /**
+     * The cosmetics of the profile the launcher named: one Minecraft name, and
+     * the skin and cape the account that holds it shows now.
+     *
+     * <p>It is the product's main domain, not the distribution host: the game
+     * asks the address a player already has, and the releases keep theirs. The
+     * answer is asked for every round and never held on this disk, so a change
+     * in the Dashboard is drawn at the next one; a name the service does not
+     * know, or a name two accounts hold, is nothing drawn — the game keeps its
+     * own skin, and the log says which of the two it was.</p>
+     */
+    public PlayerCosmetics localPlayer(String nick, String nebulaUuid) throws CosmeticsException {
+        String name = nick == null ? "" : nick.trim();
+        if (!validNick(name)) {
+            throw unexpected("a Minecraft name is 1 to 16 letters, digits or underscores");
+        }
+        String address = origin() + "/api/client/cosmetics?nick=" + name;
+        IOException last = null;
+        for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
+            try {
+                Answer answer = exchange("GET", address, null, MAX_ANSWER_BYTES);
+                if (answer.status == 200) {
+                    return PlayerCosmetics.local(name, nebulaUuid,
+                            object(answer, "GET /api/client/cosmetics"));
+                }
+                if (answer.status == 404 || answer.status == 409) {
+                    // No profile under that name, or one name two accounts
+                    // hold: neither is an account to draw, and both are the
+                    // same answer here.
+                    return PlayerCosmetics.none(name);
+                }
+                if (answer.status >= 500) {
+                    if (attempt < ATTEMPTS) {
+                        pause(BACKOFF_MS * attempt);
+                        continue;
+                    }
+                    throw refused(answer, "the profile answered " + answer.status);
+                }
+                throw refused(answer, "the profile answered " + answer.status);
+            } catch (IOException error) {
+                last = error;
+                if (attempt < ATTEMPTS) {
+                    pause(BACKOFF_MS * attempt);
+                }
+            }
+        }
+        throw new CosmeticsException("the cosmetics API could not be reached: " + origin(),
+                0, 0L, last);
+    }
+
+    /**
+     * The product's own address: the API base without its own prefix.
+     *
+     * <p>The profile route is a second path on the same process, so a build
+     * that names the API base names the profile's host as well and no second
+     * address is a setting.</p>
+     */
+    public String origin() {
+        int cut = base.indexOf("/api/");
+        return cut > 0 ? base.substring(0, cut) : base;
     }
 
     private JsonObject post(String path, String body) throws CosmeticsException {
@@ -354,6 +430,38 @@ public final class CosmeticsApi {
 
     private static CosmeticsException unexpected(String what) {
         return new CosmeticsException(what, 0, 0L, null);
+    }
+
+    /** One answer body, or a refusal when it is not one JSON object. */
+    private static JsonObject object(Answer answer, String what) throws CosmeticsException {
+        try {
+            JsonElement parsed = new JsonParser().parse(new String(answer.body, UTF8));
+            if (!parsed.isJsonObject()) {
+                throw unexpected("the answer is not an object: " + what);
+            }
+            return parsed.getAsJsonObject();
+        } catch (RuntimeException broken) {
+            // A page that answered instead of JSON is a refused answer, not a
+            // crash of the worker.
+            throw unexpected("the answer is not JSON: " + what);
+        }
+    }
+
+    /** True when a value is a Minecraft display name. */
+    private static boolean validNick(String nick) {
+        if (nick == null || nick.isEmpty() || nick.length() > MAX_NICK) {
+            return false;
+        }
+        for (int index = 0; index < nick.length(); index++) {
+            char character = nick.charAt(index);
+            boolean letter = (character >= 'a' && character <= 'z')
+                    || (character >= 'A' && character <= 'Z');
+            boolean digit = character >= '0' && character <= '9';
+            if (!letter && !digit && character != '_') {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static void pause(long milliseconds) {
