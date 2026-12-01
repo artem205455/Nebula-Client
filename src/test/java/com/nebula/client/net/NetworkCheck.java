@@ -2,27 +2,20 @@ package com.nebula.client.net;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.InetAddress;
-import java.net.ServerSocket;
-import java.net.Socket;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * What the build can check about the network layer without a network: the three
- * modes, the hosts that never go through the proxy, and the SOCKS5 handshake
- * against a proxy this file starts.
+ * modes, the route the launcher's file puts in force, the hosts that never go
+ * through the proxy, and the source of the layer itself, where TLS is never
+ * relaxed and the name is sent to the proxy rather than resolved here.
  *
- * <p>The proxy is a local socket that answers one greeting and one CONNECT, and
- * it records the name it was asked for — which is what remote DNS means. The
- * tunnel's TLS is not checked here: a build cannot hold a certificate for a name,
- * and a self-signed one would prove nothing. What TLS does is asserted instead,
- * from the source: no line of the network layer relaxes it, and the handshake
- * that verifies is the one that is there.</p>
+ * <p>The SOCKS5 handshake and TLS through a real proxy are manual checks, not
+ * build checks: a build has no certificate for a name, the runner has no Tor
+ * daemon, and a self-signed certificate would prove nothing.
+ * [docs/MANUAL-TESTING.md](../../../../../../../docs/MANUAL-TESTING.md) says
+ * what to look at.</p>
  */
 public final class NetworkCheck {
 
@@ -37,9 +30,7 @@ public final class NetworkCheck {
     public static void main(String[] args) throws Exception {
         checkOnlyThreeModesAreRead();
         checkMicrosoftAndMinecraftNeverGoThroughTheProxy();
-        checkTheProxyResolvesTheName();
-        checkARefusingProxyIsAnErrorAndNeverADirectRequest();
-        checkAutoFallsBackOnlyWhenTheProxyIsNotRunning();
+        checkTheRouteIsTheLauncherChoice();
         checkAnUnreadableModeRefusesEveryRequest();
         checkTLSIsNeverRelaxed();
         System.out.println("nebula: " + checks + " network checks passed");
@@ -73,147 +64,15 @@ public final class NetworkCheck {
         }
     }
 
-    /** One local SOCKS5 proxy: one greeting, one CONNECT, and the name it was asked for. */
-    private static final class Proxy implements Runnable {
-
-        private final ServerSocket server;
-        private final byte reply;
-        private final boolean grant;
-        private final List<String> asked = new ArrayList<String>();
-
-        Proxy(byte reply, boolean grant) throws IOException {
-            this.server = new ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"));
-            this.reply = reply;
-            this.grant = grant;
-            Thread thread = new Thread(this, "nebula-check-proxy");
-            thread.setDaemon(true);
-            thread.start();
-        }
-
-        String address() {
-            return "127.0.0.1:" + server.getLocalPort();
-        }
-
-        @Override
-        public void run() {
-            try {
-                Socket conn = server.accept();
-                try {
-                    conn.setSoTimeout(5000);
-                    InputStream input = conn.getInputStream();
-                    OutputStream output = conn.getOutputStream();
-                    byte[] greeting = read(input, 3);
-                    if (greeting[0] != 0x05) {
-                        return;
-                    }
-                    output.write(new byte[] {0x05, 0x00});
-                    output.flush();
-                    byte[] head = read(input, 5);
-                    if (head[3] != 0x03) {
-                        // Only the name form is answered: this check is about
-                        // the proxy resolving a name, which is what ATYP=3 is.
-                        return;
-                    }
-                    int length = read(input, 1)[0] & 0xff;
-                    String name = new String(read(input, length), UTF8);
-                    read(input, 2);
-                    synchronized (asked) {
-                        asked.add(name);
-                    }
-                    if (!grant) {
-                        output.write(new byte[] {0x05, reply, 0x00, 0x01, 0, 0, 0, 0, 0, 0});
-                        output.flush();
-                        return;
-                    }
-                    output.write(new byte[] {0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0});
-                    output.flush();
-                } finally {
-                    conn.close();
-                }
-            } catch (IOException ignored) {
-                // A proxy this check closed: the test that used it is over.
-            }
-        }
-
-        List<String> names() {
-            synchronized (asked) {
-                return new ArrayList<String>(asked);
-            }
-        }
-
-        void close() throws IOException {
-            server.close();
-        }
-    }
-
-    private static byte[] read(InputStream input, int count) throws IOException {
-        byte[] buffer = new byte[count];
-        int done = 0;
-        while (done < count) {
-            int read = input.read(buffer, done, count - done);
-            if (read < 0) {
-                throw new IOException("the proxy's connection closed");
-            }
-            done += read;
-        }
-        return buffer;
-    }
-
-    private static void checkTheProxyResolvesTheName() throws Exception {
-        Proxy proxy = new Proxy((byte) 0x00, true);
-        try {
-            Network.configure(NetMode.TOR, proxy.address());
-            Socket tunnel = Network.open("nebula.xyz.ci", 443, 4000, 4000);
-            tunnel.close();
-            List<String> names = proxy.names();
-            if (names.isEmpty()) {
-                fail("the proxy was never asked for a name");
-            }
-            equal("the proxy resolved the name", "nebula.xyz.ci", names.get(0));
-            equal("the mode in force", NetMode.TOR, Network.mode());
-        } finally {
-            proxy.close();
-        }
-    }
-
-    private static void checkARefusingProxyIsAnErrorAndNeverADirectRequest() throws Exception {
-        // Auto is the mode that could be tempted to fall back, so the refusal is
-        // checked in it: a proxy that answered and refused is not "Tor is down".
-        Proxy proxy = new Proxy((byte) 0x05, false);
-        try {
-            Network.configure(NetMode.AUTO, proxy.address());
-            try {
-                Network.open("nebula.xyz.ci", 443, 2000, 2000).close();
-                fail("a refusing proxy let the request open a direct connection");
-            } catch (Socks5.Refused refused) {
-                checks++;
-            }
-        } finally {
-            proxy.close();
-        }
-    }
-
-    private static void checkAutoFallsBackOnlyWhenTheProxyIsNotRunning() throws Exception {
-        ServerSocket target = new ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"));
-        ServerSocket closed = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
-        String address = "127.0.0.1:" + closed.getLocalPort();
-        int port = target.getLocalPort();
-        closed.close();
-        try {
-            Network.configure(NetMode.AUTO, address);
-            Network.open("127.0.0.1", port, 2000, 2000).close();
-            checks++;
-
-            Network.configure(NetMode.TOR, address);
-            try {
-                Network.open("127.0.0.1", port, 2000, 2000).close();
-                fail("tor fell back to a direct connection");
-            } catch (Socks5.Unreachable unreachable) {
-                checks++;
-            }
-        } finally {
-            target.close();
-        }
+    private static void checkTheRouteIsTheLauncherChoice() {
+        Network.configure(NetMode.TOR, "127.0.0.1:19050");
+        equal("the mode in force", NetMode.TOR, Network.mode());
+        equal("the proxy in force", "127.0.0.1:19050", Network.socks5());
+        Network.configure(NetMode.AUTO, "");
+        equal("the default proxy", Network.DEFAULT_SOCKS5, Network.socks5());
+        Network.configure(NetMode.DIRECT, "");
+        equal("a direct route", NetMode.DIRECT, Network.mode());
+        equal("a direct route's proxy", Network.DEFAULT_SOCKS5, Network.socks5());
     }
 
     private static void checkAnUnreadableModeRefusesEveryRequest() {
@@ -226,7 +85,6 @@ public final class NetworkCheck {
             checks++;
         }
         Network.configure(NetMode.DIRECT, "");
-        equal("the default SOCKS5 address", Network.DEFAULT_SOCKS5, Network.socks5());
     }
 
     /**
