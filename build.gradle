@@ -95,6 +95,36 @@ task nebulaCosmeticsCheck(type: JavaExec, dependsOn: "testClasses") {
 
 build.dependsOn nebulaCosmeticsCheck
 
+/*
+ * The network layer: the three modes, the hosts that never go through the
+ * proxy, and the SOCKS5 handshake against a proxy the check starts itself.
+ * It needs no Tor and no network, so it runs in the `test` job.
+ */
+task nebulaNetworkCheck(type: JavaExec, dependsOn: "testClasses") {
+    description = "Check the network route: the modes, the exceptions and the SOCKS5 handshake."
+    group = "nebula"
+
+    classpath = sourceSets.test.runtimeClasspath
+    main = "com.nebula.client.net.NetworkCheck"
+}
+
+build.dependsOn nebulaNetworkCheck
+
+/*
+ * The launch ticket: Ed25519 verification against RFC 8032's published vectors,
+ * the refusals, and the state the licence file produces. The signer it uses is
+ * in the test tree, and it is checked against the same vectors first.
+ */
+task nebulaLicenceCheck(type: JavaExec, dependsOn: "testClasses") {
+    description = "Check the launch ticket: the signature, the expiry and the account."
+    group = "nebula"
+
+    classpath = sourceSets.test.runtimeClasspath
+    main = "com.nebula.client.licence.LicenceCheck"
+}
+
+build.dependsOn nebulaLicenceCheck
+
 repositories {
     mavenCentral()
 }
