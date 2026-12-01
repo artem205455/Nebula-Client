@@ -1,6 +1,7 @@
 package com.nebula.client.cosmetics;
 
 import com.nebula.client.core.Log;
+import com.nebula.client.net.Network;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -97,11 +98,43 @@ public final class CosmeticsManager implements ImageSource {
         return current;
     }
 
-    /** One client tick: draw what is known, and ask for what is missing. */
-    public void tick() {
+    /** The Nebula account the launcher named, or an empty string. */
+    public String nebulaUuid() {
+        return settings.nebulaUuid();
+    }
+
+    /**
+     * Hands the launcher's network choice to the one network layer.
+     *
+     * <p>It runs every tick because the file is re-read every tick: a mode
+     * changed in the launcher takes effect at the next one, without a restart,
+     * and a mode this build cannot read refuses the network instead of being
+     * quietly replaced by a direct route.</p>
+     */
+    private void applyNetwork() {
+        String problem = settings.networkProblem();
+        if (!problem.isEmpty()) {
+            Network.refuse(problem);
+            return;
+        }
+        Network.configure(settings.netMode(), settings.socks5());
+    }
+
+    /**
+     * One client tick: draw what is known, and ask for what is missing.
+     *
+     * <p>{@code licenceAllows} is the licence this build verified itself: a
+     * ticket that was refused or has expired is not a licence to draw the
+     * product's own cosmetics with, so they are removed and nothing is asked
+     * for. A launch with no activation, no key or a file that could not be
+     * read is not a refusal — the launcher is the gate — and the game keeps
+     * drawing what the catalogue answers.</p>
+     */
+    public void tick(boolean licenceAllows) {
         textures.poll();
         settings.reload();
-        if (!settings.isConfigured() || mc.theWorld == null) {
+        applyNetwork();
+        if (!licenceAllows || !settings.isConfigured() || mc.theWorld == null) {
             restoreAll();
             // Nothing is applied any more, so the textures are released once
             // they are old enough: a world that was left frees its memory.

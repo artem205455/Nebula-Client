@@ -5,13 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
-import com.nebula.client.core.Brand;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -342,58 +336,12 @@ public final class CosmeticsApi {
 
     private Answer exchange(String method, String address, byte[] body, int cap)
             throws IOException, CosmeticsException {
-        HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
-        try {
-            connection.setRequestMethod(method);
-            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-            connection.setReadTimeout(READ_TIMEOUT_MS);
-            connection.setUseCaches(false);
-            // The address is the one an answer named, and a redirect could
-            // point somewhere else: it is not followed.
-            connection.setInstanceFollowRedirects(false);
-            connection.setRequestProperty("Accept", "application/json");
-            connection.setRequestProperty("User-Agent", "NebulaClient/" + Brand.VERSION);
-            if (body != null) {
-                connection.setDoOutput(true);
-                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                connection.setFixedLengthStreamingMode(body.length);
-                OutputStream output = connection.getOutputStream();
-                try {
-                    output.write(body);
-                } finally {
-                    output.close();
-                }
-            }
-            int status = connection.getResponseCode();
-            InputStream input = status >= 400 ? connection.getErrorStream()
-                    : connection.getInputStream();
-            return new Answer(status, read(input, cap));
-        } finally {
-            connection.disconnect();
-        }
-    }
-
-    private static byte[] read(InputStream input, int cap) throws IOException {
-        if (input == null) {
-            return new byte[0];
-        }
-        try {
-            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-            byte[] chunk = new byte[8192];
-            int total = 0;
-            int read = input.read(chunk);
-            while (read > 0) {
-                total += read;
-                if (total > cap) {
-                    throw new IOException("the answer is larger than " + cap + " bytes");
-                }
-                buffer.write(chunk, 0, read);
-                read = input.read(chunk);
-            }
-            return buffer.toByteArray();
-        } finally {
-            input.close();
-        }
+        // Every request goes through the one network layer, so the mode the
+        // launcher wrote is the mode of every call this class makes: the batch,
+        // the profile and the images alike.
+        com.nebula.client.net.Answer answer = com.nebula.client.net.Network.request(
+                method, address, body, cap, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS);
+        return new Answer(answer.status(), answer.body());
     }
 
     private static CosmeticsException refused(Answer answer, String what) {

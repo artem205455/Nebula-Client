@@ -4,6 +4,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.nebula.client.core.Log;
+import com.nebula.client.net.NetMode;
+import com.nebula.client.net.Network;
 import java.io.File;
 import java.net.URI;
 import java.nio.charset.Charset;
@@ -19,7 +21,8 @@ import java.util.UUID;
  *
  * <pre>
  * {"schema":2,"nebulaUuid":"7c9e6679-…","minecraftNick":"Notch",
- *  "apiBase":"https://nebula.xyz.ci/api/skins"}
+ *  "apiBase":"https://nebula.xyz.ci/api/skins",
+ *  "network":{"mode":"tor","socks5":"127.0.0.1:9050"}}
  * </pre>
  *
  * <p>It carries no token and no secret, because the mod reads public data only:
@@ -32,6 +35,11 @@ import java.util.UUID;
  * a separate name from the Nebula Account's: the cosmetics of that profile are
  * asked for by it. A file without one is still read — the game then asks for
  * the profile it is running under, which is the same one.</p>
+ *
+ * <p>{@code network} is the same Direct / Tor / Auto choice the launcher's own
+ * settings have, written here so the game follows it. A mode this build does not
+ * read refuses the network instead of quietly becoming direct, and the log says
+ * which value it could not read.</p>
  *
  * <p>The file is re-read when its timestamp changes, so a profile switched in
  * the launcher takes effect without a restart. The check is one
@@ -60,6 +68,9 @@ public final class NebulaSettings {
     private volatile String nebulaUuid = "";
     private volatile String minecraftNick = "";
     private volatile String apiBase = "";
+    private volatile NetMode netMode = NetMode.DIRECT;
+    private volatile String socks5 = "";
+    private volatile String networkProblem = "";
 
     private long stamp = -1L;
 
@@ -95,6 +106,28 @@ public final class NebulaSettings {
         return named.isEmpty() ? DEFAULT_API_BASE : named;
     }
 
+    /**
+     * The network mode the launcher chose, and {@link NetMode#DIRECT} when it
+     * named none.
+     */
+    public NetMode netMode() {
+        return netMode;
+    }
+
+    /** The SOCKS5 address, or the loopback default when the launcher named none. */
+    public String socks5() {
+        return socks5.isEmpty() ? Network.DEFAULT_SOCKS5 : socks5;
+    }
+
+    /**
+     * Why this build refuses the network, or an empty string: a {@code network}
+     * block this build cannot read is a refusal rather than a silent direct
+     * route, which is exactly the leak the mode exists to prevent.
+     */
+    public String networkProblem() {
+        return networkProblem;
+    }
+
     /** Reads the file when it changed, and turns the catalogue off when it is gone. */
     public void reload() {
         if (!file.isFile()) {
@@ -105,6 +138,7 @@ public final class NebulaSettings {
             nebulaUuid = "";
             minecraftNick = "";
             apiBase = "";
+            resetNetwork();
             return;
         }
 
@@ -128,14 +162,18 @@ public final class NebulaSettings {
                 nebulaUuid = "";
                 minecraftNick = "";
                 apiBase = "";
+                resetNetwork();
                 return;
             }
             nebulaUuid = uuid;
             minecraftNick = validNick(root);
             apiBase = validBase(root);
-            Log.info("[nebula] cosmetics: {} reads {} at {} (profile: {})",
+            resetNetwork();
+            parseNetwork(root);
+            Log.info("[nebula] cosmetics: {} reads {} at {} (profile: {}, network: {})",
                     file.getAbsolutePath(), uuid, apiBase(),
-                    minecraftNick.isEmpty() ? "the running profile" : minecraftNick);
+                    minecraftNick.isEmpty() ? "the running profile" : minecraftNick,
+                    networkProblem.isEmpty() ? netMode.label() : "refused: " + networkProblem);
         } catch (Exception error) {
             // A file that cannot be read is not a reason to fail a launch: the
             // game keeps its own skins, and the log says why.
@@ -144,7 +182,96 @@ public final class NebulaSettings {
             nebulaUuid = "";
             minecraftNick = "";
             apiBase = "";
+            resetNetwork();
         }
+    }
+
+    private void resetNetwork() {
+        netMode = NetMode.DIRECT;
+        socks5 = "";
+        networkProblem = "";
+    }
+
+    /**
+     * The network block of the file: the mode, and the SOCKS5 address when the
+     * launcher names one. A block this build cannot read is recorded rather
+     * than replaced by a default, and {@link #networkProblem()} then refuses
+     * every request.
+     */
+    private void parseNetwork(JsonObject root) {
+        JsonElement element = root.get("network");
+        if (element == null) {
+            return;
+        }
+        if (!element.isJsonObject()) {
+            refuseNetwork("the network block is not an object");
+            return;
+        }
+        JsonObject network = element.getAsJsonObject();
+        JsonElement named = network.get("mode");
+        if (named != null && named.isJsonPrimitive()) {
+            try {
+                netMode = NetMode.parse(named.getAsString());
+            } catch (IllegalArgumentException unknown) {
+                refuseNetwork(unknown.getMessage());
+                return;
+            }
+        }
+        JsonElement address = network.get("socks5");
+        if (address != null && address.isJsonPrimitive()) {
+            String raw = address.getAsString().trim();
+            if (!raw.isEmpty() && !validAddress(raw)) {
+                refuseNetwork(raw + " is not a host:port SOCKS5 address");
+                return;
+            }
+            socks5 = raw;
+        }
+    }
+
+    private void refuseNetwork(String why) {
+        netMode = NetMode.DIRECT;
+        socks5 = "";
+        networkProblem = why;
+        Log.error("[nebula] net: {}; the catalogue stays off", why);
+    }
+
+    /** True when a value is a {@code host:port} a SOCKS5 client can use. */
+    private static boolean validAddress(String raw) {
+        int colon = raw.lastIndexOf(':');
+        if (colon <= 0 || colon == raw.length() - 1) {
+            return false;
+        }
+        String host = raw.substring(0, colon);
+        if (host.isEmpty()) {
+            return false;
+        }
+        for (int index = 0; index < host.length(); index++) {
+            char character = host.charAt(index);
+            boolean allowed = (character >= 'a' && character <= 'z')
+                    || (character >= 'A' && character <= 'Z')
+                    || (character >= '0' && character <= '9')
+                    || character == '.' || character == '-' || character == '_' || character == ':';
+            if (!allowed) {
+                return false;
+            }
+        }
+        String port = raw.substring(colon + 1);
+        if (port.isEmpty() || port.length() > 5) {
+            return false;
+        }
+        for (int index = 0; index < port.length(); index++) {
+            char character = port.charAt(index);
+            if (character < '0' || character > '9') {
+                return false;
+            }
+        }
+        int number;
+        try {
+            number = Integer.parseInt(port);
+        } catch (NumberFormatException notAPort) {
+            return false;
+        }
+        return number >= 1 && number <= 65535;
     }
 
     /** The Nebula UUID of the file, or an empty string when it names none this build can use. */
