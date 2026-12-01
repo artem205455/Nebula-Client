@@ -232,7 +232,7 @@ public final class NebulaSettings {
         netMode = NetMode.DIRECT;
         socks5 = "";
         networkProblem = why;
-        Log.error("[nebula] net: {}; the catalogue stays off", why);
+        Log.warn("[nebula] net: {}; the catalogue stays off", why);
     }
 
     /** True when a value is a {@code host:port} a SOCKS5 client can use. */
