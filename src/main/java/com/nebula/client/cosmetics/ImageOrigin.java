@@ -69,10 +69,17 @@ final class ImageOrigin {
     }
 
     // dotSegment reports a segment that means "." or "..", in plain and in the
-    // percent-encoded forms a server may decode before it routes a request.
+    // percent-encoded forms a server may decode before it routes a request, and
+    // a segment that carries an encoded separator at all: a server decodes "%2f"
+    // and "%5c" into a path separator, so "/..%2fadmin" leaves the prefix
+    // although no segment of the raw path equals "..".
     private static boolean dotSegment(String segment) {
         String decoded = segment.replace("%2e", ".").replace("%2E", ".");
-        return decoded.equals(".") || decoded.equals("..");
+        if (decoded.equals(".") || decoded.equals("..")) {
+            return true;
+        }
+        return decoded.indexOf("%2f") >= 0 || decoded.indexOf("%2F") >= 0
+                || decoded.indexOf("%5c") >= 0 || decoded.indexOf("%5C") >= 0;
     }
 
     private static URI parse(String value) {
