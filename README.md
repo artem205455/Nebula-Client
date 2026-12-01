@@ -54,6 +54,8 @@ than re-inventing them.
 | Forge 1.8.9 integration | `Nebula`, `events/ForgeBridge` |
 | Install layout, integrity check, launcher handshake | `integrity/`, `docs/INSTALL-LAYOUT.md` |
 | Skins and capes of Nebula users, the game's own for everyone else | `cosmetics/` |
+| One outbound route: direct, Tor or auto, with the mode the launcher wrote | `net/`, `docs/NETWORK.md` |
+| The launch ticket, verified in the game with Ed25519 | `licence/`, `docs/NETWORK.md` |
 
 Everything in that table is implemented. There is no placeholder module, no menu
 entry that opens nothing, and no "coming soon" panel.
@@ -166,6 +168,13 @@ as its `test` check:
   bundles the game is one that breaks the moment the launcher picks another jar;
 * `build/client` holds exactly one jar and a `nebula-files.json` that records
   that jar's real digest and size and the same client version the build produced.
+
+`gradle nebulaNetworkCheck` and `gradle nebulaLicenceCheck` run as part of
+`build`, so the `test` job covers them too: the three network modes, the hosts
+that never go through the proxy, a real SOCKS5 handshake against a proxy the check
+starts, RFC 8032's published vectors for the ticket's signature, and every state
+the licence file can produce. [docs/NETWORK.md](docs/NETWORK.md) says what each
+one proves and what it cannot.
 
 `checkBrandVersion` (part of `build`, and its own step in CI) keeps
 `gradle.properties` and `core/Brand.java` from drifting apart.
