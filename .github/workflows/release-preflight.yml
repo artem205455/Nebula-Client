@@ -113,7 +113,7 @@ jobs:
           work="$RUNNER_TEMP/client-preflight"
           rm -rf "$work"
           mkdir -p "$work/keys"
-          url="https://installer.nebula.xyz.ci/client/stable/nebula-client-${version}.zip"
+          url="https://installer.nebula.xyz.ci:39079/client/stable/nebula-client-${version}.zip"
           cd .release-tools
           go mod tidy
           go run ./cmd/nebula-release keygen -out "$work/keys" -key-id client-release-1
