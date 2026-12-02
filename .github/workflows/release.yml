@@ -165,9 +165,11 @@ jobs:
           version = sys.argv[1]
           archive = f"../dist/nebula-client-{version}.zip"
           names = set(zipfile.ZipFile(archive).namelist())
-          for required in ("nebula-files.json", f"mods/NebulaClient-{version}.jar"):
-              if required not in names:
-                  raise SystemExit(f"{archive} does not contain {required}")
+          expected = {"nebula-files.json", f"mods/NebulaClient-{version}.jar"}
+          if names != expected:
+              raise SystemExit(
+                  f"{archive} must contain exactly {sorted(expected)}, got {sorted(names)}"
+              )
           print(f"{archive}: {sorted(names)}")
           PY
 
