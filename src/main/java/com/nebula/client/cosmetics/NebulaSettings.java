@@ -70,6 +70,8 @@ public final class NebulaSettings {
     private volatile String apiBase = "";
     /** The identity this launch is: a Nebula Account, or a Microsoft account. */
     private volatile String accountType = PlayerCosmetics.ACCOUNT_NEBULA;
+    /** The Minecraft profile UUID of the launch, or an empty string. */
+    private volatile String minecraftUuid = "";
     /** The official skin and cape the launcher recorded, or an empty string. */
     private volatile String officialSkin = "";
     private volatile String officialCape = "";
@@ -140,6 +142,16 @@ public final class NebulaSettings {
     }
 
     /**
+     * The Minecraft profile UUID of this launch, or an empty string.
+     *
+     * <p>It is the identity the launcher proved as the Minecraft profile, and
+     * it is never a name: a name two accounts hold would be two players.</p>
+     */
+    public String minecraftUuid() {
+        return minecraftUuid;
+    }
+
+    /**
      * The network mode the launcher chose, and {@link NetMode#DIRECT} when it
      * named none.
      */
@@ -203,6 +215,7 @@ public final class NebulaSettings {
             minecraftNick = validNick(root);
             apiBase = validBase(root);
             accountType = validAccountType(root);
+            minecraftUuid = validProfileUuid(root);
             officialSkin = validOfficial(root, "officialSkin");
             officialCape = validOfficial(root, "officialCape");
             resetNetwork();
@@ -220,6 +233,7 @@ public final class NebulaSettings {
             minecraftNick = "";
             apiBase = "";
             accountType = PlayerCosmetics.ACCOUNT_NEBULA;
+            minecraftUuid = "";
             officialSkin = "";
             officialCape = "";
             resetNetwork();
@@ -232,6 +246,7 @@ public final class NebulaSettings {
         minecraftNick = "";
         apiBase = "";
         accountType = PlayerCosmetics.ACCOUNT_NEBULA;
+        minecraftUuid = "";
         officialSkin = "";
         officialCape = "";
     }
@@ -257,8 +272,21 @@ public final class NebulaSettings {
         return PlayerCosmetics.ACCOUNT_NEBULA;
     }
 
-    /** One official address the launcher recorded, if it is an https address. */
-    private static String validOfficial(JsonObject root, String name) {
+    /** The Minecraft profile UUID of the file, or an empty string when it is not one. */
+    private static String validProfileUuid(JsonObject root) {
+        JsonElement element = root.get("minecraftUuid");
+        if (element == null || !element.isJsonPrimitive()) {
+            return "";
+        }
+        try {
+            return UUID.fromString(element.getAsString().trim()).toString().toLowerCase(Locale.ROOT);
+        } catch (RuntimeException error) {
+            Log.warn("[nebula] cosmetics: the Minecraft UUID is not a UUID; it is not used");
+            return "";
+        }
+    }
+
+    /** One official address the launcher recorded, if it is an https address. */    private static String validOfficial(JsonObject root, String name) {
         JsonElement element = root.get(name);
         if (element == null || !element.isJsonPrimitive()) {
             return "";
