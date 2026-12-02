@@ -96,7 +96,7 @@ jobs:
           test -f "build/client/mods/NebulaClient-${VERSION}.jar"
           test -f build/client/nebula-files.json
           mkdir -p dist
-          (cd build/client && zip -r "../../dist/nebula-client-${VERSION}.zip" .)
+          (cd build/client && zip -q -D -r "../../dist/nebula-client-${VERSION}.zip" "mods/NebulaClient-${VERSION}.jar" "nebula-files.json")
           ls -la dist
 
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
