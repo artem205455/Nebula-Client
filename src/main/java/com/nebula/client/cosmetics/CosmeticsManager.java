@@ -381,7 +381,7 @@ public final class CosmeticsManager implements ImageSource {
             // name, and the account type the launcher proved for this launch.
             // An answer is never written to this disk.
             if (refresh && !selfNick.isEmpty() && !selfMinecraftUuid.isEmpty()) {
-                PlayerCosmetics local = api().localPlayer(selfNick, selfNebulaUuid, type,
+                PlayerCosmetics local = api().localPlayer(selfNick, selfNebulaUuid, accountType,
                         officialSkin, officialCape);
                 cache.rememberOnly(selfMinecraftUuid, local);
                 selfFetchedAt = System.currentTimeMillis();
