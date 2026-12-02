@@ -63,6 +63,7 @@ public final class LicenceCheck {
     }
 
     public static void main(String[] args) throws Exception {
+        checkThePinnedKey();
         checkTheSignatureAgainstTheRFCVectors();
         checkAMutatedTicketIsRefused();
         checkTheLicenceFileIsReadAsItIs();
@@ -71,6 +72,35 @@ public final class LicenceCheck {
         checkAnUnreadableFileIsNotACrash();
         checkABuildWithoutAKeyVerifiesNothing();
         System.out.println("nebula: " + checks + " licence checks passed");
+    }
+
+    /**
+     * The key this build pins: 32 bytes, and the fingerprint the launcher and the
+     * service are documented with. A key that decodes to anything else, or one
+     * whose digest is not the published one, is a build that would refuse every
+     * real ticket — so it fails here rather than at a player's launch.
+     */
+    private static void checkThePinnedKey() throws Exception {
+        byte[] key = java.util.Base64.getDecoder().decode(Licence.PUBLIC_KEY);
+        equal("the pinned key is 32 bytes", Integer.valueOf(32), Integer.valueOf(key.length));
+        StringBuilder hex = new StringBuilder();
+        for (byte one : key) {
+            hex.append(Character.forDigit((one >> 4) & 0xf, 16));
+            hex.append(Character.forDigit(one & 0xf, 16));
+        }
+        equal("the pinned key in hexadecimal",
+                "840364d57eb3a21113611eef461c91aca4aee8dc0a741eaacd1294a36e800668",
+                hex.toString());
+        byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(key);
+        StringBuilder fingerprint = new StringBuilder();
+        for (byte one : digest) {
+            fingerprint.append(Character.forDigit((one >> 4) & 0xf, 16));
+            fingerprint.append(Character.forDigit(one & 0xf, 16));
+        }
+        equal("the pinned key's fingerprint",
+                "5b51f7c65a438621cd73b06636b6be5540541a65a6a1b9d5ad1cdddac99dcc91",
+                fingerprint.toString());
+        truth("this build pins a key", !Licence.PUBLIC_KEY.isEmpty());
     }
 
     private static void checkTheSignatureAgainstTheRFCVectors() {

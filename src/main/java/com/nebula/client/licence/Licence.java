@@ -54,7 +54,7 @@ public final class Licence {
      * It is a public key, so it is not a secret and committing it is the
      * point.</p>
      */
-    public static final String PUBLIC_KEY = "";
+    public static final String PUBLIC_KEY = "hANk1X6zohETYR7vRhyRrKSu6NwKdB6qzRKUo26ABmg=";
 
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final int PUBLIC_KEY_BYTES = 32;
