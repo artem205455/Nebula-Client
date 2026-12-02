@@ -59,8 +59,71 @@ public final class CosmeticsCheck {
         checkTheDigestIsCheckedBeforeTheImageIsUsed();
         checkTheCacheEvictsStaleAnswers();
         checkTheManagerEvictsTheCache();
+        checkTheTypeOfAnAnswerPicksItsCosmetics();
         System.out.println("nebula: " + checks + " cosmetics checks passed");
     }
+
+    /**
+     * The type of an answer picks the cosmetics, one player at a time: a Nebula
+     * Account is drawn with the catalog's skin, a Microsoft account with
+     * Mojang's own, and the two answers are two players even under one name.
+     */
+    private static void checkTheTypeOfAnAnswerPicksItsCosmetics() {
+        com.google.gson.JsonObject nebula = new com.google.gson.JsonObject();
+        nebula.addProperty("nebulaUuid", NEBULA_UUID);
+        nebula.addProperty("accountType", "nebula");
+        nebula.addProperty("name", "Notch");
+        com.google.gson.JsonObject skin = new com.google.gson.JsonObject();
+        skin.addProperty("url", API_BASE + "/v1/users/" + NEBULA_UUID + "/skin.png");
+        skin.addProperty("sha256", DIGEST_A);
+        skin.addProperty("width", 64);
+        skin.addProperty("height", 64);
+        skin.addProperty("model", "slim");
+        nebula.add("skin", skin);
+
+        PlayerCosmetics catalog = PlayerCosmetics.parse(nebula);
+        equal("a Nebula answer is read", true, catalog != null);
+        if (catalog == null) {
+            return;
+        }
+        equal("a Nebula answer is a Nebula Account", "nebula", catalog.accountType());
+        equal("a Nebula account shows the catalog's skin",
+                API_BASE + "/v1/users/" + NEBULA_UUID + "/skin.png",
+                catalog.shownSkin() == null ? "" : catalog.shownSkin().url());
+
+        com.google.gson.JsonObject microsoft = new com.google.gson.JsonObject();
+        microsoft.addProperty("nebulaUuid", NEBULA_UUID);
+        microsoft.addProperty("accountType", "microsoft");
+        microsoft.addProperty("name", "Notch");
+        microsoft.addProperty("officialSkin", OFFICIAL_SKIN);
+        microsoft.addProperty("officialCape", OFFICIAL_CAPE);
+
+        PlayerCosmetics official = PlayerCosmetics.parse(microsoft);
+        equal("a Microsoft answer is read", true, official != null);
+        if (official == null) {
+            return;
+        }
+        equal("a Microsoft answer is a Microsoft account", "microsoft", official.accountType());
+        equal("a Microsoft account shows Mojang's skin", OFFICIAL_SKIN,
+                official.shownSkin() == null ? "" : official.shownSkin().url());
+        equal("a Microsoft account shows Mojang's cape", OFFICIAL_CAPE,
+                official.shownCape() == null ? "" : official.shownCape().url());
+        equal("the catalog's skin is not drawn for a Microsoft account", true,
+                official.skin() == null && official.cape() == null);
+        equal("one name, two players, two types", true,
+                catalog.nebulaUuid().equals(official.nebulaUuid()) && catalog.isNebula()
+                        && official.isMicrosoft());
+    }
+
+    private static final String NEBULA_UUID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+    private static final String DIGEST_A =
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    private static final String OFFICIAL_SKIN =
+            "https://textures.minecraft.net/texture/1111111111111111111111111111111111111111111111"
+                    + "1111111111111111";
+    private static final String OFFICIAL_CAPE =
+            "https://textures.minecraft.net/texture/2222222222222222222222222222222222222222222222"
+                    + "2222222222222222";
 
     /**
      * An address in an answer is data, not a permission: an image is fetched
