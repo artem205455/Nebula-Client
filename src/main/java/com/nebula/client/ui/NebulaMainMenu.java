@@ -32,41 +32,43 @@ public final class NebulaMainMenu extends UiScreen {
     @Override
     protected void build(List<NebulaButton> buttons) {
         int actualWidth = Math.min(BUTTON_WIDTH, Math.max(120, width - (MARGIN * 2)));
+        int buttonHeight = height < 360 ? 19 : (height < 460 ? 21 : BUTTON_HEIGHT);
+        int gap = height < 360 ? 4 : (height < 460 ? 5 : GAP);
         int x = Math.max(MARGIN, width - actualWidth - MARGIN);
         int count = 7;
-        int totalHeight = (count * BUTTON_HEIGHT) + ((count - 1) * GAP);
-        int y = Math.max(58, (height - totalHeight) / 2);
+        int totalHeight = (count * buttonHeight) + ((count - 1) * gap);
+        int y = Math.max(66, height - 12 - totalHeight);
         if (y + totalHeight > height - 12) {
             y = Math.max(42, height - 12 - totalHeight);
         }
 
         buttons.add(new NebulaButton("SINGLEPLAYER",
                 () -> minecraft().displayGuiScreen(new GuiSelectWorld(this)))
-                .at(x, y, actualWidth).height(BUTTON_HEIGHT).primary());
-        y += BUTTON_HEIGHT + GAP;
+                .at(x, y, actualWidth).height(buttonHeight).primary());
+        y += buttonHeight + gap;
         buttons.add(new NebulaButton("MULTIPLAYER",
                 () -> minecraft().displayGuiScreen(new GuiMultiplayer(this)))
-                .at(x, y, actualWidth).height(BUTTON_HEIGHT));
-        y += BUTTON_HEIGHT + GAP;
+                .at(x, y, actualWidth).height(buttonHeight));
+        y += buttonHeight + gap;
         buttons.add(new NebulaButton("PROFILES",
                 () -> minecraft().displayGuiScreen(new ProfilesScreen(this)))
-                .at(x, y, actualWidth).height(BUTTON_HEIGHT));
-        y += BUTTON_HEIGHT + GAP;
+                .at(x, y, actualWidth).height(buttonHeight));
+        y += buttonHeight + gap;
         buttons.add(new NebulaButton("CLIENT",
                 () -> minecraft().displayGuiScreen(new SettingsScreen(this)))
-                .at(x, y, actualWidth).height(BUTTON_HEIGHT));
-        y += BUTTON_HEIGHT + GAP;
+                .at(x, y, actualWidth).height(buttonHeight));
+        y += buttonHeight + gap;
         buttons.add(new NebulaButton("OPTIONS",
                 () -> minecraft().displayGuiScreen(new GuiOptions(this, minecraft().gameSettings)))
-                .at(x, y, actualWidth).height(BUTTON_HEIGHT));
-        y += BUTTON_HEIGHT + GAP;
+                .at(x, y, actualWidth).height(buttonHeight));
+        y += buttonHeight + gap;
         buttons.add(new NebulaButton("MODS",
                 () -> minecraft().displayGuiScreen(new GuiModList(this)))
-                .at(x, y, actualWidth).height(BUTTON_HEIGHT));
-        y += BUTTON_HEIGHT + GAP;
+                .at(x, y, actualWidth).height(buttonHeight));
+        y += buttonHeight + gap;
         buttons.add(new NebulaButton("QUIT GAME",
                 () -> minecraft().shutdown())
-                .at(x, y, actualWidth).height(BUTTON_HEIGHT));
+                .at(x, y, actualWidth).height(buttonHeight));
     }
 
     @Override
@@ -82,7 +84,11 @@ public final class NebulaMainMenu extends UiScreen {
                 Colors.accent(), Colors.accentStrong());
         Fonts.label("MINECRAFT 1.8.9  /  FORGE", brandX + 54, brandY + 29, Colors.DIM);
 
-        drawOverview(mouseX, mouseY);
+        if (width >= 620) {
+            drawOverview(mouseX, mouseY);
+        } else {
+            Fonts.label("NEBULA CLIENT", MARGIN, height - 24, Colors.DIM);
+        }
 
         for (int i = 0; i < buttons.size(); i++) {
             buttons.get(i).draw(mouseX, mouseY, dt);
