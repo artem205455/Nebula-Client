@@ -92,7 +92,9 @@ public final class Client {
         keybinds.poll();
         config.tick();
         licence.tick(cosmetics.nebulaUuid());
-        cosmetics.tick(licence.allowsCosmetics());
+        // The product is free: no ticket stands between a player and the
+        // cosmetics, and nothing here can refuse to draw them.
+        cosmetics.tick(true);
     }
 
     public EventBus events() {
