@@ -116,12 +116,13 @@ public final class PlayerCosmetics {
             entry = new JsonObject();
         }
         if (ACCOUNT_MICROSOFT.equals(type)) {
-            // The official addresses are the launcher's, and the answer's when
-            // the launcher wrote none: a profile that changed its skin after
-            // the launcher recorded one is drawn as Mojang draws it now.
-            Image skin = Image.local(first(officialSkinUrl, string(entry, "official_skin")),
+            // The answer is drawn first, and the launcher's value only when it
+            // carries none: a profile that changed its skin after the launcher
+            // recorded one is drawn as Mojang draws it now, never as the copy
+            // the launcher wrote.
+            Image skin = Image.local(first(string(entry, "official_skin"), officialSkinUrl),
                     MODEL_CLASSIC, "", true);
-            Image cape = Image.local(first(officialCapeUrl, string(entry, "official_cape")), "",
+            Image cape = Image.local(first(string(entry, "official_cape"), officialCapeUrl), "",
                     "", false);
             return new PlayerCosmetics(identity, type, name, string(entry, "version"), null, null,
                     skin, cape);

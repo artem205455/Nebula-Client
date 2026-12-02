@@ -17,8 +17,23 @@ import java.net.URI;
  * host and that port, and under that base's path. A query is allowed, because
  * a content-addressed file may be asked for with one; a fragment is not, since
  * it never reaches a server.</p>
+ *
+ * <p>One host is allowed beside the API's own: Mojang's texture host, where a
+ * Microsoft account's official skin and cape are. It is never a general
+ * permission — only https on port 443, only a path under {@code /texture/}, and
+ * only a single hash there — so a substituted answer still cannot send a
+ * request anywhere else, and no other domain, lookalike or redirect is
+ * accepted.</p>
  */
 final class ImageOrigin {
+
+    /** The one official host an authorised Mojang texture is fetched from. */
+    static final String OFFICIAL_HOST = "textures.minecraft.net";
+
+    /** The path a texture lives under on that host, and its one segment. */
+    private static final String OFFICIAL_PREFIX = "/texture/";
+    private static final int OFFICIAL_HASH_MIN = 32;
+    private static final int OFFICIAL_HASH_MAX = 128;
 
     private ImageOrigin() {
     }
@@ -36,6 +51,12 @@ final class ImageOrigin {
         }
         if (host(origin).isEmpty() || image.getHost() == null || image.getHost().isEmpty()) {
             return false;
+        }
+        if (image.getRawUserInfo() != null || image.getRawFragment() != null) {
+            return false;
+        }
+        if (official(image)) {
+            return true;
         }
         if (!host(origin).equalsIgnoreCase(host(image))) {
             return false;
@@ -73,6 +94,35 @@ final class ImageOrigin {
     private static boolean dotSegment(String segment) {
         String decoded = segment.replace("%2e", ".").replace("%2E", ".");
         return decoded.equals(".") || decoded.equals("..");
+    }
+
+    // official reports one Mojang texture: the official host, the standard
+    // port, and one hash under the texture prefix. It is a scope of its own
+    // beside the API's base, never a host that merely ends the same way.
+    private static boolean official(URI image) {
+        if (!OFFICIAL_HOST.equalsIgnoreCase(host(image))) {
+            return false;
+        }
+        if (port(image) != 443) {
+            return false;
+        }
+        String path = path(image);
+        if (!path.startsWith(OFFICIAL_PREFIX)) {
+            return false;
+        }
+        String hash = path.substring(OFFICIAL_PREFIX.length());
+        if (hash.length() < OFFICIAL_HASH_MIN || hash.length() > OFFICIAL_HASH_MAX) {
+            return false;
+        }
+        for (int index = 0; index < hash.length(); index++) {
+            char character = hash.charAt(index);
+            boolean hex = (character >= '0' && character <= '9')
+                    || (character >= 'a' && character <= 'f');
+            if (!hex) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static URI parse(String value) {

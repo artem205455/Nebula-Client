@@ -60,7 +60,45 @@ public final class CosmeticsCheck {
         checkTheCacheEvictsStaleAnswers();
         checkTheManagerEvictsTheCache();
         checkTheTypeOfAnAnswerPicksItsCosmetics();
+        checkTheOfficialOriginIsATexture();
         System.out.println("nebula: " + checks + " cosmetics checks passed");
+    }
+
+    /**
+     * An image is fetched from the API's own origin, and from Mojang's texture
+     * host for an official skin: another domain, plain http, another port, a
+     * lookalike, a user in the address and a path that is not one texture are
+     * refused.
+     */
+    private static void checkTheOfficialOriginIsATexture() {
+        final String hash = "1111111111111111111111111111111111111111111111111111111111111111";
+        final String official = "https://textures.minecraft.net/texture/" + hash;
+        equal("the Nebula origin is allowed", true,
+                ImageOrigin.trusted(API_BASE,
+                        API_BASE + "/v1/users/7c9e6679-7425-40de-944b-e07fc1f90ae7/skin.png"));
+        equal("Mojang's texture host is allowed", true,
+                ImageOrigin.trusted(API_BASE, official));
+        equal("another domain is refused", false,
+                ImageOrigin.trusted(API_BASE, "https://skins.example.test/texture/" + hash));
+        equal("plain http on Mojang's host is refused", false,
+                ImageOrigin.trusted(API_BASE, "http://textures.minecraft.net/texture/" + hash));
+        equal("another port on Mojang's host is refused", false,
+                ImageOrigin.trusted(API_BASE,
+                        "https://textures.minecraft.net:8443/texture/" + hash));
+        equal("a lookalike domain is refused", false,
+                ImageOrigin.trusted(API_BASE,
+                        "https://textures.minecraft.net.example.test/texture/" + hash));
+        equal("a lookalike host is refused", false,
+                ImageOrigin.trusted(API_BASE,
+                        "https://textures.minecraft.net.example/texture/" + hash));
+        equal("an official path that is not a texture is refused", false,
+                ImageOrigin.trusted(API_BASE, "https://textures.minecraft.net/other/" + hash));
+        equal("a texture without a hash is refused", false,
+                ImageOrigin.trusted(API_BASE, "https://textures.minecraft.net/texture/"));
+        equal("a texture with two segments is refused", false,
+                ImageOrigin.trusted(API_BASE, "https://textures.minecraft.net/texture/aa/bb"));
+        equal("a user in an official address is refused", false,
+                ImageOrigin.trusted(API_BASE, "https://user@textures.minecraft.net/texture/" + hash));
     }
 
     /**
