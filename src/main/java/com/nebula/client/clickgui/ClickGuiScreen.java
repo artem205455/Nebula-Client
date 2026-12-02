@@ -39,11 +39,22 @@ public final class ClickGuiScreen extends UiScreen {
 
         int spacing = 8;
         int count = Category.values().length;
-        int totalWidth = (count * CategoryPanel.WIDTH) + ((count - 1) * spacing);
-        int x = Math.max(8, (width - totalWidth) / 2);
+        int columns = width >= 760 ? count : (width >= 380 ? 2 : 1);
+        int rows = (count + columns - 1) / columns;
+        int totalWidth = (columns * CategoryPanel.WIDTH) + ((columns - 1) * spacing);
+        int startX = Math.max(8, (width - totalWidth) / 2);
+        int top = 28;
+        int availableHeight = Math.max(160, height - top - 54);
+        int rowSlot = Math.max(82, (availableHeight - ((rows - 1) * spacing)) / rows);
+        int panelView = Math.max(64, rowSlot - 32);
+        int index = 0;
         for (Category category : Category.values()) {
-            panels.put(category, new CategoryPanel(category, x, 28));
-            x += CategoryPanel.WIDTH + spacing;
+            int column = index % columns;
+            int row = index / columns;
+            int x = startX + (column * (CategoryPanel.WIDTH + spacing));
+            int y = top + (row * (rowSlot + spacing));
+            panels.put(category, new CategoryPanel(category, x, y, panelView));
+            index++;
         }
 
         buttons.add(new NebulaButton("HUD",
