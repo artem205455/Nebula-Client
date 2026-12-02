@@ -68,6 +68,11 @@ public final class NebulaSettings {
     private volatile String nebulaUuid = "";
     private volatile String minecraftNick = "";
     private volatile String apiBase = "";
+    /** The identity this launch is: a Nebula Account, or a Microsoft account. */
+    private volatile String accountType = PlayerCosmetics.ACCOUNT_NEBULA;
+    /** The official skin and cape the launcher recorded, or an empty string. */
+    private volatile String officialSkin = "";
+    private volatile String officialCape = "";
     private volatile NetMode netMode = NetMode.DIRECT;
     private volatile String socks5 = "";
     private volatile String networkProblem = "";
@@ -107,6 +112,34 @@ public final class NebulaSettings {
     }
 
     /**
+     * The identity this launch is, as the launcher proved it: a Nebula Account
+     * ({@link PlayerCosmetics#ACCOUNT_NEBULA}) or a Microsoft account
+     * ({@link PlayerCosmetics#ACCOUNT_MICROSOFT}).
+     *
+     * <p>It is never guessed from a name: two identities can play under one
+     * Minecraft name, so a file without one is a Nebula Account, which is what
+     * every build before this one was.</p>
+     */
+    public String accountType() {
+        return accountType;
+    }
+
+    /** True when this launch is a Microsoft account and Mojang draws the skin. */
+    public boolean isMicrosoft() {
+        return PlayerCosmetics.ACCOUNT_MICROSOFT.equals(accountType);
+    }
+
+    /** The official skin the launcher recorded, or an empty string. */
+    public String officialSkin() {
+        return officialSkin;
+    }
+
+    /** The official cape the launcher recorded, or an empty string. */
+    public String officialCape() {
+        return officialCape;
+    }
+
+    /**
      * The network mode the launcher chose, and {@link NetMode#DIRECT} when it
      * named none.
      */
@@ -135,9 +168,7 @@ public final class NebulaSettings {
                 Log.info("[nebula] cosmetics: {} is gone; the game's own skin is drawn", file.getAbsolutePath());
             }
             stamp = -1L;
-            nebulaUuid = "";
-            minecraftNick = "";
-            apiBase = "";
+            clearProfile();
             resetNetwork();
             return;
         }
@@ -162,12 +193,18 @@ public final class NebulaSettings {
                 nebulaUuid = "";
                 minecraftNick = "";
                 apiBase = "";
+                accountType = PlayerCosmetics.ACCOUNT_NEBULA;
+                officialSkin = "";
+                officialCape = "";
                 resetNetwork();
                 return;
             }
             nebulaUuid = uuid;
             minecraftNick = validNick(root);
             apiBase = validBase(root);
+            accountType = validAccountType(root);
+            officialSkin = validOfficial(root, "officialSkin");
+            officialCape = validOfficial(root, "officialCape");
             resetNetwork();
             parseNetwork(root);
             Log.info("[nebula] cosmetics: {} reads {} at {} (profile: {}, network: {})",
@@ -182,7 +219,65 @@ public final class NebulaSettings {
             nebulaUuid = "";
             minecraftNick = "";
             apiBase = "";
+            accountType = PlayerCosmetics.ACCOUNT_NEBULA;
+            officialSkin = "";
+            officialCape = "";
             resetNetwork();
+        }
+    }
+
+    /** Turns the catalogue off: a file that is gone is a game that draws its own. */
+    private void clearProfile() {
+        nebulaUuid = "";
+        minecraftNick = "";
+        apiBase = "";
+        accountType = PlayerCosmetics.ACCOUNT_NEBULA;
+        officialSkin = "";
+        officialCape = "";
+    }
+
+    /**
+     * The account type of the file: a value this build does not read is a
+     * Nebula Account, and the log says which one it was, because a Microsoft
+     * account whose type was lost would be drawn with the catalogue's skin.
+     */
+    private static String validAccountType(JsonObject root) {
+        JsonElement element = root.get("accountType");
+        if (element == null || !element.isJsonPrimitive()) {
+            return PlayerCosmetics.ACCOUNT_NEBULA;
+        }
+        String raw = element.getAsString().trim().toLowerCase(Locale.ROOT);
+        if (raw.isEmpty() || PlayerCosmetics.ACCOUNT_NEBULA.equals(raw)) {
+            return PlayerCosmetics.ACCOUNT_NEBULA;
+        }
+        if (PlayerCosmetics.ACCOUNT_MICROSOFT.equals(raw)) {
+            return PlayerCosmetics.ACCOUNT_MICROSOFT;
+        }
+        Log.warn("[nebula] cosmetics: {} is not an account type; a Nebula account is assumed", raw);
+        return PlayerCosmetics.ACCOUNT_NEBULA;
+    }
+
+    /** One official address the launcher recorded, if it is an https address. */
+    private static String validOfficial(JsonObject root, String name) {
+        JsonElement element = root.get(name);
+        if (element == null || !element.isJsonPrimitive()) {
+            return "";
+        }
+        String raw = element.getAsString().trim();
+        if (raw.isEmpty()) {
+            return "";
+        }
+        try {
+            URI uri = new URI(raw);
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
+                    || uri.getHost().isEmpty()) {
+                Log.warn("[nebula] cosmetics: {} is not an https address; it is not used", raw);
+                return "";
+            }
+            return raw;
+        } catch (Exception error) {
+            Log.warn("[nebula] cosmetics: {} is not an address; it is not used", raw);
+            return "";
         }
     }
 

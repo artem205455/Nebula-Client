@@ -243,7 +243,8 @@ public final class CosmeticsApi {
      * know, or a name two accounts hold, is nothing drawn — the game keeps its
      * own skin, and the log says which of the two it was.</p>
      */
-    public PlayerCosmetics localPlayer(String nick, String nebulaUuid) throws CosmeticsException {
+    public PlayerCosmetics localPlayer(String nick, String nebulaUuid, String accountType,
+            String officialSkin, String officialCape) throws CosmeticsException {
         String name = nick == null ? "" : nick.trim();
         if (!validNick(name)) {
             throw unexpected("a Minecraft name is 1 to 16 letters, digits or underscores");
@@ -254,8 +255,9 @@ public final class CosmeticsApi {
             try {
                 Answer answer = exchange("GET", address, null, MAX_ANSWER_BYTES);
                 if (answer.status == 200) {
-                    return PlayerCosmetics.local(name, nebulaUuid,
-                            object(answer, "GET /api/client/cosmetics"));
+                    return PlayerCosmetics.local(name, nebulaUuid, accountType,
+                            object(answer, "GET /api/client/cosmetics"), officialSkin,
+                            officialCape);
                 }
                 if (answer.status == 404 || answer.status == 409) {
                     // No profile under that name, or one name two accounts

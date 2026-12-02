@@ -28,11 +28,12 @@ import java.util.Locale;
  * UUID, and the name route is answered by the service, which refuses a name two
  * accounts hold.</p>
  *
- * <p>A Microsoft account carries Mojang's own cosmetics in the batch, so
- * nothing is drawn for it there even when the answer carries something
- * ({@link #showsNebulaCosmetics()}). The local answer is the exception, and it
- * is not one: it is the profile the player chose to play, and the catalog's
- * skin and cape are exactly that profile's.</p>
+ * <p>The answer's own type decides what is drawn, and it does so per player:
+ * a Nebula Account shows the catalog's skin and cape, and a Microsoft account
+ * shows Mojang's own, which is the two official addresses the answer or the
+ * launcher carries ({@link #shownSkin()}, {@link #shownCape()}). There is no
+ * global mode, and the type is never read from a name: two identities can play
+ * under one name, and the launcher proves which one a launch is.</p>
  *
  * <p>An answer is believed only as far as it holds up: an address that is not
  * https is dropped, a digest that is not 64 lowercase hex characters is not
@@ -42,8 +43,11 @@ import java.util.Locale;
  */
 public final class PlayerCosmetics {
 
-    /** The account type of a Nebula identity, which is the only one shown here. */
+    /** The account type of a Nebula identity, whose cosmetics are the catalog's. */
     public static final String ACCOUNT_NEBULA = "nebula";
+
+    /** The account type of a Microsoft identity, whose cosmetics are Mojang's own. */
+    public static final String ACCOUNT_MICROSOFT = "microsoft";
 
     /** The two models a skin may have (§4 of the contract). */
     public static final String MODEL_CLASSIC = "classic";
@@ -63,15 +67,20 @@ public final class PlayerCosmetics {
     private final String version;
     private final Image skin;
     private final Image cape;
+    /** The official skin and cape of a Microsoft account, or null for a Nebula one. */
+    private final Image officialSkin;
+    private final Image officialCape;
 
     private PlayerCosmetics(String nebulaUuid, String accountType, String name, String version,
-            Image skin, Image cape) {
+            Image skin, Image cape, Image officialSkin, Image officialCape) {
         this.nebulaUuid = nebulaUuid;
         this.accountType = accountType;
         this.name = name;
         this.version = version;
         this.skin = skin;
         this.cape = cape;
+        this.officialSkin = officialSkin;
+        this.officialCape = officialCape;
     }
 
     /**
@@ -81,36 +90,63 @@ public final class PlayerCosmetics {
      */
     public static PlayerCosmetics none(String nebulaUuid) {
         String uuid = nebulaUuid == null ? "" : nebulaUuid.trim().toLowerCase(Locale.ROOT);
-        return new PlayerCosmetics(uuid, "unknown", "", "", null, null);
+        return new PlayerCosmetics(uuid, "unknown", "", "", null, null, null, null);
     }
 
     /**
-     * The answer for the profile the launcher named: the Minecraft name, and
-     * the two addresses of {@code GET /api/client/cosmetics?nick=…}.
+     * The answer for the profile the launcher named: the account type the
+     * launcher wrote, the Minecraft name, and the images that type shows.
      *
-     * <p>{@code nick} is a Minecraft name and never the Nebula Account's own
-     * name, and the identity is the one the launcher proved, so the answer is
-     * drawn for this account's profile. A field the answer does not carry is
-     * simply absent: a profile with no skin, or with no cape, is a profile
-     * whose own skin and no cape are drawn, not an error.</p>
+     * <p>A Nebula Account shows the catalog's skin and cape, from
+     * {@code GET /api/client/cosmetics?nick=…}; a Microsoft account shows
+     * Mojang's own, either as the two addresses the answer carries or as the
+     * two the launcher recorded when its owner signed in. The type is the one
+     * the launcher proved for this launch, never a guess from the name: two
+     * identities can play under one name.</p>
      */
-    public static PlayerCosmetics local(String nick, String nebulaUuid, JsonObject entry) {
+    public static PlayerCosmetics local(String nick, String nebulaUuid, String accountType,
+            JsonObject entry, String officialSkinUrl, String officialCapeUrl) {
         String name = nick == null ? "" : nick.trim();
         String identity = nebulaUuid == null ? "" : nebulaUuid.trim().toLowerCase(Locale.ROOT);
-        if (entry == null || name.isEmpty()) {
-            return new PlayerCosmetics(identity, ACCOUNT_NEBULA, name, "", null, null);
+        String type = accountType == null ? "" : accountType.trim().toLowerCase(Locale.ROOT);
+        if (!ACCOUNT_MICROSOFT.equals(type)) {
+            type = ACCOUNT_NEBULA;
+        }
+        if (entry == null) {
+            entry = new JsonObject();
+        }
+        if (ACCOUNT_MICROSOFT.equals(type)) {
+            // The official addresses are the launcher's, and the answer's when
+            // the launcher wrote none: a profile that changed its skin after
+            // the launcher recorded one is drawn as Mojang draws it now.
+            Image skin = Image.local(first(officialSkinUrl, string(entry, "official_skin")),
+                    MODEL_CLASSIC, "", true);
+            Image cape = Image.local(first(officialCapeUrl, string(entry, "official_cape")), "",
+                    "", false);
+            return new PlayerCosmetics(identity, type, name, string(entry, "version"), null, null,
+                    skin, cape);
         }
         Image skin = Image.local(string(entry, "skin_url"), string(entry, "skin_model"),
                 string(entry, "skin_sha256"), true);
         Image cape = Image.local(string(entry, "cape_url"), string(entry, "cape_kind"),
                 string(entry, "cape_sha256"), false);
-        return new PlayerCosmetics(identity, ACCOUNT_NEBULA, name, string(entry, "version"),
-                skin, cape);
+        return new PlayerCosmetics(identity, type, name, string(entry, "version"), skin, cape,
+                null, null);
+    }
+
+    private static String first(String left, String right) {
+        String value = left == null ? "" : left.trim();
+        return value.isEmpty() ? right : value;
     }
 
     /**
      * Reads one player of a batch answer, or null when the entry names no
      * identity.
+     *
+     * <p>The answer's own type says what is drawn for this player: a Nebula
+     * Account's skin and cape come from the catalog, a Microsoft account's are
+     * the two official addresses the answer carries. No global mode decides
+     * this, and the answer never mixes the two.</p>
      */
     public static PlayerCosmetics parse(JsonObject entry) {
         if (entry == null) {
@@ -120,10 +156,17 @@ public final class PlayerCosmetics {
         if (uuid.isEmpty()) {
             return null;
         }
+        String type = string(entry, "accountType").toLowerCase(Locale.ROOT);
+        if (ACCOUNT_MICROSOFT.equals(type)) {
+            Image skin = Image.local(string(entry, "officialSkin"), MODEL_CLASSIC, "", true);
+            Image cape = Image.local(string(entry, "officialCape"), "", "", false);
+            return new PlayerCosmetics(uuid, type, string(entry, "name"),
+                    string(entry, "version"), null, null, skin, cape);
+        }
         Image skin = Image.parse(object(entry, "skin"), true);
         Image cape = Image.parse(object(entry, "cape"), false);
-        return new PlayerCosmetics(uuid, string(entry, "accountType"), string(entry, "name"),
-                string(entry, "version"), skin, cape);
+        return new PlayerCosmetics(uuid, type, string(entry, "name"),
+                string(entry, "version"), skin, cape, null, null);
     }
 
     public String nebulaUuid() {
@@ -151,14 +194,33 @@ public final class PlayerCosmetics {
         return cape;
     }
 
-    /** True when this account is a Nebula identity, which is the only one drawn here. */
+    /** True when this account is a Nebula identity, whose cosmetics are the catalog's. */
     public boolean isNebula() {
         return ACCOUNT_NEBULA.equals(accountType);
     }
 
-    /** True when this answer carries something of this service for the game to draw. */
-    public boolean showsNebulaCosmetics() {
-        return isNebula() && (skin != null || cape != null);
+    /** True when this account is a Microsoft identity, whose cosmetics are Mojang's. */
+    public boolean isMicrosoft() {
+        return ACCOUNT_MICROSOFT.equals(accountType);
+    }
+
+    /**
+     * The skin this player is drawn with: the catalog's for a Nebula Account,
+     * Mojang's own for a Microsoft one, and null when this answer carries
+     * neither and the game's own skin is drawn.
+     */
+    public Image shownSkin() {
+        return isMicrosoft() ? officialSkin : skin;
+    }
+
+    /** The cape this player is drawn with, by the same rule as the skin. */
+    public Image shownCape() {
+        return isMicrosoft() ? officialCape : cape;
+    }
+
+    /** True when this answer carries something of the player's for the game to draw. */
+    public boolean showsCosmetics() {
+        return shownSkin() != null || shownCape() != null;
     }
 
     /** The document the disk cache keeps, which is the answer's own shape. */
@@ -173,6 +235,12 @@ public final class PlayerCosmetics {
         }
         if (cape != null) {
             json.add("cape", cape.toJson(false));
+        }
+        if (officialSkin != null) {
+            json.addProperty("officialSkin", officialSkin.url());
+        }
+        if (officialCape != null) {
+            json.addProperty("officialCape", officialCape.url());
         }
         return json;
     }

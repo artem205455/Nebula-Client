@@ -123,18 +123,15 @@ public final class CosmeticsManager implements ImageSource {
     /**
      * One client tick: draw what is known, and ask for what is missing.
      *
-     * <p>{@code licenceAllows} is the licence this build verified itself: a
-     * ticket that was refused or has expired is not a licence to draw the
-     * product's own cosmetics with, so they are removed and nothing is asked
-     * for. A launch with no activation, no key or a file that could not be
-     * read is not a refusal — the launcher is the gate — and the game keeps
-     * drawing what the catalogue answers.</p>
+     * <p>The product is free: no ticket is checked here, so a launch never
+     * waits for one, and nothing a player's own session proves stands between
+     * the game and a skin.</p>
      */
-    public void tick(boolean licenceAllows) {
+    public void tick() {
         textures.poll();
         settings.reload();
         applyNetwork();
-        if (!licenceAllows || !settings.isConfigured() || mc.theWorld == null) {
+        if (!settings.isConfigured() || mc.theWorld == null) {
             restoreAll();
             // Nothing is applied any more, so the textures are released once
             // they are old enough: a world that was left frees its memory.
@@ -247,14 +244,14 @@ public final class CosmeticsManager implements ImageSource {
             if (data == null) {
                 continue;
             }
-            if (!data.showsNebulaCosmetics()) {
-                // A Microsoft account, or an answer that shows nothing: the
-                // game's own skin comes back if this mod replaced it.
+            if (!data.showsCosmetics()) {
+                // An answer with nothing for this player: the game's own skin
+                // comes back if this mod replaced it.
                 restore(player);
                 continue;
             }
-            PlayerCosmetics.Image skinImage = data.skin();
-            PlayerCosmetics.Image capeImage = data.cape();
+            PlayerCosmetics.Image skinImage = data.shownSkin();
+            PlayerCosmetics.Image capeImage = data.shownCape();
             ResourceLocation skin = null;
             ResourceLocation cape = null;
             if (skinImage != null) {
@@ -345,11 +342,14 @@ public final class CosmeticsManager implements ImageSource {
         final String self = selfMinecraft;
         final String nebula = selfNebula;
         final String nick = selfNick;
+        final String type = settings.accountType();
+        final String officialSkin = settings.officialSkin();
+        final String officialCape = settings.officialCape();
         final boolean refetch = refresh;
         worker.submit(new Runnable() {
             @Override
             public void run() {
-                resolveRound(round, self, nebula, nick, refetch);
+                resolveRound(round, self, nebula, nick, type, officialSkin, officialCape, refetch);
             }
         });
     }
@@ -360,7 +360,8 @@ public final class CosmeticsManager implements ImageSource {
      * game.
      */
     private void resolveRound(List<UUID> players, String selfMinecraftUuid, String selfNebulaUuid,
-            String selfNick, boolean refresh) {
+            String selfNick, String accountType, String officialSkin, String officialCape,
+            boolean refresh) {
         try {
             for (UUID id : players) {
                 cache.load(id.toString());
@@ -377,9 +378,11 @@ public final class CosmeticsManager implements ImageSource {
             }
 
             // The profile the player chose: its own route, its own Minecraft
-            // name, and an answer that is never written to this disk.
+            // name, and the account type the launcher proved for this launch.
+            // An answer is never written to this disk.
             if (refresh && !selfNick.isEmpty() && !selfMinecraftUuid.isEmpty()) {
-                PlayerCosmetics local = api().localPlayer(selfNick, selfNebulaUuid);
+                PlayerCosmetics local = api().localPlayer(selfNick, selfNebulaUuid, type,
+                        officialSkin, officialCape);
                 cache.rememberOnly(selfMinecraftUuid, local);
                 selfFetchedAt = System.currentTimeMillis();
             }

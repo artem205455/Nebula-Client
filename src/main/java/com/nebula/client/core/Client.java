@@ -8,11 +8,9 @@ import com.nebula.client.events.ForgeBridge;
 import com.nebula.client.events.GameTickEvent;
 import com.nebula.client.events.Render2DEvent;
 import com.nebula.client.hud.HudManager;
-import com.nebula.client.licence.Licence;
 import com.nebula.client.modules.ModuleManager;
 import com.nebula.client.optimization.FrameClock;
 import com.nebula.client.optimization.OptimizationManager;
-import net.minecraft.client.Minecraft;
 import net.minecraftforge.common.MinecraftForge;
 
 /**
@@ -42,7 +40,6 @@ public final class Client {
     private ProfileManager profiles;
     private Keybinds keybinds;
     private CosmeticsManager cosmetics;
-    private Licence licence;
 
     private boolean bootstrapped;
 
@@ -64,10 +61,6 @@ public final class Client {
         profiles = new ProfileManager();
         keybinds = new Keybinds();
         cosmetics = new CosmeticsManager();
-        // The licence the launcher activated, verified here rather than
-        // believed: it is what the game itself checks before it draws what the
-        // product's licence covers.
-        licence = new Licence(Minecraft.getMinecraft().mcDataDir);
 
         events.subscribe(Render2DEvent.class, event -> frames.frame());
         events.subscribe(GameTickEvent.class, this::onTick);
@@ -91,10 +84,9 @@ public final class Client {
         modules.pollKeys();
         keybinds.poll();
         config.tick();
-        licence.tick(cosmetics.nebulaUuid());
         // The product is free: no ticket stands between a player and the
         // cosmetics, and nothing here can refuse to draw them.
-        cosmetics.tick(true);
+        cosmetics.tick();
     }
 
     public EventBus events() {
@@ -131,10 +123,5 @@ public final class Client {
 
     public CosmeticsManager cosmetics() {
         return cosmetics;
-    }
-
-    /** The launch ticket the launcher activated, as this build verified it. */
-    public Licence licence() {
-        return licence;
     }
 }
