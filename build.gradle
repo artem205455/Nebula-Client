@@ -95,6 +95,21 @@ task nebulaCosmeticsCheck(type: JavaExec, dependsOn: "testClasses") {
 
 build.dependsOn nebulaCosmeticsCheck
 
+/*
+ * The network layer: the three modes, the hosts that never go through the
+ * proxy, and the SOCKS5 handshake against a proxy the check starts itself.
+ * It needs no Tor and no network, so it runs in the `test` job.
+ */
+task nebulaNetworkCheck(type: JavaExec, dependsOn: "testClasses") {
+    description = "Check the network route: the modes, the exceptions and the SOCKS5 handshake."
+    group = "nebula"
+
+    classpath = sourceSets.test.runtimeClasspath
+    main = "com.nebula.client.net.NetworkCheck"
+}
+
+build.dependsOn nebulaNetworkCheck
+
 repositories {
     mavenCentral()
 }

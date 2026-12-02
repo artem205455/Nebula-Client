@@ -2,14 +2,20 @@ package com.nebula.client.cosmetics;
 
 /**
  * Where a texture's bytes come from: one address the API named, and the digest
- * that address must answer with.
+ * the answer named for it when the answer named one.
  *
  * <p>It is an interface so the texture cache never reaches the HTTP client
  * itself: an image is either on this disk already or fetched from the address
- * the answer named, and nothing else is a source. The digest is part of the
- * call because the bytes are checked against it before a decoder sees them.</p>
+ * the answer named, and nothing else is a source. The key is the name the cache
+ * file has; {@code verified} says whether the answer named that bytes' digest,
+ * which is what lets the bytes be checked before a decoder sees them.</p>
  */
 interface ImageSource {
 
-    byte[] image(String sha256, String url) throws CosmeticsException;
+    /**
+     * One image. A verified image is checked against the key, which is its
+     * digest; an unverified one is checked as a PNG and by its shape, because
+     * the answer named an address and no digest.
+     */
+    byte[] image(String key, String url, boolean verified) throws CosmeticsException;
 }

@@ -84,6 +84,8 @@ public final class Client {
         modules.pollKeys();
         keybinds.poll();
         config.tick();
+        // The product is free: no ticket stands between a player and the
+        // cosmetics, and nothing here can refuse to draw them.
         cosmetics.tick();
     }
 

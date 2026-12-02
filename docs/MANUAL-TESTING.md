@@ -28,23 +28,29 @@ of that; a client built with anything newer does not load.
 
 ### The file the launcher writes
 
-`<gamedir>/.nebula/nebula.json`, after a successful link:
+`<gamedir>/.nebula/nebula.json`, after a sign-in and a profile are chosen:
 
 ```json
 {
-  "schema": 1,
+  "schema": 2,
   "nebulaUuid": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-  "apiBase": "https://installer.nebula.xyz.ci:39079/api/skins"
+  "minecraftNick": "Notch",
+  "apiBase": "https://nebula.xyz.ci/api/skins"
 }
 ```
 
 * **`nebulaUuid`** — required. The account's Nebula identity, a lowercase UUID
   with dashes. Without it (or with a value that is not a UUID) the mod turns the
   catalogue off and the game draws its own skins.
+* **`minecraftNick`** — the Minecraft profile the player chose. It is the name
+  the mod asks `GET /api/client/cosmetics?nick=…` for every round, and it is
+  **not** the Nebula Account's name. A file without it still works: the mod then
+  asks for the profile the game is running under, which is the same one, and a
+  name that is not a Minecraft name is ignored with a line in the log.
 * **`apiBase`** — required in practice. An absolute **https** address with no
   query, fragment or user. A missing value falls back to the build's own default
-  (`https://installer.nebula.xyz.ci:39079/api/skins`); a value that is not https is
-  refused with a line in the log, not a request.
+  (`https://nebula.xyz.ci/api/skins`); a value that is not https is refused with
+  a line in the log, not a request.
 * **`schema`** — written by the launcher, and not read for anything but the
   document's shape.
 
@@ -53,10 +59,18 @@ none: a skin and a cape are public, and the mod only ever asks for public data.
 The mod re-reads the file when its timestamp changes, so removing it turns the
 catalogue off and restoring it turns it on, without a restart.
 
+**What the mod asks, and where:** the product's main domain
+(`https://nebula.xyz.ci`), never the distribution host. `GET /api/client/cosmetics?nick=…`
+is the profile the launcher named, and it is asked again every round, so a skin
+or a cape changed in the Dashboard is drawn within a minute. The answer is never
+written to the mod's disk: the local cache exists only for this run. The batch
+of `POST /api/skins/v1/cosmetics` keeps answering for the other players.
+
 **How the account type is decided:** not by the mod and not by this file. The
-service answers `accountType` for each player in `POST /v1/cosmetics`; the mod
-draws **only** `"nebula"` and shows the game's own cosmetics for anything else
-(`microsoft`, or a type it does not know). A player is never recognised by name.
+batch answers `accountType` for each player a client merely sees, and the mod
+draws **only** `"nebula"` there; the profile route is the profile the player
+chose, so its skin and cape are drawn whatever the account's type. A player is
+never recognised by name.
 
 ### The log
 

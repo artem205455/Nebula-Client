@@ -110,9 +110,15 @@ public final class CosmeticsTextures {
     /**
      * Asks the worker for one image, once. A digest that is ready, on its way
      * or recently failed costs nothing here, so a tick cannot repeat a request.
+     *
+     * <p>{@code key} names the cache file: the answer's digest when it named
+     * one, and the digest of the address otherwise. {@code verified} is what
+     * decides whether the bytes are checked against the key — an answer that
+     * named an address and no digest is checked where it is decoded.</p>
      */
-    public void request(final String sha256, final String url, final boolean cape) {
-        String sha = sha256 == null ? "" : sha256.toLowerCase(Locale.ROOT);
+    public void request(final String key, final String url, final boolean cape,
+            final boolean verified) {
+        String sha = key == null ? "" : key.toLowerCase(Locale.ROOT);
         if (sha.isEmpty() || url == null || url.isEmpty() || loaded.containsKey(sha)) {
             return;
         }
@@ -129,7 +135,7 @@ public final class CosmeticsTextures {
         worker.submit(new Runnable() {
             @Override
             public void run() {
-                load(sha, url, cape);
+                load(sha, url, cape, verified);
             }
         });
     }
@@ -138,10 +144,10 @@ public final class CosmeticsTextures {
      * Reads and decodes one image, on the worker. The disk is asked first, so
      * a restart draws the skins it drew last time without a request.
      */
-    public void load(String sha256, String url, boolean cape) {
+    public void load(String sha256, String url, boolean cape, boolean verified) {
         try {
             byte[] bytes = cache.readTexture(sha256);
-            if (bytes != null && !Digests.matches(bytes, sha256)) {
+            if (bytes != null && verified && !Digests.matches(bytes, sha256)) {
                 // A file this disk holds is not the image the answer named:
                 // the cache is damaged or was substituted, so it is removed
                 // and the image is fetched again.
@@ -151,7 +157,7 @@ public final class CosmeticsTextures {
                 bytes = null;
             }
             if (bytes == null) {
-                bytes = source.image(sha256, url);
+                bytes = source.image(sha256, url, verified);
                 cache.writeTexture(sha256, bytes);
             }
             BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));

@@ -59,41 +59,148 @@ public final class CosmeticsCheck {
         checkTheDigestIsCheckedBeforeTheImageIsUsed();
         checkTheCacheEvictsStaleAnswers();
         checkTheManagerEvictsTheCache();
+        checkTheTypeOfAnAnswerPicksItsCosmetics();
+        checkTheOfficialOriginIsATexture();
         System.out.println("nebula: " + checks + " cosmetics checks passed");
     }
+
+    /**
+     * An image is fetched from the API's own origin, and from Mojang's texture
+     * host for an official skin: another domain, plain http, another port, a
+     * lookalike, a user in the address and a path that is not one texture are
+     * refused.
+     */
+    private static void checkTheOfficialOriginIsATexture() {
+        final String hash = "1111111111111111111111111111111111111111111111111111111111111111";
+        final String official = "https://textures.minecraft.net/texture/" + hash;
+        equal("the Nebula origin is allowed", true,
+                ImageOrigin.trusted(API_BASE,
+                        API_BASE + "/v1/users/7c9e6679-7425-40de-944b-e07fc1f90ae7/skin.png"));
+        equal("Mojang's texture host is allowed", true,
+                ImageOrigin.trusted(API_BASE, official));
+        equal("another domain is refused", false,
+                ImageOrigin.trusted(API_BASE, "https://skins.example.test/texture/" + hash));
+        equal("plain http on Mojang's host is refused", false,
+                ImageOrigin.trusted(API_BASE, "http://textures.minecraft.net/texture/" + hash));
+        equal("another port on Mojang's host is refused", false,
+                ImageOrigin.trusted(API_BASE,
+                        "https://textures.minecraft.net:8443/texture/" + hash));
+        equal("a lookalike domain is refused", false,
+                ImageOrigin.trusted(API_BASE,
+                        "https://textures.minecraft.net.example.test/texture/" + hash));
+        equal("a lookalike host is refused", false,
+                ImageOrigin.trusted(API_BASE,
+                        "https://textures.minecraft.net.example/texture/" + hash));
+        equal("an official path that is not a texture is refused", false,
+                ImageOrigin.trusted(API_BASE, "https://textures.minecraft.net/other/" + hash));
+        equal("a texture without a hash is refused", false,
+                ImageOrigin.trusted(API_BASE, "https://textures.minecraft.net/texture/"));
+        equal("a texture with two segments is refused", false,
+                ImageOrigin.trusted(API_BASE, "https://textures.minecraft.net/texture/aa/bb"));
+        equal("a user in an official address is refused", false,
+                ImageOrigin.trusted(API_BASE, "https://user@textures.minecraft.net/texture/" + hash));
+    }
+
+    /**
+     * The type of an answer picks the cosmetics, one player at a time: a Nebula
+     * Account is drawn with the catalog's skin, a Microsoft account with
+     * Mojang's own, and the two answers are two players even under one name.
+     */
+    private static void checkTheTypeOfAnAnswerPicksItsCosmetics() {
+        com.google.gson.JsonObject nebula = new com.google.gson.JsonObject();
+        nebula.addProperty("nebulaUuid", NEBULA_UUID);
+        nebula.addProperty("accountType", "nebula");
+        nebula.addProperty("name", "Notch");
+        com.google.gson.JsonObject skin = new com.google.gson.JsonObject();
+        skin.addProperty("url", API_BASE + "/v1/users/" + NEBULA_UUID + "/skin.png");
+        skin.addProperty("sha256", DIGEST_A);
+        skin.addProperty("width", 64);
+        skin.addProperty("height", 64);
+        skin.addProperty("model", "slim");
+        nebula.add("skin", skin);
+
+        PlayerCosmetics catalog = PlayerCosmetics.parse(nebula);
+        equal("a Nebula answer is read", true, catalog != null);
+        if (catalog == null) {
+            return;
+        }
+        equal("a Nebula answer is a Nebula Account", "nebula", catalog.accountType());
+        equal("a Nebula account shows the catalog's skin",
+                API_BASE + "/v1/users/" + NEBULA_UUID + "/skin.png",
+                catalog.shownSkin() == null ? "" : catalog.shownSkin().url());
+
+        com.google.gson.JsonObject microsoft = new com.google.gson.JsonObject();
+        microsoft.addProperty("nebulaUuid", NEBULA_UUID);
+        microsoft.addProperty("accountType", "microsoft");
+        microsoft.addProperty("name", "Notch");
+        microsoft.addProperty("officialSkin", OFFICIAL_SKIN);
+        microsoft.addProperty("officialCape", OFFICIAL_CAPE);
+
+        PlayerCosmetics official = PlayerCosmetics.parse(microsoft);
+        equal("a Microsoft answer is read", true, official != null);
+        if (official == null) {
+            return;
+        }
+        equal("a Microsoft answer is a Microsoft account", "microsoft", official.accountType());
+        equal("a Microsoft account shows Mojang's skin", OFFICIAL_SKIN,
+                official.shownSkin() == null ? "" : official.shownSkin().url());
+        equal("a Microsoft account shows Mojang's cape", OFFICIAL_CAPE,
+                official.shownCape() == null ? "" : official.shownCape().url());
+        equal("the catalog's skin is not drawn for a Microsoft account", true,
+                official.skin() == null && official.cape() == null);
+        equal("one name, two players, two types", true,
+                catalog.nebulaUuid().equals(official.nebulaUuid()) && catalog.isNebula()
+                        && official.isMicrosoft());
+    }
+
+    private static final String NEBULA_UUID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+    private static final String DIGEST_A =
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    private static final String OFFICIAL_SKIN =
+            "https://textures.minecraft.net/texture/1111111111111111111111111111111111111111111111"
+                    + "1111111111111111";
+    private static final String OFFICIAL_CAPE =
+            "https://textures.minecraft.net/texture/2222222222222222222222222222222222222222222222"
+                    + "2222222222222222";
 
     /**
      * An address in an answer is data, not a permission: an image is fetched
      * from the Nebula origin this build was made for, and from nowhere else.
      */
-    private static final String API_BASE = "https://installer.nebula.xyz.ci:39079/api/skins";
+    private static final String API_BASE = "https://nebula.xyz.ci/api/skins";
 
     private static void checkTheImageAddressIsThisAPIsOwnOrigin() {
         String base = API_BASE;
         equal("the build's default API base", API_BASE, NebulaSettings.DEFAULT_API_BASE);
         equal("the API's own skin image", true, ImageOrigin.trusted(base,
-                "https://installer.nebula.xyz.ci:39079/api/skins/v1/users/7c9e6679/skin.png"));
+                "https://nebula.xyz.ci/api/skins/v1/users/7c9e6679/skin.png"));
         equal("the API's own cape image", true, ImageOrigin.trusted(base,
-                "https://installer.nebula.xyz.ci:39079/api/skins/v1/capes/3/image.png"));
+                "https://nebula.xyz.ci/api/skins/v1/capes/3/image.png"));
         equal("the API's own image with a query", true, ImageOrigin.trusted(base,
-                "https://installer.nebula.xyz.ci:39079/api/skins/v1/capes/3/image.png?v=2"));
+                "https://nebula.xyz.ci/api/skins/v1/capes/3/image.png?v=2"));
+        // The default port of https is the base's own port, so an address that
+        // names it is the same origin.
+        equal("the default port named", true, ImageOrigin.trusted(base,
+                "https://nebula.xyz.ci:443/api/skins/v1/users/7c9e6679/skin.png"));
 
         equal("another host", false, ImageOrigin.trusted(base,
                 "https://evil.example/api/skins/v1/users/7c9e6679/skin.png"));
         equal("a host that merely ends the same", false, ImageOrigin.trusted(base,
-                "https://installer.nebula.xyz.ci:39079.evil.example/api/skins/skin.png"));
-        equal("plain http", false, ImageOrigin.trusted(base,
-                "http://installer.nebula.xyz.ci:39079/api/skins/skin.png"));
-        equal("the port the old build used", false, ImageOrigin.trusted(base,
+                "https://nebula.xyz.ci.evil.example/api/skins/skin.png"));
+        // The distribution host serves the releases, and no cosmetics read is
+        // on it: an answer that named it is refused like any other origin.
+        equal("the distribution host", false, ImageOrigin.trusted(base,
+                "https://installer.nebula.xyz.ci:39079/api/skins/v1/users/7c9e6679/skin.png"));
+        equal("the distribution host on 443", false, ImageOrigin.trusted(base,
                 "https://installer.nebula.xyz.ci/api/skins/v1/users/7c9e6679/skin.png"));
-        equal("no port at all", false, ImageOrigin.trusted(base,
-                "https://installer.nebula.xyz.ci:443/api/skins/skin.png"));
+        equal("plain http", false, ImageOrigin.trusted(base,
+                "http://nebula.xyz.ci/api/skins/skin.png"));
         equal("another port", false, ImageOrigin.trusted(base,
-                "https://installer.nebula.xyz.ci:8443/api/skins/skin.png"));
+                "https://nebula.xyz.ci:8443/api/skins/skin.png"));
         equal("a path outside the API", false, ImageOrigin.trusted(base,
-                "https://installer.nebula.xyz.ci/other/skin.png"));
+                "https://nebula.xyz.ci/other/skin.png"));
         equal("a path that only shares the prefix's letters", false, ImageOrigin.trusted(base,
-                "https://installer.nebula.xyz.ci/api/skinsX/skin.png"));
+                "https://nebula.xyz.ci/api/skinsX/skin.png"));
         // A dot segment starts with the prefix and still leaves it: the raw
         // path of "/api/skins/../admin" begins with "/api/skins/".
         equal("a path that walks out of the API's prefix", false, ImageOrigin.trusted(base,
@@ -116,12 +223,12 @@ public final class CosmeticsCheck {
         equal("a plain path under the prefix", true, ImageOrigin.trusted(base,
                 base + "/v1/users/7c9e6679/skin.png"));
         equal("a user in the address", false, ImageOrigin.trusted(base,
-                "https://user@installer.nebula.xyz.ci/api/skins/skin.png"));
+                "https://user@nebula.xyz.ci/api/skins/skin.png"));
         equal("a fragment", false, ImageOrigin.trusted(base,
-                "https://installer.nebula.xyz.ci/api/skins/skin.png#x"));
+                "https://nebula.xyz.ci/api/skins/skin.png#x"));
         equal("no address", false, ImageOrigin.trusted(base, ""));
         equal("no base", false, ImageOrigin.trusted("", base + "/v1/users/x/skin.png"));
-        equal("no base with the gateway port", false, ImageOrigin.trusted("", base));
+        equal("no base with an address", false, ImageOrigin.trusted("", base));
     }
 
     /**
