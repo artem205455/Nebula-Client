@@ -250,6 +250,13 @@ public final class CosmeticsApi {
             throw unexpected("a Minecraft name is 1 to 16 letters, digits or underscores");
         }
         String address = origin() + "/api/client/cosmetics?nick=" + name;
+        // The identity this launch is: a name is held by one account of each
+        // type, so the service is told which one the launcher proved, and a
+        // request without it is a Microsoft account's own.
+        String kind = accountType == null ? "" : accountType.trim().toLowerCase(Locale.ROOT);
+        if (!kind.isEmpty()) {
+            address += "&type=" + kind;
+        }
         IOException last = null;
         for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
             try {
