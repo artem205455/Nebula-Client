@@ -387,10 +387,17 @@ public final class SkinApplier {
         if (searched) {
             return usable;
         }
-        searched = true;
         try {
             ResourceLocation shown = info.getLocationSkin();
             String shownType = info.getSkinType();
+            if (shown == null) {
+                // The game has not loaded this entry's textures yet, so no field
+                // can be recognised by the value it holds. The next call tries
+                // again; marking the search done here would switch every skin
+                // off for the rest of the session.
+                return false;
+            }
+            searched = true;
             List<Field> images = new ArrayList<Field>();
             List<Field> text = new ArrayList<Field>();
             for (Field field : NetworkPlayerInfo.class.getDeclaredFields()) {

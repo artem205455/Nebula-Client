@@ -286,7 +286,8 @@ public final class NebulaSettings {
         }
     }
 
-    /** One official address the launcher recorded, if it is an https address. */    private static String validOfficial(JsonObject root, String name) {
+    /** One official address the launcher recorded, if it is an https address. */
+    private static String validOfficial(JsonObject root, String name) {
         JsonElement element = root.get(name);
         if (element == null || !element.isJsonPrimitive()) {
             return "";

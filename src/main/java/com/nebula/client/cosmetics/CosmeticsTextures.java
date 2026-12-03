@@ -132,12 +132,20 @@ public final class CosmeticsTextures {
             }
             asked.put(sha, Boolean.TRUE);
         }
-        worker.submit(new Runnable() {
+        boolean queued = worker.submit(new Runnable() {
             @Override
             public void run() {
                 load(sha, url, cape, verified);
             }
         });
+        if (!queued) {
+            // The queue was full and the task was dropped: the digest is not on
+            // its way, so the marker is cleared and a later tick asks again.
+            // Leaving it set would keep the image from ever being fetched.
+            synchronized (lock) {
+                asked.remove(sha);
+            }
+        }
     }
 
     /**
