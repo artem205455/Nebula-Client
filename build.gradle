@@ -154,7 +154,7 @@ jar {
  * not describe the jar beside it would all break an installation.
  */
 task nebulaVerify(dependsOn: ["nebulaVerifyClientPackage", "nebulaVerifyClientZip"]) {
-    description = "Check the source layout, the release jar and the client package."
+    description = "Check the source layout, the release jar, the package and the ZIP."
     group = "nebula"
 
     doLast {
@@ -460,7 +460,7 @@ task nebulaVerifyClientZip(dependsOn: "nebulaClientZip") {
         java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256")
         String inner = digest.digest(inside).encodeHex().toString()
         String outer = digest.digest(jar.bytes).encodeHex().toString()
-        if (inside.length != jar.length() || inner != outer) {
+        if (inside.length != (long) jar.length() || inner != outer) {
             throw new GradleException("the zip's jar is not build/dist/1.8.9.jar: ${inner}, ${outer}")
         }
         logger.lifecycle("nebula: ${archive.name} verified (1.8.9.jar, sha256 ${outer})")
