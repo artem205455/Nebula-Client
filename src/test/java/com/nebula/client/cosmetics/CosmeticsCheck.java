@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 
 /**
  * What the build can check about the cosmetics package without the game.
@@ -59,6 +60,7 @@ public final class CosmeticsCheck {
         checkTheDigestIsCheckedBeforeTheImageIsUsed();
         checkTheCacheEvictsStaleAnswers();
         checkTheManagerEvictsTheCache();
+        checkTheWorkerReportsADroppedTask();
         checkTheTypeOfAnAnswerPicksItsCosmetics();
         checkTheOfficialOriginIsATexture();
         System.out.println("nebula: " + checks + " cosmetics checks passed");
@@ -220,6 +222,34 @@ public final class CosmeticsCheck {
         equal("no address", false, ImageOrigin.trusted(base, ""));
         equal("no base", false, ImageOrigin.trusted("", base + "/v1/users/x/skin.png"));
         equal("no base with an address", false, ImageOrigin.trusted("", base));
+    }
+
+    /**
+     * A full queue drops a task, and the caller is told. A dropped image request
+     * that was reported as queued would leave its digest marked "on its way"
+     * for the rest of the session, so that image would never be fetched.
+     */
+    private static void checkTheWorkerReportsADroppedTask() {
+        CosmeticsWorker worker = new CosmeticsWorker();
+        final CountDownLatch release = new CountDownLatch(1);
+        int accepted = 0;
+        for (int index = 0; index < 400; index++) {
+            if (worker.submit(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        release.await();
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+            })) {
+                accepted++;
+            }
+        }
+        equal("a full queue drops a task", true, accepted < 400);
+        equal("a queue that is not full accepts a task", true, accepted > 0);
+        release.countDown();
     }
 
     /**
