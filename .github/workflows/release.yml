@@ -90,7 +90,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gradle build nebulaClientJar --no-daemon --console=plain
+          gradle build nebulaClientJar nebulaVerify --no-daemon --console=plain
           # 1.8.9.jar — the mod under the name of the game it mods. The
           # launcher downloads exactly this file, and it is the reobfuscated
           # production jar, not a sources or intermediate one.
@@ -208,20 +208,24 @@ jobs:
           python3 - "$VERSION" <<'PY'
           import hashlib, json, sys, zipfile
           version = sys.argv[1]
-          jar = f"../dist/nebula-client-{version}.jar"
+          # The published file is `dist/1.8.9.jar`: the Nebula Client under the
+          # name of the game it mods, and not a vanilla Minecraft jar. The
+          # manifest is signed for exactly that file, so its size and SHA-256 are
+          # this file's own bytes.
+          jar = "../dist/1.8.9.jar"
           package = json.load(open("../dist/client-manifest.json", encoding="utf-8"))["package"]
           data = open(jar, "rb").read()
           if package["format"] != "jar":
               raise SystemExit(f"format = {package['format']}, want jar")
-          if not package["url"].endswith(f"/nebula-client-{version}.jar"):
-              raise SystemExit(f"url = {package['url']}, want the jar")
+          if not package["url"].endswith("/1.8.9.jar"):
+              raise SystemExit(f"url = {package['url']}, want 1.8.9.jar")
           if package["size"] != len(data):
               raise SystemExit(f"size = {package['size']}, file is {len(data)}")
           digest = hashlib.sha256(data).hexdigest()
           if package["sha256"] != digest:
               raise SystemExit(f"sha256 = {package['sha256']}, file is {digest}")
           names = set(zipfile.ZipFile(jar).namelist())
-          if f"mods/NebulaClient-{version}.jar" in names:
+          if ".nebula/client/1.8.9.jar" in names or "nebula-files.json" in names:
               raise SystemExit(f"{jar} is a client package, not the mod jar")
           print(f"{jar}: {digest}, {len(data)} bytes, {len(names)} entries")
           PY

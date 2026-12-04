@@ -232,8 +232,8 @@ jobs:
           data = open(jar, "rb").read()
           if package["format"] != "jar":
               raise SystemExit(f"format = {package['format']}, want jar")
-          if not package["url"].endswith(f"/nebula-client-{version}.jar"):
-              raise SystemExit(f"url = {package['url']}, want the jar")
+          if not package["url"].endswith("/1.8.9.jar"):
+              raise SystemExit(f"url = {package['url']}, want 1.8.9.jar")
           if package["size"] != len(data):
               raise SystemExit(f"size = {package['size']}, file is {len(data)}")
           digest = hashlib.sha256(data).hexdigest()
