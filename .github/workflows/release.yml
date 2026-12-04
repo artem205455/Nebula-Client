@@ -9,6 +9,10 @@ name: Release client
 # the installer repository; this workflow checks it out with the source token, so
 # both components' manifests are signed over byte-identical canonical documents.
 #
+# A release runs on a `client-v*` tag, on a push to `publish/client` (the same
+# three assets, with the version gradle.properties declares), or from the
+# Actions page. None of them reuses another release's package.
+#
 # Required configuration:
 #   secret  CLIENT_SIGNING_KEY     base64 Ed25519 seed for client-release-1
 #   var     CLIENT_PUBKEY          the matching public key, for re-verification
@@ -18,6 +22,10 @@ name: Release client
 on:
   push:
     tags: ["client-v*"]
+    # A release request without a tag: the version is what gradle.properties
+    # declares, and it is the only branch that publishes anything. The branch is
+    # kept at the commit that was released, so a release is one explicit push.
+    branches: ["publish/client"]
   workflow_dispatch:
     inputs:
       version:
@@ -57,9 +65,13 @@ jobs:
           if [ -n "${INPUT_VERSION:-}" ]; then
             VERSION="${INPUT_VERSION#client-v}"
             VERSION="${VERSION#v}"
-          else
+          elif [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
             VERSION="${GITHUB_REF_NAME#client-v}"
             VERSION="${VERSION#v}"
+          else
+            # A push to publish/client is a release request: the version is what
+            # gradle.properties declares, and the check below still compares it.
+            VERSION="$(sed -n 's/^nebula_version=//p' gradle.properties)"
           fi
           DECLARED="$(sed -n 's/^nebula_version=//p' gradle.properties)"
           if [ "$VERSION" != "$DECLARED" ]; then

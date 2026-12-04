@@ -54,6 +54,11 @@ published `1.8.9.jar` — which is the file the signed digest describes. The
 release workflow checks all three after uploading them, and re-downloads them to
 compare the size and SHA-256 with what it built.
 
+A release is one push of the `publish/client` branch (the version from
+`gradle.properties`), one `client-v<version>` tag, or one run of the `Release
+client` workflow; each publishes the three assets and removes any other
+`nebula-client-*.zip` left under the rolling `client-stable` tag.
+
 The signed manifest's `package.format` says which shape a client release has, and
 the launcher installs by that statement — never by the file's name or extension:
 
