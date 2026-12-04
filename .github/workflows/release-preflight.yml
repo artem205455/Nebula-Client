@@ -51,6 +51,28 @@ jobs:
           go-version: "1.25.x"
           cache: false
 
+      # The runner image exports a GOROOT of its own, from another Go
+      # installation, and `go` uses that tree's tools: its `compile` then
+      # reports the version it was built with —
+      #     compile: version "go1.22.12" does not match go tool version "go1.25.14"
+      # — and every package fails before the tool is even reached. The toolchain
+      # setup-go installed is the one to use, so GOROOT and GOTOOLDIR are taken
+      # from it and passed to every later step.
+      - name: Use the toolchain setup-go installed
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset GOROOT GOTOOLDIR GOFLAGS
+          echo "go version: $(go version)"
+          {
+            echo "GOROOT=$(go env GOROOT)"
+            echo "GOTOOLDIR=$(go env GOTOOLDIR)"
+            echo "GOCACHE=$(go env GOCACHE)"
+            echo "GOMODCACHE=$(go env GOMODCACHE)"
+          } >> "$GITHUB_ENV"
+          echo "GOROOT=$(go env GOROOT)"
+          echo "GOTOOLDIR=$(go env GOTOOLDIR)"
+
       # The release takes the version from the tag and refuses when the tag and
       # gradle.properties disagree. A pull request has no tag, so the two places
       # this repository writes the version in are checked against each other.
@@ -142,18 +164,19 @@ jobs:
           command="go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release manifest -h"
           echo "command: ${command}"
           output="$($command 2>&1 || true)"
-          case "$output" in
-            *"-format"*)
-              echo "release tool: it signs a jar"
-              exit 0 ;;
-            *"requires go"*)
-              # The tool did not build: this is not a missing flag, and saying
-              # so would send a reader to the wrong place.
-              echo "::error::the release tool did not build; its module graph needs another Go: $(printf '%s' "$output" | head -n 1)"
-              exit 1 ;;
-          esac
-          echo "::error::the release tool at $(git rev-parse --short HEAD) has no -format flag"
-          printf '%s\n' "$output" | head -n 5
+          if case "$output" in *"-format"*) true ;; *) false ;; esac; then
+            echo "release tool: it signs a jar"
+            exit 0
+          fi
+          # Anything the command printed and did not build is an error of the
+          # build: claiming the flag is missing would send a reader to the wrong
+          # place, because the tool never ran.
+          if [ -n "$output" ]; then
+            echo "::error::the release tool did not build: $(printf '%s' "$output" | head -n 1)"
+            printf '%s\n' "$output" | head -n 5
+            exit 1
+          fi
+          echo "::error::the release tool at $(git rev-parse --short HEAD) built but printed no flags"
           exit 1
 
       # Sign the manifest of the archive the release would publish, with a key
