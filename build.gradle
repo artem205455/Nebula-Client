@@ -310,7 +310,9 @@ task nebulaVerifyClientJar(dependsOn: "nebulaClientJar") {
  *
  * nebula-files.json is written *after* the jar is copied: a manifest produced
  * before the file it describes would record the wrong digest, which is exactly
- * what the launcher refuses.
+ * what the launcher refuses. The launcher keeps the manifest beside its own
+ * record at `<gamedir>/.nebula/client-files.json`; it is not part of this
+ * archive, which carries exactly the two entries above.
  */
 task nebulaClientPackage(type: Copy, dependsOn: "nebulaVerifyClientJar") {
     description = "Assemble build/client: the archive the launcher installs."
@@ -339,7 +341,6 @@ task nebulaClientPackage(type: Copy, dependsOn: "nebulaVerifyClientJar") {
             "    {\"path\": \".nebula/client/1.8.9.jar\", \"size\": ${jar.length()}, " +
             "\"sha256\": \"${hex}\"}\n" +
             "  ]\n}\n"
-        new File(root, ".nebula/client-files.json").setText(json, "UTF-8")
         new File(root, "nebula-files.json").setText(json, "UTF-8")
         logger.lifecycle("nebula: client package at ${root} (1.8.9.jar, sha256 ${hex})")
     }
