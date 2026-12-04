@@ -130,6 +130,18 @@ jobs:
           path: .release-tools
           token: ${{ secrets.NEBULA_SOURCE_TOKEN }}
 
+      # The signing tool is a flag's owner: a tool without `-format` cannot sign a
+      # jar, and the check before the signature says which branch has it.
+      - name: Check that the release tool can sign a jar
+        shell: bash
+        run: |
+          set -euo pipefail
+          if (cd .release-tools && go run ./cmd/nebula-release manifest -h 2>&1 | grep -q -- "-format"); then
+            exit 0
+          fi
+          echo "::error::the release tool has no -format flag, so it cannot sign a jar; set RELEASE_TOOLS_REF to the Nebula-Installer branch that has it, or wait until that change is in main"
+          exit 1
+
       - name: Sign the client manifest
         shell: bash
         env:
