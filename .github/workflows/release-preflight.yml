@@ -135,6 +135,9 @@ jobs:
           cd .release-tools
           echo "release tool commit: $(git rev-parse HEAD)"
           echo "release tool branch: $(git rev-parse --abbrev-ref HEAD)"
+          # The tool is built here, from the commit that was just checked out:
+          # `-h` prints its own flags, and the one that signs a jar is among them.
+          go mod tidy
           if go run ./cmd/nebula-release manifest -h 2>&1 | grep -q -- "-format"; then
             echo "release tool: it signs a jar"
             exit 0
