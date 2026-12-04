@@ -235,6 +235,70 @@ task nebulaVerify(dependsOn: "nebulaVerifyClientPackage") {
 
 
 /*
+ * The file the launcher downloads and the game loads: `1.8.9.jar`, the mod under
+ * the name of the game it mods, in the launcher's own folder
+ * `<gamedir>/.nebula/client/` — never in `mods/`, where a player's own mods live.
+ *
+ * It is a copy of the reobfuscated jar `build` produced, never a rename of
+ * something else, and `nebulaVerifyClientJar` checks the copy before a release.
+ */
+task nebulaClientJar(type: Copy, dependsOn: "build") {
+    description = "Copy the production jar to build/dist/1.8.9.jar, the name the launcher installs."
+    group = "nebula"
+
+    from("$buildDir/libs") {
+        include "${project.nebula_artifact}-${project.version}.jar"
+    }
+    into("$buildDir/dist")
+    rename { String ignored -> "1.8.9.jar" }
+}
+
+/*
+ * The file a launcher installs is the mod: its entry point and metadata, no
+ * Minecraft classes — and the version the build claims, so a copy of another
+ * build is not published as this one.
+ */
+task nebulaVerifyClientJar(dependsOn: "nebulaClientJar") {
+    description = "Check build/dist/1.8.9.jar is the production jar."
+    group = "nebula"
+
+    doLast {
+        File jar = file("$buildDir/dist/1.8.9.jar")
+        if (!jar.isFile()) {
+            throw new GradleException("build/dist/1.8.9.jar is missing")
+        }
+        List<String> names = []
+        String modInfo = null
+        java.util.zip.ZipFile zip = new java.util.zip.ZipFile(jar)
+        try {
+            java.util.Enumeration entries = zip.entries()
+            while (entries.hasMoreElements()) {
+                names << ((java.util.zip.ZipEntry) entries.nextElement()).getName()
+            }
+            java.util.zip.ZipEntry info = zip.getEntry("mcmod.info")
+            if (info != null) {
+                modInfo = zip.getInputStream(info).getText("UTF-8")
+            }
+        } finally {
+            zip.close()
+        }
+        if (!names.contains("com/nebula/client/Nebula.class")) {
+            throw new GradleException("1.8.9.jar does not contain the mod entry point")
+        }
+        if (modInfo == null || !modInfo.contains(project.nebula_version)) {
+            throw new GradleException("1.8.9.jar's mcmod.info does not carry ${project.nebula_version}")
+        }
+        long minecraftClasses = names.count { String n ->
+            n.startsWith("net/minecraft/") || n.startsWith("net/minecraftforge/")
+        }
+        if (minecraftClasses > 0) {
+            throw new GradleException("1.8.9.jar contains ${minecraftClasses} Minecraft classes")
+        }
+        logger.lifecycle("nebula: 1.8.9.jar verified (${names.size()} entries)")
+    }
+}
+
+/*
  * The client package the launcher installs.
  *
  * The launcher downloads a signed client release and unpacks it into the game
@@ -242,29 +306,27 @@ task nebulaVerify(dependsOn: "nebulaVerifyClientPackage") {
  *
  *   nebula-files.json                    checksums, verified by the launcher and
  *                                        by the client at runtime
- *   mods/NebulaClient-<version>.jar      the mod
+ *   .nebula/client/1.8.9.jar             the mod
  *
  * nebula-files.json is written *after* the jar is copied: a manifest produced
  * before the file it describes would record the wrong digest, which is exactly
  * what the launcher refuses.
  */
-task nebulaClientPackage(type: Copy, dependsOn: "build") {
+task nebulaClientPackage(type: Copy, dependsOn: "nebulaVerifyClientJar") {
     description = "Assemble build/client: the archive the launcher installs."
     group = "nebula"
 
-    from("$buildDir/libs") {
-        include "${project.nebula_artifact}-${project.version}.jar"
+    from("$buildDir/dist") {
+        include "1.8.9.jar"
     }
-    into("$buildDir/client/mods")
+    into("$buildDir/client/.nebula/client")
 
     doLast {
         File root = file("$buildDir/client")
-        File[] jars = new File(root, "mods").listFiles()
-        if (jars == null || jars.length != 1) {
-            throw new GradleException("build/client/mods must hold exactly one jar, found " +
-                (jars == null ? 0 : jars.length))
+        File jar = new File(root, ".nebula/client/1.8.9.jar")
+        if (!jar.isFile()) {
+            throw new GradleException("build/client/.nebula/client/1.8.9.jar is missing")
         }
-        File jar = jars[0]
         java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256")
         String hex = digest.digest(jar.bytes).encodeHex().toString()
         String stamp = new Date().format("yyyy-MM-dd'T'HH:mm:ss'Z'", TimeZone.getTimeZone("UTC"))
@@ -274,10 +336,12 @@ task nebulaClientPackage(type: Copy, dependsOn: "build") {
             "  \"channel\": \"stable\",\n" +
             "  \"generatedAt\": \"${stamp}\",\n" +
             "  \"files\": [\n" +
-            "    {\"path\": \"mods/${jar.name}\", \"size\": ${jar.length()}, \"sha256\": \"${hex}\"}\n" +
+            "    {\"path\": \".nebula/client/1.8.9.jar\", \"size\": ${jar.length()}, " +
+            "\"sha256\": \"${hex}\"}\n" +
             "  ]\n}\n"
+        new File(root, ".nebula/client-files.json").setText(json, "UTF-8")
         new File(root, "nebula-files.json").setText(json, "UTF-8")
-        logger.lifecycle("nebula: client package at ${root} (${jar.name}, sha256 ${hex})")
+        logger.lifecycle("nebula: client package at ${root} (1.8.9.jar, sha256 ${hex})")
     }
 }
 

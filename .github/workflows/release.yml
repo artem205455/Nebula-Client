@@ -90,14 +90,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gradle build --no-daemon --console=plain
-          VERSION="${{ steps.meta.outputs.version }}"
-          # The production artefact of the ForgeGradle build: the reobfuscated mod
-          # jar, not a sources, dev or intermediate one. It is the file the game
-          # loads, so it is the file that is published.
-          jar="build/libs/NebulaClient-${VERSION}.jar"
+          gradle build nebulaClientJar --no-daemon --console=plain
+          # 1.8.9.jar — the mod under the name of the game it mods. The
+          # launcher downloads exactly this file, and it is the reobfuscated
+          # production jar, not a sources or intermediate one.
+          jar="build/dist/1.8.9.jar"
           test -f "$jar"
-          python3 - "$jar" "$VERSION" <<'PY'
+          python3 - "$jar" "${{ steps.meta.outputs.version }}" <<'PY'
           import sys, zipfile
           path, version = sys.argv[1], sys.argv[2]
           archive = zipfile.ZipFile(path)
@@ -114,7 +113,7 @@ jobs:
           print(f"{path}: {len(names)} entries, version {version}")
           PY
           mkdir -p dist
-          cp "$jar" "dist/nebula-client-${VERSION}.jar"
+          cp "$jar" dist/1.8.9.jar
           ls -la dist
 
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
@@ -173,8 +172,8 @@ jobs:
             -version "${VERSION}" \
             -channel stable \
             -format jar \
-            -package "../dist/nebula-client-${VERSION}.jar" \
-            -url "${BASE_URL}/nebula-client-${VERSION}.jar" \
+            -package "../dist/1.8.9.jar" \
+            -url "${BASE_URL}/1.8.9.jar" \
             -out "../dist/client-manifest.json" \
             -key-env CLIENT_SIGNING_KEY \
             -key-id client-release-1 \
@@ -194,7 +193,7 @@ jobs:
           case "${PUBLIC_BASE_URL}" in http://*) ALLOW_HTTP="-allow-plain-http" ;; esac
           go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release verify \
             -manifest ../dist/client-manifest.json \
-            -package "../dist/nebula-client-${VERSION}.jar" \
+            -package "../dist/1.8.9.jar" \
             -pubkey-env CLIENT_PUBKEY \
             ${ALLOW_HTTP}
           grep -q '"component": "client"' ../dist/client-manifest.json
@@ -257,7 +256,7 @@ jobs:
           set -euo pipefail
           TAG="client-stable"
           ASSETS=(
-            "dist/nebula-client-${VERSION}.jar"
+            "dist/1.8.9.jar"
             "dist/client-manifest.json"
           )
           if gh release view "${TAG}" --repo "${REPO}" >/dev/null 2>&1; then
