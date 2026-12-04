@@ -123,17 +123,23 @@ gradle wrapper --gradle-version 2.14.1   # once: generates gradle-wrapper.jar
 ./gradlew build                          # -> build/libs/NebulaClient-1.0.0.jar
 ./gradlew runClient                      # a development client with the mod loaded
 ./gradlew nebulaVerify                   # the structural checks CI runs as `test`
-./gradlew nebulaClientPackage            # -> build/client, the package the launcher installs
+./gradlew nebulaClientJar                # -> build/dist/1.8.9.jar, the file the launcher installs
+./gradlew nebulaVerifyClientJar          # checks that it is the release jar
+./gradlew nebulaClientPackage            # -> build/client, the older package shape
 ./gradlew nebulaVerifyClientPackage      # checks that package's manifest and jar
 ```
 
-`build/libs/NebulaClient-<version>.jar` is the shipping artefact: the reobfuscated
-mod jar the game loads, and the file the launcher downloads from the signed client
-manifest (`package.format: "jar"`). `nebulaClientPackage` still assembles
-`build/client` — `mods/NebulaClient-<version>.jar` plus `nebula-files.json` — for
-the launcher's compatibility path with an older package release;
-`nebulaVerify` runs both checks, so the `test` job covers the same files the
-launcher installs.
+The shipping artefact is `build/dist/1.8.9.jar`: the reobfuscated mod jar, copied
+by `nebulaClientJar` from `build/libs/NebulaClient-<version>.jar` and published by
+the release workflow as the signed client release (`package.format: "jar"`). The
+launcher installs it as `<gamedir>/.nebula/client/1.8.9.jar` and attaches it to
+the class path of the launch command. It is the Nebula Client under the name of the
+game it mods, and **not** a vanilla Minecraft jar: the game's own jar is
+`versions/1.8.9/1.8.9.jar`, which the launcher prepares from Mojang's metadata.
+The mod is never copied into `mods/`. `nebulaClientPackage` still assembles
+`build/client` — `nebula-files.json` plus `.nebula/client/1.8.9.jar` — for a
+launcher that predates `package.format`; `nebulaVerify` runs every check, so the
+`test` job covers the same files a launcher installs.
 
 The repository ships `gradle/wrapper/gradle-wrapper.properties` but not
 `gradle-wrapper.jar`, which is a binary: generate it once with the command above
@@ -150,14 +156,16 @@ between the three repositories is written down once, in
 [docs/INSTALL-LAYOUT.md](docs/INSTALL-LAYOUT.md). The short version:
 
 ```
-<install dir>/                   owned by the installer   Nebula.exe
-<gamedir>/mods/NebulaClient.jar  owned by the launcher    replaced by an update
-<gamedir>/.nebula/client.json    owned by the launcher    read by this client
-<gamedir>/config/nebula/         owned by this client     settings, profiles
+<install dir>/                        owned by the installer   Nebula.exe
+<gamedir>/.nebula/client/1.8.9.jar    owned by the launcher    replaced by an update
+<gamedir>/.nebula/client.json         owned by the launcher    read by this client
+<gamedir>/mods/                        owned by the player      never touched by a client update
+<gamedir>/config/nebula/               owned by this client     settings, profiles
 ```
 
-A client update replaces the jar and the launcher's record and nothing else, so
-no setting, profile, world or screenshot is ever a target.
+A client update replaces `.nebula/client/1.8.9.jar` and the launcher's record and
+nothing else, so no setting, profile, world or screenshot is ever a target — and
+no mod of the player's in `mods/` is either.
 
 ## Tests
 
@@ -169,8 +177,11 @@ as its `test` check:
 * the release jar contains the mod entry point and `mcmod.info` with the version
   the build claims, and contains **no** `net/minecraft` classes — a mod that
   bundles the game is one that breaks the moment the launcher picks another jar;
-* `build/client` holds exactly one jar and a `nebula-files.json` that records
-  that jar's real digest and size and the same client version the build produced.
+* `build/client` holds exactly one jar, `.nebula/client/1.8.9.jar`, and a
+  `nebula-files.json` that records that jar's real digest and size and the same
+  client version the build produced;
+* `build/dist/1.8.9.jar` is the same file, and it is a jar of the mod — not the
+  older package — so a release cannot publish one shape under the other's name.
 
 `gradle nebulaNetworkCheck` and `gradle nebulaCosmeticsCheck` run as part of
 `build`, so the `test` job covers them too: the three network modes, the hosts
