@@ -106,7 +106,10 @@ jobs:
         run: |
           set -euo pipefail
           version="$(sed -n 's/^nebula_version=//p' gradle.properties)"
-          jar="build/libs/NebulaClient-${version}.jar"
+          gradle nebulaClientJar --no-daemon --console=plain
+          # 1.8.9.jar, the mod under the name of the game it mods: the file the
+          # launcher installs into its own folder, and the one this preflight signs.
+          jar="build/dist/1.8.9.jar"
           test -f "$jar"
           python3 - "$jar" "$version" <<'PY'
           import sys, zipfile
