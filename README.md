@@ -127,9 +127,13 @@ gradle wrapper --gradle-version 2.14.1   # once: generates gradle-wrapper.jar
 ./gradlew nebulaVerifyClientPackage      # checks that package's manifest and jar
 ```
 
-`build/client` is the shipping artefact: `mods/NebulaClient-<version>.jar` plus
-`nebula-files.json` written after the jar. `nebulaVerify` runs the package check
-itself, so the `test` job covers the same tree the launcher installs.
+`build/libs/NebulaClient-<version>.jar` is the shipping artefact: the reobfuscated
+mod jar the game loads, and the file the launcher downloads from the signed client
+manifest (`package.format: "jar"`). `nebulaClientPackage` still assembles
+`build/client` — `mods/NebulaClient-<version>.jar` plus `nebula-files.json` — for
+the launcher's compatibility path with an older package release;
+`nebulaVerify` runs both checks, so the `test` job covers the same files the
+launcher installs.
 
 The repository ships `gradle/wrapper/gradle-wrapper.properties` but not
 `gradle-wrapper.jar`, which is a binary: generate it once with the command above

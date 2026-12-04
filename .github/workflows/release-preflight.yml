@@ -3,11 +3,11 @@ name: Release preflight
 # Everything `release.yml` does, except publishing it.
 #
 # `release.yml` resolves the version and checks it against `gradle.properties`,
-# builds the jar with the toolchain 1.8.9 requires, assembles and verifies the
-# client package, zips it, signs `client-manifest.json` and verifies what it
+# builds the mod jar with the toolchain 1.8.9 requires, checks that the jar is the
+# mod itself, signs `client-manifest.json` for that jar and verifies what it
 # produced. This workflow runs the same steps, with a throwaway key generated for
-# this run only, so a pull request proves the release can be built, packed,
-# signed and read back before a tag exists.
+# this run only, so a pull request proves the release can be built, signed and
+# read back before a tag exists.
 #
 # It cannot publish: read-only permissions, no `gh release`, no upload, and the
 # production signing key (`CLIENT_SIGNING_KEY`) is never read here. The last
@@ -73,20 +73,36 @@ jobs:
       - name: Build the mod jar
         run: gradle build --no-daemon --console=plain
 
-      # The tree the launcher unpacks into the game directory:
-      # mods/NebulaClient-<version>.jar + nebula-files.json.
-      - name: Assemble and verify the client package
+      # The older package tasks stay for the launcher's compatibility path, so a
+      # preflight checks them too: a release that breaks them would still install
+      # on a machine that has not moved to the jar yet.
+      - name: Check the older package shape too
         run: gradle nebulaClientPackage nebulaVerifyClientPackage --no-daemon --console=plain
 
-      - name: Zip the client package
+      - name: Stage the mod jar
         shell: bash
         run: |
           set -euo pipefail
           version="$(sed -n 's/^nebula_version=//p' gradle.properties)"
-          test -f "build/client/mods/NebulaClient-${version}.jar"
-          test -f build/client/nebula-files.json
+          jar="build/libs/NebulaClient-${version}.jar"
+          test -f "$jar"
+          python3 - "$jar" "$version" <<'PY'
+          import sys, zipfile
+          path, version = sys.argv[1], sys.argv[2]
+          archive = zipfile.ZipFile(path)
+          names = set(archive.namelist())
+          for required in ("com/nebula/client/Nebula.class", "mcmod.info"):
+              if required not in names:
+                  raise SystemExit(f"{path} does not contain {required}")
+          if any(n.startswith("net/minecraft/") or n.startswith("net/minecraftforge/")
+                 for n in names):
+              raise SystemExit(f"{path} bundles Minecraft classes")
+          if version not in archive.read("mcmod.info").decode("utf-8"):
+              raise SystemExit(f"{path}: mcmod.info does not name {version}")
+          print(f"{path}: {len(names)} entries, version {version}")
+          PY
           mkdir -p dist
-          (cd build/client && zip -r "../../dist/nebula-client-${version}.zip" .)
+          cp "$jar" "dist/nebula-client-${version}.jar"
           ls -la dist
 
       # The signing tool is the manifest format's reference implementation and
@@ -97,7 +113,10 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: artem205455/Nebula-Installer
-          ref: main
+          # `main` is the tool a release uses. The variable exists for the one
+          # case a branch has to be measured first — a change to the tool itself,
+          # such as the manifest format — and it is empty in every normal run.
+          ref: ${{ vars.RELEASE_TOOLS_REF || 'main' }}
           path: .release-tools
           token: ${{ secrets.NEBULA_SOURCE_TOKEN }}
           persist-credentials: false
@@ -113,7 +132,7 @@ jobs:
           work="$RUNNER_TEMP/client-preflight"
           rm -rf "$work"
           mkdir -p "$work/keys"
-          url="https://installer.nebula.xyz.ci/client/stable/nebula-client-${version}.zip"
+          url="https://installer.nebula.xyz.ci/client/stable/nebula-client-${version}.jar"
           cd .release-tools
           go mod tidy
           go run ./cmd/nebula-release keygen -out "$work/keys" -key-id client-release-1
@@ -121,20 +140,22 @@ jobs:
 
           go run ./cmd/nebula-release manifest \
             -component client -version "$version" -channel stable \
-            -package "../dist/nebula-client-${version}.zip" \
+            -format jar \
+            -package "../dist/nebula-client-${version}.jar" \
             -url "$url" -out ../dist/client-manifest.json \
             -key "$work/keys/client-release-1.key" -key-id client-release-1 \
             -notes "preflight ${version}"
 
           go run ./cmd/nebula-release verify \
             -manifest ../dist/client-manifest.json \
-            -package "../dist/nebula-client-${version}.zip" \
+            -package "../dist/nebula-client-${version}.jar" \
             -pubkey "$work/keys/client-release-1.pub"
 
           # The manifest describes what was built: the component, the version,
           # the package address, and no entrypoint — a client release is a mod,
           # not an application.
           grep -q '"component": "client"' ../dist/client-manifest.json
+          grep -q '"format": "jar"' ../dist/client-manifest.json
           grep -q "\"version\": \"${version}\"" ../dist/client-manifest.json
           grep -q "\"url\": \"${url}\"" ../dist/client-manifest.json
           if grep -q '"entrypoint"' ../dist/client-manifest.json; then
@@ -142,22 +163,33 @@ jobs:
             exit 1
           fi
 
-          # The archive the manifest describes is the package that was built.
-          python3 - "../dist/nebula-client-${version}.zip" "$version" <<'PY'
-          import sys, zipfile
-          archive, version = sys.argv[1], sys.argv[2]
-          files = sorted(n for n in zipfile.ZipFile(archive).namelist() if not n.endswith("/"))
-          want = sorted(["nebula-files.json", f"mods/NebulaClient-{version}.jar"])
-          if files != want:
-              raise SystemExit(f"{archive} holds {files}, expected {want}")
-          print(f"{archive}: {files}")
+          # The manifest describes the jar that was built: the address names it,
+          # and its size and SHA-256 are that file's own bytes.
+          python3 - "../dist/nebula-client-${version}.jar" "$version" <<'PY'
+          import hashlib, json, sys, zipfile
+          jar, version = sys.argv[1], sys.argv[2]
+          package = json.load(open("../dist/client-manifest.json", encoding="utf-8"))["package"]
+          data = open(jar, "rb").read()
+          if package["format"] != "jar":
+              raise SystemExit(f"format = {package['format']}, want jar")
+          if not package["url"].endswith(f"/nebula-client-{version}.jar"):
+              raise SystemExit(f"url = {package['url']}, want the jar")
+          if package["size"] != len(data):
+              raise SystemExit(f"size = {package['size']}, file is {len(data)}")
+          digest = hashlib.sha256(data).hexdigest()
+          if package["sha256"] != digest:
+              raise SystemExit(f"sha256 = {package['sha256']}, file is {digest}")
+          names = set(zipfile.ZipFile(jar).namelist())
+          if f"mods/NebulaClient-{version}.jar" in names:
+              raise SystemExit(f"{jar} is a client package, not the mod jar")
+          print(f"{jar}: {digest}, {len(data)} bytes, {len(names)} entries")
           PY
 
           # A signature made with another key is refused: the check the release
           # relies on is the public key, not the file name.
           if go run ./cmd/nebula-release verify \
                -manifest ../dist/client-manifest.json \
-               -package "../dist/nebula-client-${version}.zip" \
+               -package "../dist/nebula-client-${version}.jar" \
                -pubkey "$work/other/other-release-1.pub" >/dev/null 2>&1; then
             echo "::error::the manifest verified with another component's key"
             exit 1
@@ -167,7 +199,7 @@ jobs:
           # A client release that names an entrypoint is refused too.
           if go run ./cmd/nebula-release manifest \
                -component client -version "$version" \
-               -package "../dist/nebula-client-${version}.zip" \
+               -package "../dist/nebula-client-${version}.jar" \
                -url "$url" -out "$work/bad.json" \
                -entrypoint Nebula.exe \
                -key "$work/keys/client-release-1.key" >/dev/null 2>&1; then
