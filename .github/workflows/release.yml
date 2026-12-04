@@ -86,17 +86,35 @@ jobs:
           done
           exit "$missing"
 
-      - name: Build the client package
+      - name: Build the mod jar
         shell: bash
         run: |
           set -euo pipefail
           gradle build --no-daemon --console=plain
-          gradle nebulaClientPackage nebulaVerifyClientPackage --no-daemon --console=plain
           VERSION="${{ steps.meta.outputs.version }}"
-          test -f "build/client/mods/NebulaClient-${VERSION}.jar"
-          test -f build/client/nebula-files.json
+          # The production artefact of the ForgeGradle build: the reobfuscated mod
+          # jar, not a sources, dev or intermediate one. It is the file the game
+          # loads, so it is the file that is published.
+          jar="build/libs/NebulaClient-${VERSION}.jar"
+          test -f "$jar"
+          python3 - "$jar" "$VERSION" <<'PY'
+          import sys, zipfile
+          path, version = sys.argv[1], sys.argv[2]
+          archive = zipfile.ZipFile(path)
+          names = set(archive.namelist())
+          for required in ("com/nebula/client/Nebula.class", "mcmod.info"):
+              if required not in names:
+                  raise SystemExit(f"{path} does not contain {required}")
+          if any(n.startswith("net/minecraft/") or n.startswith("net/minecraftforge/")
+                 for n in names):
+              raise SystemExit(f"{path} bundles Minecraft classes")
+          info = archive.read("mcmod.info").decode("utf-8")
+          if version not in info:
+              raise SystemExit(f"{path}: mcmod.info does not name {version}")
+          print(f"{path}: {len(names)} entries, version {version}")
+          PY
           mkdir -p dist
-          (cd build/client && zip -r "../../dist/nebula-client-${VERSION}.zip" .)
+          cp "$jar" "dist/nebula-client-${VERSION}.jar"
           ls -la dist
 
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
@@ -108,9 +126,33 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: artem205455/Nebula-Installer
-          ref: main
+          ref: ${{ vars.RELEASE_TOOLS_REF || 'main' }}
           path: .release-tools
           token: ${{ secrets.NEBULA_SOURCE_TOKEN }}
+
+      # The tool is built with its own dependency set (`cli.mod`), so the GUI's
+      # dependencies are not in the graph of a command-line tool. A tool that does
+      # not build says so; a tool that builds without `-format` is named as such.
+      - name: Check that the release tool can sign a jar
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd .release-tools
+          echo "release tool commit: $(git rev-parse HEAD)"
+          echo "go version: $(go version)"
+          command="go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release manifest -h"
+          echo "command: ${command}"
+          output="$($command 2>&1 || true)"
+          case "$output" in
+            *"-format"*)
+              echo "release tool: it signs a jar"
+              exit 0 ;;
+            *"requires go"*)
+              echo "::error::the release tool did not build; its module graph needs another Go: $(printf '%s' "$output" | head -n 1)"
+              exit 1 ;;
+          esac
+          echo "::error::the release tool has no -format flag, so it cannot sign a jar; set RELEASE_TOOLS_REF to the Nebula-Installer branch that has it, or wait until that change is in main"
+          exit 1
 
       - name: Sign the client manifest
         shell: bash
@@ -121,18 +163,18 @@ jobs:
         run: |
           set -euo pipefail
           cd .release-tools
-          go mod tidy
           BASE_URL="${PUBLIC_BASE_URL%/}/client/stable"
           # Plain http is signed only when the base URL is http, and then only for
           # that host; see server/DEPLOY-DEBIAN.md in the installer repository.
           ALLOW_HTTP=""
           case "${BASE_URL}" in http://*) ALLOW_HTTP="-allow-plain-http" ;; esac
-          go run ./cmd/nebula-release manifest \
+          go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release manifest \
             -component client \
             -version "${VERSION}" \
             -channel stable \
-            -package "../dist/nebula-client-${VERSION}.zip" \
-            -url "${BASE_URL}/nebula-client-${VERSION}.zip" \
+            -format jar \
+            -package "../dist/nebula-client-${VERSION}.jar" \
+            -url "${BASE_URL}/nebula-client-${VERSION}.jar" \
             -out "../dist/client-manifest.json" \
             -key-env CLIENT_SIGNING_KEY \
             -key-id client-release-1 \
@@ -150,25 +192,39 @@ jobs:
           cd .release-tools
           ALLOW_HTTP=""
           case "${PUBLIC_BASE_URL}" in http://*) ALLOW_HTTP="-allow-plain-http" ;; esac
-          go run ./cmd/nebula-release verify \
+          go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release verify \
             -manifest ../dist/client-manifest.json \
-            -package "../dist/nebula-client-${VERSION}.zip" \
+            -package "../dist/nebula-client-${VERSION}.jar" \
             -pubkey-env CLIENT_PUBKEY \
             ${ALLOW_HTTP}
           grep -q '"component": "client"' ../dist/client-manifest.json
+          grep -q '"format": "jar"' ../dist/client-manifest.json
           if grep -q '"entrypoint"' ../dist/client-manifest.json; then
             echo "::error::a client manifest must not name an entrypoint"
             exit 1
           fi
+          # The manifest describes the bytes that are published: the address names
+          # the jar, and its size and SHA-256 are that file's own, not the bytes of
+          # something that was packed around it.
           python3 - "$VERSION" <<'PY'
-          import sys, zipfile
+          import hashlib, json, sys, zipfile
           version = sys.argv[1]
-          archive = f"../dist/nebula-client-{version}.zip"
-          names = set(zipfile.ZipFile(archive).namelist())
-          for required in ("nebula-files.json", f"mods/NebulaClient-{version}.jar"):
-              if required not in names:
-                  raise SystemExit(f"{archive} does not contain {required}")
-          print(f"{archive}: {sorted(names)}")
+          jar = f"../dist/nebula-client-{version}.jar"
+          package = json.load(open("../dist/client-manifest.json", encoding="utf-8"))["package"]
+          data = open(jar, "rb").read()
+          if package["format"] != "jar":
+              raise SystemExit(f"format = {package['format']}, want jar")
+          if not package["url"].endswith(f"/nebula-client-{version}.jar"):
+              raise SystemExit(f"url = {package['url']}, want the jar")
+          if package["size"] != len(data):
+              raise SystemExit(f"size = {package['size']}, file is {len(data)}")
+          digest = hashlib.sha256(data).hexdigest()
+          if package["sha256"] != digest:
+              raise SystemExit(f"sha256 = {package['sha256']}, file is {digest}")
+          names = set(zipfile.ZipFile(jar).namelist())
+          if f"mods/NebulaClient-{version}.jar" in names:
+              raise SystemExit(f"{jar} is a client package, not the mod jar")
+          print(f"{jar}: {digest}, {len(data)} bytes, {len(names)} entries")
           PY
 
       # The release lives in this private repository; nebula-server reads it with
@@ -201,7 +257,7 @@ jobs:
           set -euo pipefail
           TAG="client-stable"
           ASSETS=(
-            "dist/nebula-client-${VERSION}.zip"
+            "dist/nebula-client-${VERSION}.jar"
             "dist/client-manifest.json"
           )
           if gh release view "${TAG}" --repo "${REPO}" >/dev/null 2>&1; then
