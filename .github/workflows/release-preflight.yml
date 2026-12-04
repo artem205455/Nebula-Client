@@ -95,28 +95,43 @@ jobs:
       - name: Build the mod jar
         run: gradle build --no-daemon --console=plain
 
-      # The older package tasks stay for the launcher's compatibility path, so a
-      # preflight checks them too: a release that breaks them would still install
-      # on a machine that has not moved to the jar yet.
-      - name: Check the older package shape too
+      # The ZIP is the second artefact a release publishes, so a preflight
+      # builds and checks it too: the jar at the path the launcher installs it
+      # to, and nothing of the older mods/ layout the contract refuses.
+      - name: Check the ZIP beside the jar
         shell: bash
         run: |
           set -euo pipefail
-          gradle nebulaClientPackage nebulaVerifyClientPackage --no-daemon --console=plain
-          # Exactly what a launcher downloads and installs: the jar the release
-          # publishes, the same file inside the package, and the checksum
-          # manifest that describes the file that is on disk.
+          version="$(sed -n 's/^nebula_version=//p' gradle.properties)"
+          gradle nebulaClientPackage nebulaVerifyClientPackage \
+            nebulaClientZip nebulaVerifyClientZip --no-daemon --console=plain
           test -f build/dist/1.8.9.jar
+          test -f "build/dist/nebula-client-${version}.zip"
           test -f build/client/.nebula/client/1.8.9.jar
           test -f build/client/nebula-files.json
+          python3 - "$version" <<'PY'
+          import sys, zipfile
+          version = sys.argv[1]
+          package = f"build/dist/nebula-client-{version}.zip"
+          packed = zipfile.ZipFile(package)
+          entries = sorted(n for n in packed.namelist() if not n.endswith("/"))
+          if any(n.startswith("mods/") for n in entries):
+              raise SystemExit(f"{package} carries an entry of the older mods/ layout: {entries}")
+          if entries != [".nebula/client/1.8.9.jar", "nebula-files.json"]:
+              raise SystemExit(f"{package} carries {entries}, expected the jar and nebula-files.json")
+          jar = open("build/dist/1.8.9.jar", "rb").read()
+          if packed.read(".nebula/client/1.8.9.jar") != jar:
+              raise SystemExit(f"{package}: .nebula/client/1.8.9.jar is not build/dist/1.8.9.jar")
+          print(f"{package}: {entries}, the jar is build/dist/1.8.9.jar")
+          PY
           extra="$(find build/client -name '*.jar' ! -path 'build/client/.nebula/client/1.8.9.jar')"
           if [ -n "$extra" ]; then
             echo "::error::the client package carries a second jar: ${extra}"
             exit 1
           fi
-          echo "the package carries the one jar and the manifest"
+          echo "the package carries the one jar and the manifest, and the ZIP carries that jar"
 
-      - name: Stage the mod jar
+      - name: Stage the released artefacts
         shell: bash
         run: |
           set -euo pipefail
@@ -141,8 +156,11 @@ jobs:
               raise SystemExit(f"{path}: mcmod.info does not name {version}")
           print(f"{path}: {len(names)} entries, version {version}")
           PY
+          # The three assets a release carries: the manifest is signed over the
+          # jar, and the ZIP beside it carries the same file.
           mkdir -p dist
           cp "$jar" "dist/1.8.9.jar"
+          cp "build/dist/nebula-client-${version}.zip" dist/
           ls -la dist
 
       # The signing tool is the manifest format's reference implementation and

@@ -37,6 +37,23 @@ The client writes exactly two things, and only these:
 
 ## The client release
 
+A GitHub release publishes three assets, and one of them is signed:
+
+```
+client-manifest.json                  the signed manifest (schema 2, component client)
+nebula-client-<version>.zip            the ZIP, carrying the jar at the path below
+1.8.9.jar                              the jar itself, the file the manifest names
+```
+
+The manifest names the jar (`package.format: "jar"`, `package.url` the asset
+above), so the launcher installs that file and never unpacks the ZIP. The ZIP is
+the other artefact of the same release: it carries exactly
+`.nebula/client/1.8.9.jar` and `nebula-files.json`, never
+`mods/NebulaClient-<version>.jar`, and the jar inside it is byte-identical to the
+published `1.8.9.jar` — which is the file the signed digest describes. The
+release workflow checks all three after uploading them, and re-downloads them to
+compare the size and SHA-256 with what it built.
+
 The signed manifest's `package.format` says which shape a client release has, and
 the launcher installs by that statement — never by the file's name or extension:
 

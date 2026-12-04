@@ -32,10 +32,18 @@ then deobfuscates the game. That takes minutes and a few hundred megabytes in
 ```bash
 ./gradlew nebulaClientJar             # build/dist/1.8.9.jar, the file the launcher installs
 ./gradlew nebulaVerifyClientJar        # checks that it is the release jar
-./gradlew nebulaClientPackage          # build/client, the older package shape
+./gradlew nebulaClientPackage          # build/client, the tree inside the ZIP
 ./gradlew nebulaVerifyClientPackage    # checks that package's manifest against its jar
+./gradlew nebulaClientZip              # build/dist/nebula-client-<v>.zip, the release ZIP
+./gradlew nebulaVerifyClientZip        # checks the ZIP carries that same jar, at its path
 ./gradlew nebulaVerify                # the structural checks (this is CI's `test`)
 ```
+
+A release publishes three assets: `client-manifest.json`, `nebula-client-<v>.zip`
+and `1.8.9.jar`. The manifest names the jar, so the launcher installs that file;
+the ZIP carries the same jar at `.nebula/client/1.8.9.jar` beside
+`nebula-files.json`, and `nebulaVerifyClientZip` proves it is the same file — no
+`mods/NebulaClient-<version>.jar` entry survives in either artefact.
 
 `nebulaClientJar` copies the release jar (never `-dev`, `-sources` or `-javadoc`)
 to `build/dist/1.8.9.jar`: the mod under the name of the game it mods, which the
@@ -46,18 +54,21 @@ class path. It is not a vanilla Minecraft jar, and it is never copied into
 
 `nebulaClientPackage` copies that same file to `build/client/.nebula/client/` and
 writes `build/client/nebula-files.json` **after** the copy, from the real file's
-digest and size. That is the tree of a release whose signed manifest names
-`format: zip`; the launcher unpacks it and installs the jar at the same path. See
+digest and size. `nebulaClientZip` archives that tree as
+`build/dist/nebula-client-<version>.zip`, so the ZIP carries the jar at the path
+the launcher installs it to and nothing of the older `mods/` layout. See
 [INSTALL-LAYOUT.md](INSTALL-LAYOUT.md) for the whole chain.
 
 `nebulaVerifyClientPackage` is what makes the package trustworthy: it requires
 exactly one jar, a manifest with schema 1, the built client version, and a digest
-and size that match the file on disk.
+and size that match the file on disk. `nebulaVerifyClientZip` reads the ZIP: the
+two entries, no `mods/` path, and a jar inside it whose size and SHA-256 are
+`build/dist/1.8.9.jar`'s.
 
 `nebulaVerify` is the test suite this toolchain allows. It checks that every
 source file is in the package it declares, that the release jar carries the mod
 entry point and `mcmod.info`, that the jar bundles no `net/minecraft` classes, and
-then runs the two checks above.
+then runs the package, the ZIP and the jar checks above.
 
 `checkBrandVersion` runs as part of `build` and fails when `Brand.VERSION` and
 `nebula_version` disagree, so a jar can never claim a version its file name does
