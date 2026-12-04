@@ -19,21 +19,34 @@ Minecraft jar: the game's own jar is `versions/1.8.9/1.8.9.jar`.
   written after the copy from the file on disk. It carries nothing else: the
   launcher's allow list is exactly those two entries, and the launcher keeps its
   own copy of the manifest at `.nebula/client-files.json`.
+* `nebulaClientZip` archives `build/client` as
+  `build/dist/nebula-client-<version>.zip`, and `nebulaVerifyClientZip` requires
+  exactly the two files, no `mods/` entry, and a jar inside it with the size and
+  SHA-256 of `build/dist/1.8.9.jar`.
 * `nebulaVerify` (CI's `test`) runs the source layout check, the release jar
-  check (`nebulaClientJar`, `nebulaVerifyClientJar`) and both package checks.
+  check (`nebulaClientJar`, `nebulaVerifyClientJar`), the package check and the
+  ZIP check.
 
 `.github/workflows/release.yml`:
 
+* a release publishes three assets — `client-manifest.json`,
+  `nebula-client-<version>.zip` and `1.8.9.jar` — and removes any other
+  `nebula-client-*.zip` left under the rolling tag, because the server serves an
+  asset by its name and a stale package is what installed the older layout;
 * the manifest is signed and verified against `dist/1.8.9.jar` with
   `-format jar`, and its url, size and SHA-256 are checked against that file's
-  own bytes, so the file that is signed is the file the launcher downloads;
+  own bytes, so the file that is signed is the file the launcher installs;
 * `gradle nebulaVerify` runs before that, so the package and its checksum
   manifest are checked as well;
+* after uploading, the job lists the release's assets, downloads them again and
+  compares the size and SHA-256 with the built files, and verifies the manifest
+  over the downloaded jar with the real client key;
 * a jar that carries `.nebula/client/1.8.9.jar` or `nebula-files.json` is
   refused as a package, not published as the mod.
 
 `.github/workflows/release-preflight.yml` does the same with a throwaway key,
-and its url check names `1.8.9.jar`.
+refuses a ZIP that carries `mods/NebulaClient-<version>.jar`, and stages the jar
+and the ZIP together.
 
 Docs: `README.md`, `docs/INSTALL-LAYOUT.md`, `docs/BUILD.md` and
 `docs/MANUAL-TESTING.md` state the path the launcher installs, the release's two
