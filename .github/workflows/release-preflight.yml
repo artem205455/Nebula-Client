@@ -99,14 +99,32 @@ jobs:
       # preflight checks them too: a release that breaks them would still install
       # on a machine that has not moved to the jar yet.
       - name: Check the older package shape too
-        run: gradle nebulaClientPackage nebulaVerifyClientPackage --no-daemon --console=plain
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle nebulaClientPackage nebulaVerifyClientPackage --no-daemon --console=plain
+          # Exactly what a launcher downloads and installs: the jar the release
+          # publishes, the same file inside the package, and the checksum
+          # manifest that describes the file that is on disk.
+          test -f build/dist/1.8.9.jar
+          test -f build/client/.nebula/client/1.8.9.jar
+          test -f build/client/nebula-files.json
+          extra="$(find build/client -name '*.jar' ! -path 'build/client/.nebula/client/1.8.9.jar')"
+          if [ -n "$extra" ]; then
+            echo "::error::the client package carries a second jar: ${extra}"
+            exit 1
+          fi
+          echo "the package carries the one jar and the manifest"
 
       - name: Stage the mod jar
         shell: bash
         run: |
           set -euo pipefail
           version="$(sed -n 's/^nebula_version=//p' gradle.properties)"
-          jar="build/libs/NebulaClient-${version}.jar"
+          gradle nebulaClientJar --no-daemon --console=plain
+          # 1.8.9.jar, the mod under the name of the game it mods: the file the
+          # launcher installs into its own folder, and the one this preflight signs.
+          jar="build/dist/1.8.9.jar"
           test -f "$jar"
           python3 - "$jar" "$version" <<'PY'
           import sys, zipfile
@@ -124,7 +142,7 @@ jobs:
           print(f"{path}: {len(names)} entries, version {version}")
           PY
           mkdir -p dist
-          cp "$jar" "dist/nebula-client-${version}.jar"
+          cp "$jar" "dist/1.8.9.jar"
           ls -la dist
 
       # The signing tool is the manifest format's reference implementation and
@@ -190,7 +208,7 @@ jobs:
           work="$RUNNER_TEMP/client-preflight"
           rm -rf "$work"
           mkdir -p "$work/keys"
-          url="https://installer.nebula.xyz.ci/client/stable/nebula-client-${version}.jar"
+          url="https://installer.nebula.xyz.ci/client/stable/1.8.9.jar"
           cd .release-tools
           go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release keygen -out "$work/keys" -key-id client-release-1
           go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release keygen -out "$work/other" -key-id other-release-1
@@ -198,14 +216,14 @@ jobs:
           go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release manifest \
             -component client -version "$version" -channel stable \
             -format jar \
-            -package "../dist/nebula-client-${version}.jar" \
+            -package "../dist/1.8.9.jar" \
             -url "$url" -out ../dist/client-manifest.json \
             -key "$work/keys/client-release-1.key" -key-id client-release-1 \
             -notes "preflight ${version}"
 
           go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release verify \
             -manifest ../dist/client-manifest.json \
-            -package "../dist/nebula-client-${version}.jar" \
+            -package "../dist/1.8.9.jar" \
             -pubkey "$work/keys/client-release-1.pub"
 
           # The manifest describes what was built: the component, the version,
@@ -222,22 +240,22 @@ jobs:
 
           # The manifest describes the jar that was built: the address names it,
           # and its size and SHA-256 are that file's own bytes.
-          python3 - "../dist/nebula-client-${version}.jar" "$version" <<'PY'
+          python3 - "../dist/1.8.9.jar" "$version" <<'PY'
           import hashlib, json, sys, zipfile
           jar, version = sys.argv[1], sys.argv[2]
           package = json.load(open("../dist/client-manifest.json", encoding="utf-8"))["package"]
           data = open(jar, "rb").read()
           if package["format"] != "jar":
               raise SystemExit(f"format = {package['format']}, want jar")
-          if not package["url"].endswith(f"/nebula-client-{version}.jar"):
-              raise SystemExit(f"url = {package['url']}, want the jar")
+          if not package["url"].endswith("/1.8.9.jar"):
+              raise SystemExit(f"url = {package['url']}, want 1.8.9.jar")
           if package["size"] != len(data):
               raise SystemExit(f"size = {package['size']}, file is {len(data)}")
           digest = hashlib.sha256(data).hexdigest()
           if package["sha256"] != digest:
               raise SystemExit(f"sha256 = {package['sha256']}, file is {digest}")
           names = set(zipfile.ZipFile(jar).namelist())
-          if f"mods/NebulaClient-{version}.jar" in names:
+          if "nebula-files.json" in names or any(n.startswith("mods/") for n in names):
               raise SystemExit(f"{jar} is a client package, not the mod jar")
           print(f"{jar}: {digest}, {len(data)} bytes, {len(names)} entries")
           PY
@@ -246,7 +264,7 @@ jobs:
           # relies on is the public key, not the file name.
           if go run ./cmd/nebula-release verify \
                -manifest ../dist/client-manifest.json \
-               -package "../dist/nebula-client-${version}.jar" \
+               -package "../dist/1.8.9.jar" \
                -pubkey "$work/other/other-release-1.pub" >/dev/null 2>&1; then
             echo "::error::the manifest verified with another component's key"
             exit 1
@@ -256,7 +274,7 @@ jobs:
           # A client release that names an entrypoint is refused too.
           if go run ./cmd/nebula-release manifest \
                -component client -version "$version" \
-               -package "../dist/nebula-client-${version}.jar" \
+               -package "../dist/1.8.9.jar" \
                -url "$url" -out "$work/bad.json" \
                -entrypoint Nebula.exe \
                -key "$work/keys/client-release-1.key" >/dev/null 2>&1; then
