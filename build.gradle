@@ -145,8 +145,9 @@ jar {
 /*
  * Structural tests. This project has no JUnit harness — running the mod needs a
  * Minecraft client — so what can be checked without the game is checked here:
- * the source layout, the contents of the release jar, and (through
- * nebulaVerifyClientPackage) the package the launcher installs.
+ * the source layout, the contents of the release jar, the copy the launcher
+ * installs (through nebulaVerifyClientJar), and (through
+ * nebulaVerifyClientPackage) the package whose manifest names it.
  *
  * It is the `test` job in CI. A failure here is a real failure: a class in the
  * wrong package, a jar missing its mod metadata, or a checksum manifest that does

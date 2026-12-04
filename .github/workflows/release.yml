@@ -91,6 +91,12 @@ jobs:
         run: |
           set -euo pipefail
           gradle build nebulaClientJar nebulaVerify --no-daemon --console=plain
+          # The three files a release is made of: the jar the launcher
+          # downloads, the same file in the compatibility package, and the
+          # checksum manifest that describes the file on disk.
+          test -f build/dist/1.8.9.jar
+          test -f build/client/.nebula/client/1.8.9.jar
+          test -f build/client/nebula-files.json
           # 1.8.9.jar — the mod under the name of the game it mods. The
           # launcher downloads exactly this file, and it is the reobfuscated
           # production jar, not a sources or intermediate one.

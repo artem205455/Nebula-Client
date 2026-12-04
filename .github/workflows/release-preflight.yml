@@ -99,7 +99,22 @@ jobs:
       # preflight checks them too: a release that breaks them would still install
       # on a machine that has not moved to the jar yet.
       - name: Check the older package shape too
-        run: gradle nebulaClientPackage nebulaVerifyClientPackage --no-daemon --console=plain
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle nebulaClientPackage nebulaVerifyClientPackage --no-daemon --console=plain
+          # Exactly what a launcher downloads and installs: the jar the release
+          # publishes, the same file inside the package, and the checksum
+          # manifest that describes the file that is on disk.
+          test -f build/dist/1.8.9.jar
+          test -f build/client/.nebula/client/1.8.9.jar
+          test -f build/client/nebula-files.json
+          extra="$(find build/client -name '*.jar' ! -path 'build/client/.nebula/client/1.8.9.jar')"
+          if [ -n "$extra" ]; then
+            echo "::error::the client package carries a second jar: ${extra}"
+            exit 1
+          fi
+          echo "the package carries the one jar and the manifest"
 
       - name: Stage the mod jar
         shell: bash
