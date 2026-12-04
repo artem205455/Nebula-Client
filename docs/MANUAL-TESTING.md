@@ -18,7 +18,7 @@ server you may join.
 | What | Where |
 | --- | --- |
 | The mod's jar | `NebulaClient/build/libs/NebulaClient-1.0.0.jar` (`gradle build`) |
-| The package the launcher installs | `NebulaClient/build/client/` → `mods/NebulaClient-1.0.0.jar` and `nebula-files.json` |
+| The package the launcher installs | `NebulaClient/build/client/` → `.nebula/client/1.8.9.jar` and `nebula-files.json` (the `format: zip` shape); `NebulaClient/build/dist/1.8.9.jar` is the `format: jar` one |
 | The same package from CI | the `build` job's artifact `nebula-client-package` → `nebula-client-1.0.0.zip` |
 | A development client | `gradle runClient` |
 

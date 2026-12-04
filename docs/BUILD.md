@@ -30,15 +30,24 @@ then deobfuscates the game. That takes minutes and a few hundred megabytes in
 ## The package tasks
 
 ```bash
-./gradlew nebulaClientPackage         # build/client, the package the launcher installs
-./gradlew nebulaVerifyClientPackage   # checks that package's manifest against its jar
+./gradlew nebulaClientJar             # build/dist/1.8.9.jar, the file the launcher installs
+./gradlew nebulaVerifyClientJar        # checks that it is the release jar
+./gradlew nebulaClientPackage          # build/client, the older package shape
+./gradlew nebulaVerifyClientPackage    # checks that package's manifest against its jar
 ./gradlew nebulaVerify                # the structural checks (this is CI's `test`)
 ```
 
-`nebulaClientPackage` copies the release jar (never `-dev`, `-sources` or
-`-javadoc`) to `build/client/mods/` and writes `build/client/nebula-files.json`
-**after** the copy, from the real file's digest and size. That is the tree the
-launcher unpacks into the game directory; see
+`nebulaClientJar` copies the release jar (never `-dev`, `-sources` or `-javadoc`)
+to `build/dist/1.8.9.jar`: the mod under the name of the game it mods, which the
+launcher installs as `<gamedir>/.nebula/client/1.8.9.jar` and attaches to the
+class path. It is not a vanilla Minecraft jar, and it is never copied into
+`mods/`. `nebulaVerifyClientJar` checks the copy: the mod entry point,
+`mcmod.info` with the version the build claims, and no `net/minecraft` classes.
+
+`nebulaClientPackage` copies that same file to `build/client/.nebula/client/` and
+writes `build/client/nebula-files.json` **after** the copy, from the real file's
+digest and size. That is the tree of a release whose signed manifest names
+`format: zip`; the launcher unpacks it and installs the jar at the same path. See
 [INSTALL-LAYOUT.md](INSTALL-LAYOUT.md) for the whole chain.
 
 `nebulaVerifyClientPackage` is what makes the package trustworthy: it requires
@@ -48,7 +57,7 @@ and size that match the file on disk.
 `nebulaVerify` is the test suite this toolchain allows. It checks that every
 source file is in the package it declares, that the release jar carries the mod
 entry point and `mcmod.info`, that the jar bundles no `net/minecraft` classes, and
-then runs the package check above.
+then runs the two checks above.
 
 `checkBrandVersion` runs as part of `build` and fails when `Brand.VERSION` and
 `nebula_version` disagree, so a jar can never claim a version its file name does
