@@ -299,6 +299,21 @@ jobs:
               --notes "Signed client releases. nebula-server serves these; the launcher installs and updates them." \
               --latest
           fi
+          # One release carries one ZIP: a `nebula-client-<other>.zip` left under
+          # the same tag is served by its own name, and a launcher pointed at it
+          # installs the package of another version — which is how a package of
+          # the older mods/ layout was still being installed.
+          current="nebula-client-${VERSION}.zip"
+          gh release view "${TAG}" --repo "${REPO}" --json assets --jq '.assets[].name' |
+            while IFS= read -r name; do
+              case "$name" in
+                nebula-client-*.zip)
+                  if [ "$name" != "$current" ]; then
+                    echo "removing the package of another version: ${name}"
+                    gh release delete-asset "${TAG}" "$name" --repo "${REPO}" --yes
+                  fi ;;
+              esac
+            done
 
       # A release is not made until all three assets are in it: the signed
       # manifest, the ZIP and the jar — and the bytes GitHub serves are the
@@ -328,6 +343,14 @@ jobs:
               exit 1
             }
           done
+          # No other package is left under the tag: a release that kept the ZIP
+          # of another version is one a launcher can still install by its name.
+          stale="$(grep -E '^nebula-client-.*\.zip ' "$work/assets.txt" |
+                     grep -v "^nebula-client-${VERSION}\.zip " || true)"
+          if [ -n "$stale" ]; then
+            echo "::error::the release carries another package beside ${VERSION}: ${stale}"
+            exit 1
+          fi
           gh release download "${TAG}" --repo "${REPO}" --dir "$work" \
             --pattern 1.8.9.jar --pattern "nebula-client-${VERSION}.zip" \
             --pattern client-manifest.json --clobber
