@@ -113,28 +113,33 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: artem205455/Nebula-Installer
-          # `main` is the tool a release uses. The variable exists for the one
-          # case a branch has to be measured first — a change to the tool itself,
-          # such as the manifest format — and it is empty in every normal run.
-          ref: ${{ vars.RELEASE_TOOLS_REF || 'main' }}
+          # `main` is the tool a release uses, and it cannot sign a jar yet: the
+          # installer's change is still an open pull request, and a repository
+          # variable is not part of this workflow's input. This is the commit that
+          # gives the manifest its format, and the one this preflight measures;
+          # RELEASE_TOOLS_REF replaces it, and `main` replaces it the day the
+          # change is merged.
+          ref: ${{ vars.RELEASE_TOOLS_REF || '8444e2348e4f858e733153f819a80f3c478da3bb' }}
           path: .release-tools
           token: ${{ secrets.NEBULA_SOURCE_TOKEN }}
           persist-credentials: false
 
-      # A manifest's format is a flag of the release tool, and a tool without it
-      # cannot sign a jar at all. The tool a release uses is the installer's
-      # `main`; while a change to the tool itself is being measured, the branch
-      # that carries it has to be named in RELEASE_TOOLS_REF (Nebula-Client →
-      # Settings → Variables). Say so in one line instead of a flag dump.
-      - name: Check that the release tool can sign a jar
+      # What was selected and what was actually checked out — a branch name and a
+      # commit, never a secret — and whether that tool can sign a jar at all.
+      - name: Report the release tool
         shell: bash
         run: |
           set -euo pipefail
-          if (cd .release-tools && go run ./cmd/nebula-release manifest -h 2>&1 | grep -q -- "-format"); then
-            echo "the release tool signs a jar"
+          selected="${{ vars.RELEASE_TOOLS_REF }}"
+          echo "RELEASE_TOOLS_REF: ${selected:-unset}"
+          cd .release-tools
+          echo "release tool commit: $(git rev-parse HEAD)"
+          echo "release tool branch: $(git rev-parse --abbrev-ref HEAD)"
+          if go run ./cmd/nebula-release manifest -h 2>&1 | grep -q -- "-format"; then
+            echo "release tool: it signs a jar"
             exit 0
           fi
-          echo "::error::the release tool has no -format flag, so it cannot sign a jar; set RELEASE_TOOLS_REF to the Nebula-Installer branch that has it, or wait until that change is in main"
+          echo "::error::the release tool at $(git rev-parse --short HEAD) has no -format flag, so it cannot sign a jar"
           exit 1
 
       # Sign the manifest of the archive the release would publish, with a key
