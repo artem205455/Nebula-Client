@@ -32,7 +32,7 @@ public final class CategoryPanel {
     private static final int HEADER = 24;
     private static final int ROW = 17;
     private static final int PAD = 6;
-    private static final int MAX_VIEW = 268;
+    private final int maxView;
 
     private final Category category;
     private final Set<String> expanded = new HashSet<String>();
@@ -53,10 +53,11 @@ public final class CategoryPanel {
 
     private Module keyRequest;
 
-    CategoryPanel(Category category, int x, int y) {
+    CategoryPanel(Category category, int x, int y, int maxView) {
         this.category = category;
         this.x = x;
         this.y = y;
+        this.maxView = Math.max(64, maxView);
     }
 
     void draw(int mouseX, int mouseY, float dt) {
@@ -201,7 +202,7 @@ public final class CategoryPanel {
     }
 
     void scroll(int direction) {
-        float max = Math.max(0, contentHeight() + (PAD * 2) - MAX_VIEW);
+        float max = Math.max(0, contentHeight() + (PAD * 2) - maxView);
         scroll = Animations.clamp(scroll + (direction * 18.0F), 0.0F, max);
         layoutDirty = true;
     }
@@ -237,7 +238,7 @@ public final class CategoryPanel {
     }
 
     private int viewHeight() {
-        return Math.min(contentHeight() + (PAD * 2), MAX_VIEW);
+        return Math.min(contentHeight() + (PAD * 2), maxView);
     }
 
     private int contentHeight() {

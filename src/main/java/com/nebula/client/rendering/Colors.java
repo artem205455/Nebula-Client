@@ -15,33 +15,33 @@ package com.nebula.client.rendering;
 public final class Colors {
 
     /** --bg: the graphite the whole window sits on. */
-    public static final int BG = 0xFF0A0B0F;
+    public static final int BG = 0xFF0A0E16;
     /** --text. */
-    public static final int TEXT = 0xFFEDEFF5;
+    public static final int TEXT = 0xFFEDF2F8;
     /** --dim. */
-    public static final int DIM = 0xFF878DA2;
+    public static final int DIM = 0xFF9AA7B8;
     /** --accent. */
-    public static final int ACCENT_BLUE = 0xFF2F7BFF;
+    public static final int ACCENT_BLUE = 0xFF168CFF;
     /** --accent-strong. */
-    public static final int ACCENT_DEEP = 0xFF1B5FD9;
+    public static final int ACCENT_DEEP = 0xFF1264CE;
     /** --accent-soft. */
-    public static final int ACCENT_SOFT = 0xFF6BA6FF;
+    public static final int ACCENT_SOFT = 0xFF35B8FF;
     /** --danger. */
     public static final int DANGER = 0xFFFF8F8F;
 
-    /** --surface: rgba(255, 255, 255, 0.045). */
-    public static final int SURFACE = 0x0CFFFFFF;
-    /** --surface-hover: rgba(255, 255, 255, 0.09). */
-    public static final int SURFACE_HOVER = 0x17FFFFFF;
-    /** --line: rgba(255, 255, 255, 0.07). */
-    public static final int LINE = 0x12FFFFFF;
+    /** --surface: #101722. */
+    public static final int SURFACE = 0xFF101722;
+    /** --surface-hover: #16202E. */
+    public static final int SURFACE_HOVER = 0xFF16202E;
+    /** --line: rgba(173, 198, 228, 0.14). */
+    public static final int LINE = 0x24ADC6E4;
 
-    /** The installer's accent shadow, rgba(47, 123, 255, 0.33), as a fill. */
-    public static final int GLOW = 0x552F7BFF;
+    /** The installer's accent shadow, rgba(22, 140, 255, 0.33), as a fill. */
+    public static final int GLOW = 0x55168CFF;
     /** The window colour at high opacity: a panel is the window, not a new colour. */
-    public static final int PANEL = 0xF20A0B0F;
+    public static final int PANEL = 0xF20A0E16;
     /** The window colour at low opacity, used behind a screen. */
-    public static final int SCRIM = 0xB30A0B0F;
+    public static final int SCRIM = 0xB30A0E16;
 
     private static int accent = ACCENT_BLUE;
     private static int accentStrong = ACCENT_DEEP;

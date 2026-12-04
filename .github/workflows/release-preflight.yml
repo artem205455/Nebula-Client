@@ -86,7 +86,7 @@ jobs:
           test -f "build/client/mods/NebulaClient-${version}.jar"
           test -f build/client/nebula-files.json
           mkdir -p dist
-          (cd build/client && zip -r "../../dist/nebula-client-${version}.zip" .)
+          (cd build/client && zip -q -D -r "../../dist/nebula-client-${version}.zip" "mods/NebulaClient-${version}.jar" "nebula-files.json")
           ls -la dist
 
       # The signing tool is the manifest format's reference implementation and
@@ -113,7 +113,7 @@ jobs:
           work="$RUNNER_TEMP/client-preflight"
           rm -rf "$work"
           mkdir -p "$work/keys"
-          url="https://installer.nebula.xyz.ci/client/stable/nebula-client-${version}.zip"
+          url="https://installer.nebula.xyz.ci:39079/client/stable/nebula-client-${version}.zip"
           cd .release-tools
           go mod tidy
           go run ./cmd/nebula-release keygen -out "$work/keys" -key-id client-release-1
@@ -146,10 +146,10 @@ jobs:
           python3 - "../dist/nebula-client-${version}.zip" "$version" <<'PY'
           import sys, zipfile
           archive, version = sys.argv[1], sys.argv[2]
-          files = sorted(n for n in zipfile.ZipFile(archive).namelist() if not n.endswith("/"))
+          files = sorted(zipfile.ZipFile(archive).namelist())
           want = sorted(["nebula-files.json", f"mods/NebulaClient-{version}.jar"])
           if files != want:
-              raise SystemExit(f"{archive} holds {files}, expected {want}")
+              raise SystemExit(f"{archive} holds {files}, expected exactly {want}")
           print(f"{archive}: {files}")
           PY
 

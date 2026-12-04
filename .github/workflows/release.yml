@@ -96,7 +96,7 @@ jobs:
           test -f "build/client/mods/NebulaClient-${VERSION}.jar"
           test -f build/client/nebula-files.json
           mkdir -p dist
-          (cd build/client && zip -r "../../dist/nebula-client-${VERSION}.zip" .)
+          (cd build/client && zip -q -D -r "../../dist/nebula-client-${VERSION}.zip" "mods/NebulaClient-${VERSION}.jar" "nebula-files.json")
           ls -la dist
 
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
@@ -165,9 +165,11 @@ jobs:
           version = sys.argv[1]
           archive = f"../dist/nebula-client-{version}.zip"
           names = set(zipfile.ZipFile(archive).namelist())
-          for required in ("nebula-files.json", f"mods/NebulaClient-{version}.jar"):
-              if required not in names:
-                  raise SystemExit(f"{archive} does not contain {required}")
+          expected = {"nebula-files.json", f"mods/NebulaClient-{version}.jar"}
+          if names != expected:
+              raise SystemExit(
+                  f"{archive} must contain exactly {sorted(expected)}, got {sorted(names)}"
+              )
           print(f"{archive}: {sorted(names)}")
           PY
 

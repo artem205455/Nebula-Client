@@ -9,8 +9,8 @@ import org.lwjgl.opengl.GL11;
  * <p>Provenance: this is a port of Nebula-Installer's {@code frontend/dist/logo.svg},
  * the repository's own mark, which is itself the placeholder used until the
  * exported logo.png exists. The geometry and the colours are that file's: a disc
- * on an #8B5CF6 → #6D28D9 → #3B0764 gradient, two light strokes (#EDE9FE at 90%
- * and #C4B5FD at 55%), and two dots (#F5F3FF, #C4B5FD) at (179, 96) and
+ * on an #168CFF → #1264CE → #0B2D57 gradient, two light strokes (#EDF2F8 at 90%
+ * and #9AA7B8 at 55%), and two dots (#F5F3FF, #9AA7B8) at (179, 96) and
  * (96, 154) in its 256 × 256 viewBox. Nothing is redrawn by eye and no new mark
  * is invented; the SVG travels with the client in {@code brand/logo.svg} so the
  * two can be compared.</p>
@@ -43,12 +43,12 @@ public final class BrandMark {
         disc(cx, cy, radius, unit);
 
         // M78 176c16-37 62-64 101-80
-        stroke(x, y, unit, 78, 176, 94, 139, 140, 112, 179, 96, 8.0F, 0xFFEDE9FE, 0.90F);
+        stroke(x, y, unit, 78, 176, 94, 139, 140, 112, 179, 96, 8.0F, 0xFFEDF2F8, 0.90F);
         // M88 116c19 5 35 19 43 38
-        stroke(x, y, unit, 88, 116, 107, 121, 123, 135, 131, 154, 5.0F, 0xFFC4B5FD, 0.55F);
+        stroke(x, y, unit, 88, 116, 107, 121, 123, 135, 131, 154, 5.0F, 0xFF9AA7B8, 0.55F);
 
-        dot(x + (179.0F * unit), y + (96.0F * unit), 9.0F * unit, 0xFFF5F3FF);
-        dot(x + (96.0F * unit), y + (154.0F * unit), 6.0F * unit, 0xFFC4B5FD);
+        dot(x + (179.0F * unit), y + (96.0F * unit), 9.0F * unit, 0xFFFFFFFF);
+        dot(x + (96.0F * unit), y + (154.0F * unit), 6.0F * unit, 0xFF9AA7B8);
         end();
     }
 
@@ -84,13 +84,13 @@ public final class BrandMark {
         GL11.glEnd();
         // The radial highlight the SVG lays on top of the gradient.
         GL11.glBegin(GL11.GL_TRIANGLE_FAN);
-        colour(0xFFEDE9FE, 0.45F);
+        colour(0xFFEDF2F8, 0.45F);
         GL11.glVertex2f(cx, cy);
         for (int i = 0; i <= SEGMENTS; i++) {
             double angle = (Math.PI * 2.0D * i) / SEGMENTS;
             float vx = cx + ((float) Math.cos(angle) * radius);
             float vy = cy + ((float) Math.sin(angle) * radius);
-            colour(0xFFEDE9FE, 0.0F);
+            colour(0xFFEDF2F8, 0.0F);
             GL11.glVertex2f(vx, vy);
         }
         GL11.glEnd();
@@ -154,9 +154,9 @@ public final class BrandMark {
     /** The SVG's three-stop linear gradient, at 0..1 along the diagonal. */
     private static int gradient(float t) {
         if (t <= 0.55F) {
-            return Colors.mix(0xFF8B5CF6, 0xFF6D28D9, t / 0.55F);
+            return Colors.mix(0xFF168CFF, 0xFF1264CE, t / 0.55F);
         }
-        return Colors.mix(0xFF6D28D9, 0xFF3B0764, (t - 0.55F) / 0.45F);
+        return Colors.mix(0xFF1264CE, 0xFF0B2D57, (t - 0.55F) / 0.45F);
     }
 
     private static void colour(int argb, float alphaScale) {
