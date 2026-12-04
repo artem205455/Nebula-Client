@@ -34,8 +34,9 @@ support level the product cannot deliver.
 
 The build requires JDK 8, Gradle 2.14.1 and ForgeGradle 2.1; a newer JDK cannot
 compile against 1.8.9's mappings. The shipped artifact is a jar, not a native
-executable, and the installer verifies its SHA-256 before the launcher places
-it in `mods/`. Updates replace the jar and its record only, with the same
+executable: the launcher verifies its SHA-256 against the signed client manifest
+and installs it as `<gamedir>/.nebula/client/1.8.9.jar`, which Forge 1.8.9 loads
+from the class path. Updates replace that jar and its record only, with the same
 architecture assumption as the rest of the product.
 
 ## Testing boundary
