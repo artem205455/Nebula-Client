@@ -119,7 +119,7 @@ jobs:
           # gives the manifest its format, and the one this preflight measures;
           # RELEASE_TOOLS_REF replaces it, and `main` replaces it the day the
           # change is merged.
-          ref: ${{ vars.RELEASE_TOOLS_REF || '8444e2348e4f858e733153f819a80f3c478da3bb' }}
+          ref: ${{ vars.RELEASE_TOOLS_REF || '194249ad0ed1807c069cfd82053be9beba6b870d' }}
           path: .release-tools
           token: ${{ secrets.NEBULA_SOURCE_TOKEN }}
           persist-credentials: false
@@ -135,14 +135,25 @@ jobs:
           cd .release-tools
           echo "release tool commit: $(git rev-parse HEAD)"
           echo "release tool branch: $(git rev-parse --abbrev-ref HEAD)"
-          # The tool is built here, from the commit that was just checked out:
-          # `-h` prints its own flags, and the one that signs a jar is among them.
-          go mod tidy
-          if go run ./cmd/nebula-release manifest -h 2>&1 | grep -q -- "-format"; then
-            echo "release tool: it signs a jar"
-            exit 0
-          fi
-          echo "::error::the release tool at $(git rev-parse --short HEAD) has no -format flag, so it cannot sign a jar"
+          # The tool is built with its own dependency set (`cli.mod`), so the
+          # GUI's dependencies are not part of the graph of a command-line tool:
+          # a GUI library that needs a newer Go cannot stop this build.
+          echo "go version: $(go version)"
+          command="go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release manifest -h"
+          echo "command: ${command}"
+          output="$($command 2>&1 || true)"
+          case "$output" in
+            *"-format"*)
+              echo "release tool: it signs a jar"
+              exit 0 ;;
+            *"requires go"*)
+              # The tool did not build: this is not a missing flag, and saying
+              # so would send a reader to the wrong place.
+              echo "::error::the release tool did not build; its module graph needs another Go: $(printf '%s' "$output" | head -n 1)"
+              exit 1 ;;
+          esac
+          echo "::error::the release tool at $(git rev-parse --short HEAD) has no -format flag"
+          printf '%s\n' "$output" | head -n 5
           exit 1
 
       # Sign the manifest of the archive the release would publish, with a key
@@ -158,11 +169,10 @@ jobs:
           mkdir -p "$work/keys"
           url="https://installer.nebula.xyz.ci/client/stable/nebula-client-${version}.jar"
           cd .release-tools
-          go mod tidy
-          go run ./cmd/nebula-release keygen -out "$work/keys" -key-id client-release-1
-          go run ./cmd/nebula-release keygen -out "$work/other" -key-id other-release-1
+          go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release keygen -out "$work/keys" -key-id client-release-1
+          go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release keygen -out "$work/other" -key-id other-release-1
 
-          go run ./cmd/nebula-release manifest \
+          go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release manifest \
             -component client -version "$version" -channel stable \
             -format jar \
             -package "../dist/nebula-client-${version}.jar" \
@@ -170,7 +180,7 @@ jobs:
             -key "$work/keys/client-release-1.key" -key-id client-release-1 \
             -notes "preflight ${version}"
 
-          go run ./cmd/nebula-release verify \
+          go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release verify \
             -manifest ../dist/client-manifest.json \
             -package "../dist/nebula-client-${version}.jar" \
             -pubkey "$work/keys/client-release-1.pub"

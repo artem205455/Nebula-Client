@@ -130,15 +130,27 @@ jobs:
           path: .release-tools
           token: ${{ secrets.NEBULA_SOURCE_TOKEN }}
 
-      # The signing tool is a flag's owner: a tool without `-format` cannot sign a
-      # jar, and the check before the signature says which branch has it.
+      # The tool is built with its own dependency set (`cli.mod`), so the GUI's
+      # dependencies are not in the graph of a command-line tool. A tool that does
+      # not build says so; a tool that builds without `-format` is named as such.
       - name: Check that the release tool can sign a jar
         shell: bash
         run: |
           set -euo pipefail
-          if (cd .release-tools && go run ./cmd/nebula-release manifest -h 2>&1 | grep -q -- "-format"); then
-            exit 0
-          fi
+          cd .release-tools
+          echo "release tool commit: $(git rev-parse HEAD)"
+          echo "go version: $(go version)"
+          command="go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release manifest -h"
+          echo "command: ${command}"
+          output="$($command 2>&1 || true)"
+          case "$output" in
+            *"-format"*)
+              echo "release tool: it signs a jar"
+              exit 0 ;;
+            *"requires go"*)
+              echo "::error::the release tool did not build; its module graph needs another Go: $(printf '%s' "$output" | head -n 1)"
+              exit 1 ;;
+          esac
           echo "::error::the release tool has no -format flag, so it cannot sign a jar; set RELEASE_TOOLS_REF to the Nebula-Installer branch that has it, or wait until that change is in main"
           exit 1
 
@@ -151,13 +163,12 @@ jobs:
         run: |
           set -euo pipefail
           cd .release-tools
-          go mod tidy
           BASE_URL="${PUBLIC_BASE_URL%/}/client/stable"
           # Plain http is signed only when the base URL is http, and then only for
           # that host; see server/DEPLOY-DEBIAN.md in the installer repository.
           ALLOW_HTTP=""
           case "${BASE_URL}" in http://*) ALLOW_HTTP="-allow-plain-http" ;; esac
-          go run ./cmd/nebula-release manifest \
+          go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release manifest \
             -component client \
             -version "${VERSION}" \
             -channel stable \
@@ -181,7 +192,7 @@ jobs:
           cd .release-tools
           ALLOW_HTTP=""
           case "${PUBLIC_BASE_URL}" in http://*) ALLOW_HTTP="-allow-plain-http" ;; esac
-          go run ./cmd/nebula-release verify \
+          go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release verify \
             -manifest ../dist/client-manifest.json \
             -package "../dist/nebula-client-${VERSION}.jar" \
             -pubkey-env CLIENT_PUBKEY \
