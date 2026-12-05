@@ -12,6 +12,7 @@ import com.nebula.client.rendering.Fonts;
 import com.nebula.client.rendering.Glyphs;
 import com.nebula.client.rendering.Render2D;
 import com.nebula.client.ui.NebulaButton;
+import com.nebula.client.ui.NebulaMenuScreen;
 import com.nebula.client.ui.ProfilesScreen;
 import com.nebula.client.ui.SettingsList;
 import com.nebula.client.ui.SettingsScreen;
@@ -391,7 +392,8 @@ public final class ClickGuiScreen extends UiScreen {
             }
         }
         Keybinds keybinds = Client.get().keybinds();
-        Fonts.right(keybinds == null ? "RSHIFT" : keybinds.clickGuiKeyName() + " CLOSES",
+        Fonts.right(keybinds == null ? "RSHIFT MENU"
+                : keybinds.clickGuiKeyName() + " MENU",
                 (panelX + panelW) - PAD, y, Colors.DIM, false);
     }
 
@@ -659,11 +661,16 @@ public final class ClickGuiScreen extends UiScreen {
             }
         }
         Keybinds keybinds = Client.get().keybinds();
-        if (keyCode == Keyboard.KEY_ESCAPE
-                || (keybinds != null && keyCode == keybinds.clickGuiKeyCode())) {
-            // Esc and the ClickGUI's own key both close it, which is what makes
-            // the key a toggle rather than a one-way door.
+        if (keyCode == Keyboard.KEY_ESCAPE) {
+            // Esc closes the panel; the menu's own key steps back to the menu,
+            // so Right Shift is one key that walks out through the screen that
+            // opened this one instead of dropping straight to the game.
             close();
+            return;
+        }
+        if (keybinds != null && keyCode == keybinds.clickGuiKeyCode()) {
+            save();
+            minecraft().displayGuiScreen(new NebulaMenuScreen());
             return;
         }
         super.keyTyped(typedChar, keyCode);
@@ -674,10 +681,14 @@ public final class ClickGuiScreen extends UiScreen {
                 && mouseY >= panelY && mouseY <= panelY + panelH;
     }
 
-    private void close() {
+    private void save() {
         searchActive = false;
         Dirty.mark();
         Client.get().config().flush();
+    }
+
+    private void close() {
+        save();
         minecraft().displayGuiScreen(null);
     }
 

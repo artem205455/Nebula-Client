@@ -357,7 +357,7 @@ public final class HudEditorScreen extends GuiScreen {
 
     @Override
     protected void keyTyped(char typedChar, int keyCode) throws IOException {
-        if (selected != null && !dragging && arrow(keyCode)) {
+        if (selected != null && dragging == null && arrow(keyCode)) {
             return;
         }
         if (keyCode == Keyboard.KEY_ESCAPE) {
