@@ -1,19 +1,21 @@
 # brand/
 
-`logo.svg` is a byte-for-byte copy of
-`Nebula-Installer/frontend/dist/logo.svg`, taken from that repository on the
-branch this client was built alongside. It is the repository's own mark and it is
-the placeholder the installer uses until an exported `logo.png` exists — the
-installer's README says so, and its `frontend/dist/app.js` falls back to this SVG
-when the PNG is missing.
+`logo.png` is the product's mark, taken byte for byte from
+`Nebula-Launcher/cpp/design/logo.png`, the launcher's own 1024 × 1024 design
+asset. `logo.svg` is a vector of the same geometry — one triangular N with a lit
+face and a shaded face — so the mark can be compared with the port in
+`com.nebula.client.rendering.BrandMark`, which draws those three polygons.
 
-It is kept here for two reasons:
+The previous mark is kept as `logo.svg.backup`, and the installer keeps its
+previous PNG as `frontend/dist/logo.png.backup`; nothing was deleted.
 
-1. `com.nebula.client.rendering.BrandMark` is a port of this file's geometry and
-   colours, so the two can be compared side by side.
-2. When the exported PNG arrives, dropping it in place of this file and shipping
-   it to `src/main/resources/assets/nebula/textures/logo.png` is the whole change:
-   the vector port in `BrandMark` then only serves development runs.
+Equal-area triangles in a 1024 view box:
 
-Nothing in this folder is a new mark. If the installer's mark changes, this file
-changes with it, and `BrandMark` is updated to match — not the other way round.
+| Polygon | Points |
+| --- | --- |
+| lit right face | (512, 56) (952, 968) (676, 968) (512, 616) |
+| shaded left face | (512, 56) (512, 616) (348, 968) (72, 968) |
+| crossbar | (348, 968) (512, 616) (676, 968) (512, 928) |
+
+If the mark changes, both files change together and `BrandMark` is updated to
+match — not the other way round.

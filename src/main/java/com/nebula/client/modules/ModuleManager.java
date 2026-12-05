@@ -2,6 +2,7 @@ package com.nebula.client.modules;
 
 import com.nebula.client.core.Client;
 import com.nebula.client.modules.hud.CoordinatesModule;
+import com.nebula.client.modules.hud.CpsModule;
 import com.nebula.client.modules.hud.FpsModule;
 import com.nebula.client.modules.hud.KeystrokesModule;
 import com.nebula.client.modules.hud.MemoryModule;
@@ -59,6 +60,7 @@ public final class ModuleManager {
         register(new TimeModule());
         register(new MemoryModule());
         register(new KeystrokesModule());
+        register(new CpsModule());
 
         register(new ZoomModule());
 

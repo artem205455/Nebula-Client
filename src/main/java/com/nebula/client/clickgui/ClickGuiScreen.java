@@ -2,32 +2,85 @@ package com.nebula.client.clickgui;
 
 import com.nebula.client.core.Client;
 import com.nebula.client.core.Dirty;
-import com.nebula.client.hud.HudEditorScreen;
+import com.nebula.client.core.Keybinds;
 import com.nebula.client.modules.Category;
 import com.nebula.client.modules.Module;
+import com.nebula.client.modules.setting.Setting;
+import com.nebula.client.rendering.BrandMark;
 import com.nebula.client.rendering.Colors;
 import com.nebula.client.rendering.Fonts;
+import com.nebula.client.rendering.Glyphs;
 import com.nebula.client.rendering.Render2D;
 import com.nebula.client.ui.NebulaButton;
+import com.nebula.client.ui.ProfilesScreen;
+import com.nebula.client.ui.SettingsList;
+import com.nebula.client.ui.SettingsScreen;
+import com.nebula.client.ui.TextField;
 import com.nebula.client.ui.UiScreen;
 import java.io.IOException;
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
+import java.util.Locale;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
 /**
- * The module menu.
+ * The module menu: one panel, centred over the game.
  *
- * <p>One column per category, laid out side by side and draggable. A left click
- * on a module switches it; a right click opens its settings; opening a module's
- * key row and pressing a key binds that key to it.</p>
+ * <p>The panel is the installer's window at the size the game's pixel grid
+ * allows: the mark and the wordmark top left, three tabs beside them, a search
+ * field at the right, a rail of categories, and a grid of module cards. The game
+ * keeps running behind the panel, dimmed by a scrim, because this is an overlay
+ * on a match rather than a menu that replaces it.</p>
+ *
+ * <p>A card's switch toggles its module; its gear opens that module's real
+ * settings in place of the grid; the key row in those settings binds a key.
+ * Drawing and clicking read the same laid-out lists, so a click can never land
+ * somewhere the eye did not see.</p>
  */
 public final class ClickGuiScreen extends UiScreen {
 
-    private final Map<Category, CategoryPanel> panels = new LinkedHashMap<Category, CategoryPanel>();
+    private static final int PANEL_WIDTH = 430;
+    private static final int PANEL_HEIGHT = 286;
+    private static final int HEADER = 32;
+    private static final int FOOTER = 18;
+    private static final int PAD = 8;
+    private static final int RAIL_WIDTH = 92;
+    private static final int NAV_ROW = 17;
+    private static final int CARD_GAP = 4;
+    private static final int CARD_HEIGHT = 42;
+    private static final int RADIUS = 4;
+    private static final int SETTING_ROW = SettingsList.ROW_HEIGHT;
+
+    private static final String[] TABS = {"MODULES", "SETTINGS", "PROFILES"};
+
+    private final TextField search = new TextField().placeholder("Search modules...");
+    private final List<Card> cards = new ArrayList<Card>();
+    private final List<Nav> rail = new ArrayList<Nav>();
+    private final List<Row> settingRows = new ArrayList<Row>();
+    private final int[] tabX = new int[TABS.length];
+    private final int[] tabWidth = new int[TABS.length];
+
+    private Category selected;
+    private Module settingsFor;
     private Module captureKeyFor;
+    private boolean searchActive;
+    private int page;
+    private float settingsScroll;
+
+    private int panelX;
+    private int panelY;
+    private int panelW;
+    private int panelH;
+    private int tabY;
+    private int searchX;
+    private int searchY;
+    private int searchW;
+    private int keyRowY = -1;
+
+    private Setting draggedSlider;
+    private int draggedSliderX;
+    private int draggedSliderWidth;
 
     public ClickGuiScreen() {
         super(null);
@@ -35,83 +88,511 @@ public final class ClickGuiScreen extends UiScreen {
 
     @Override
     protected void build(List<NebulaButton> buttons) {
-        panels.clear();
-
-        int spacing = 8;
-        int count = Category.values().length;
-        int totalWidth = (count * CategoryPanel.WIDTH) + ((count - 1) * spacing);
-        int x = Math.max(8, (width - totalWidth) / 2);
-        for (Category category : Category.values()) {
-            panels.put(category, new CategoryPanel(category, x, 28));
-            x += CategoryPanel.WIDTH + spacing;
-        }
-
-        buttons.add(new NebulaButton("HUD",
-                () -> minecraft().displayGuiScreen(new HudEditorScreen()))
-                .at(16, height - 34, 68));
-        buttons.add(new NebulaButton("DONE",
-                () -> minecraft().displayGuiScreen(null))
-                .at((width / 2) - 42, height - 34, 84).primary());
+        // The panel is its own layout: it has no buttons below it, because the
+        // tabs and the cards are drawn and clicked from the same lists.
     }
+
+    /* ------------------------------------------------------------------ */
+    // Layout
+    /* ------------------------------------------------------------------ */
+
+    private void measure() {
+        panelW = Math.min(PANEL_WIDTH, width - 16);
+        panelH = Math.min(PANEL_HEIGHT, height - 16);
+        panelX = (width - panelW) / 2;
+        panelY = (height - panelH) / 2;
+
+        tabY = panelY + 9;
+        int x = panelX + 86;
+        for (int i = 0; i < TABS.length; i++) {
+            tabX[i] = x;
+            tabWidth[i] = Fonts.width(TABS[i]) + 14;
+            x += tabWidth[i] + 2;
+        }
+        searchW = 104;
+        searchX = (panelX + panelW) - PAD - searchW;
+        searchY = panelY + 6;
+    }
+
+    private int contentX() {
+        return panelX + (PAD * 2) + RAIL_WIDTH;
+    }
+
+    private int contentY() {
+        return panelY + HEADER + PAD;
+    }
+
+    private int contentW() {
+        return panelW - (PAD * 3) - RAIL_WIDTH;
+    }
+
+    private int contentH() {
+        return panelH - HEADER - FOOTER - (PAD * 2);
+    }
+
+    private List<Module> matching() {
+        List<Module> out = new ArrayList<Module>();
+        String query = search.getText().trim().toLowerCase(Locale.ROOT);
+        for (Module module : Client.get().modules().all()) {
+            if (selected != null && module.getCategory() != selected) {
+                continue;
+            }
+            if (!query.isEmpty()) {
+                String name = module.getName().toLowerCase(Locale.ROOT);
+                String about = module.getDescription().toLowerCase(Locale.ROOT);
+                if (!name.contains(query) && !about.contains(query)) {
+                    continue;
+                }
+            }
+            out.add(module);
+        }
+        return out;
+    }
+
+    private int columns() {
+        return contentW() >= 300 ? 3 : 2;
+    }
+
+    private int rows() {
+        return Math.max(1, contentH() / (CARD_HEIGHT + CARD_GAP));
+    }
+
+    private int perPage() {
+        return columns() * rows();
+    }
+
+    private int pageCount() {
+        int total = matching().size();
+        int per = perPage();
+        return per <= 0 ? 1 : Math.max(1, (total + per - 1) / per);
+    }
+
+    private void layoutCards() {
+        cards.clear();
+        List<Module> matching = matching();
+        int per = perPage();
+        page = Math.max(0, Math.min(pageCount() - 1, page));
+        int start = page * per;
+        int cardW = (contentW() - ((columns() - 1) * CARD_GAP)) / columns();
+        for (int index = start; index < matching.size() && index < start + per; index++) {
+            int slot = index - start;
+            int column = slot % columns();
+            int row = slot / columns();
+            int x = contentX() + (column * (cardW + CARD_GAP));
+            int y = contentY() + (row * (CARD_HEIGHT + CARD_GAP));
+            cards.add(new Card(matching.get(index), x, y, cardW, CARD_HEIGHT));
+        }
+    }
+
+    private void layoutRail() {
+        rail.clear();
+        int y = contentY();
+        rail.add(new Nav(null, y));
+        y += NAV_ROW + 4;
+        for (Category category : Category.values()) {
+            rail.add(new Nav(category, y));
+            y += NAV_ROW;
+        }
+    }
+
+    private void layoutSettings() {
+        settingRows.clear();
+        if (settingsFor == null) {
+            keyRowY = -1;
+            return;
+        }
+        int y = contentY() + 12;
+        List<Setting> settings = settingsFor.getSettings();
+        for (int i = 0; i < settings.size(); i++) {
+            settingRows.add(new Row(settings.get(i), y));
+            y += SETTING_ROW;
+        }
+        keyRowY = y + 4;
+    }
+
+    /* ------------------------------------------------------------------ */
+    // Drawing
+    /* ------------------------------------------------------------------ */
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         float dt = frameDelta();
-        drawBackdrop();
-
-        Fonts.label("CLICKGUI", 16, 10, Colors.DIM);
-        Fonts.right("RIGHT CLICK A MODULE FOR ITS SETTINGS", width - 16, 10, Colors.DIM, false);
-
-        for (CategoryPanel panel : panels.values()) {
-            panel.draw(mouseX, mouseY, dt);
+        measure();
+        layoutRail();
+        if (settingsFor == null) {
+            layoutCards();
+        } else {
+            layoutSettings();
         }
-        for (int i = 0; i < buttons.size(); i++) {
-            buttons.get(i).draw(mouseX, mouseY, dt);
+
+        Render2D.rect(0, 0, width, height, Colors.scrim(0xD0));
+        Render2D.panel(panelX, panelY, panelW, panelH, RADIUS, Colors.PANEL, Colors.LINE);
+
+        drawHeader(mouseX, mouseY);
+        drawRail(mouseX, mouseY);
+        if (settingsFor != null) {
+            drawSettings(mouseX, mouseY, dt);
+        } else {
+            drawCards(mouseX, mouseY);
         }
+        drawFooter();
 
         if (captureKeyFor != null) {
-            Render2D.rect(0, 0, width, height, Colors.scrim(0xD0));
+            Render2D.rect(panelX, panelY, panelW, panelH, Colors.scrim(0xC0));
             Fonts.centered("PRESS A KEY FOR " + Fonts.uppercase(captureKeyFor.getName()),
-                    width / 2, (height / 2) - 8, Colors.TEXT, false);
-            Fonts.centered("Esc clears it", width / 2, (height / 2) + 6, Colors.DIM, false);
+                    panelX + (panelW / 2), panelY + (panelH / 2) - 8, Colors.TEXT, false);
+            Fonts.centered("Esc clears it", panelX + (panelW / 2), panelY + (panelH / 2) + 6,
+                    Colors.DIM, false);
         }
     }
 
+    private void drawHeader(int mouseX, int mouseY) {
+        BrandMark.draw(panelX + PAD, panelY + 7, 16);
+        Fonts.text("NEBULA", panelX + PAD + 22, panelY + 9, Colors.TEXT, false);
+        Render2D.rect(panelX + PAD + 22, panelY + 20, 22, 1, Colors.accent());
+
+        for (int i = 0; i < TABS.length; i++) {
+            boolean over = mouseX >= tabX[i] && mouseX <= tabX[i] + tabWidth[i]
+                    && mouseY >= tabY - 3 && mouseY <= tabY + 12;
+            boolean active = settingsFor == null && i == 0;
+            int colour = active ? Colors.TEXT : (over ? Colors.accentSoft() : Colors.DIM);
+            Fonts.centered(TABS[i], tabX[i] + (tabWidth[i] / 2), tabY, colour, false);
+            if (active) {
+                Render2D.rect(tabX[i] + 4, tabY + 10, tabWidth[i] - 8, 1, Colors.accent());
+            }
+        }
+
+        search.draw(searchX, searchY, searchW, searchActive);
+    }
+
+    private void drawRail(int mouseX, int mouseY) {
+        for (int i = 0; i < rail.size(); i++) {
+            Nav nav = rail.get(i);
+            int x = panelX + PAD;
+            boolean over = mouseX >= x && mouseX <= x + RAIL_WIDTH
+                    && mouseY >= nav.y && mouseY <= nav.y + NAV_ROW - 2;
+            boolean active = nav.category == selected;
+            if (active || over) {
+                Render2D.rounded(x, nav.y, RAIL_WIDTH, NAV_ROW - 2, 3,
+                        active ? Colors.SURFACE_HOVER : Colors.SURFACE);
+            }
+            if (active) {
+                Render2D.rect(x, nav.y + 2, 2, NAV_ROW - 6, Colors.accent());
+            }
+            String label = nav.category == null ? "All Modules" : nav.category.getLabel();
+            int count = nav.category == null ? Client.get().modules().all().size()
+                    : Client.get().modules().in(nav.category).size();
+            int colour = active ? Colors.TEXT : (over ? Colors.accentSoft() : Colors.DIM);
+            Glyphs.draw(nav.category == null ? "all" : glyph(nav.category),
+                    x + 6, nav.y + 5, colour);
+            Fonts.text(Fonts.truncate(label, RAIL_WIDTH - 44), x + 18, nav.y + 4, colour, false);
+            Fonts.right(Integer.toString(count), x + RAIL_WIDTH - 5, nav.y + 4,
+                    active ? Colors.accentSoft() : Colors.DIM, false);
+        }
+    }
+
+    private void drawCards(int mouseX, int mouseY) {
+        if (matching().isEmpty()) {
+            Fonts.centered("Nothing matches.", contentX() + (contentW() / 2),
+                    contentY() + (contentH() / 2), Colors.DIM, false);
+            return;
+        }
+        for (int i = 0; i < cards.size(); i++) {
+            drawCard(cards.get(i), mouseX, mouseY);
+        }
+    }
+
+    private void drawCard(Card card, int mouseX, int mouseY) {
+        boolean over = card.contains(mouseX, mouseY);
+        boolean on = card.module.isEnabled();
+        Render2D.panel(card.x, card.y, card.width, card.height, 3,
+                over ? Colors.SURFACE_HOVER : Colors.SURFACE,
+                on ? Colors.alpha(Colors.accent(), 0x66) : Colors.LINE);
+        Glyphs.draw(glyph(card.module), card.x + 6, card.y + 7,
+                on ? Colors.accentSoft() : Colors.DIM);
+        int textX = card.x + 24;
+        int reach = Math.max(0, card.width - 58);
+        Fonts.text(Fonts.truncate(card.module.getName(), reach), textX, card.y + 6,
+                on ? Colors.TEXT : Colors.DIM, false);
+        Fonts.text(Fonts.truncate(card.module.getDescription(), reach), textX, card.y + 18,
+                Colors.DIM, false);
+        SettingsList.switchPill(card.x + card.width - 28, card.y + 6, on ? 1.0F : 0.0F);
+        if (!card.module.getSettings().isEmpty()) {
+            Glyphs.draw("gear", card.x + card.width - 26, card.y + 24,
+                    card.gearContains(mouseX, mouseY) ? Colors.accentSoft() : Colors.DIM);
+        }
+    }
+
+    private void drawSettings(int mouseX, int mouseY, float dt) {
+        boolean overBack = mouseX >= panelX + PAD && mouseX <= panelX + PAD + 12
+                && mouseY >= panelY + HEADER + 2 && mouseY <= panelY + HEADER + 14;
+        int arrowX = panelX + PAD;
+        int arrowY = panelY + HEADER + 4;
+        int arrow = overBack ? Colors.accentSoft() : Colors.DIM;
+        Render2D.rect(arrowX + 4, arrowY, 5, 1, arrow);
+        Render2D.rect(arrowX + 3, arrowY + 1, 1, 1, arrow);
+        Render2D.rect(arrowX + 2, arrowY + 2, 1, 1, arrow);
+        Render2D.rect(arrowX + 1, arrowY + 3, 1, 1, arrow);
+        Render2D.rect(arrowX + 2, arrowY + 4, 1, 1, arrow);
+        Render2D.rect(arrowX + 3, arrowY + 5, 1, 1, arrow);
+
+        Fonts.text(Fonts.truncate(settingsFor.getName(), contentW() - 24),
+                panelX + PAD + 16, panelY + HEADER + 2, Colors.TEXT, false);
+        Render2D.hairline(panelX + PAD, panelY + HEADER + 13, panelW - (PAD * 2) - 20);
+
+        Render2D.scissorStart(contentX(), contentY(), contentW(), contentH());
+        int offset = (int) settingsScroll;
+        for (int i = 0; i < settingRows.size(); i++) {
+            Row row = settingRows.get(i);
+            SettingsList.draw(row.setting, contentX(), row.y - offset, contentW(), mouseX, mouseY, dt);
+        }
+        if (keyRowY > 0) {
+            int y = keyRowY - offset;
+            Fonts.label("Key", contentX(), y + 3, Colors.DIM);
+            String name = settingsFor.getKey() > 0
+                    ? Keyboard.getKeyName(settingsFor.getKey()) : "None";
+            int chipWidth = Fonts.width(name) + 12;
+            int chipX = (contentX() + contentW()) - chipWidth;
+            boolean over = mouseX >= chipX && mouseX <= chipX + chipWidth
+                    && mouseY >= y && mouseY <= y + 12;
+            Render2D.rect(chipX, y, chipWidth, 12, over ? Colors.SURFACE_HOVER : Colors.SURFACE);
+            Fonts.centered(name, chipX + (chipWidth / 2), y + 2,
+                    over ? Colors.TEXT : Colors.DIM, false);
+        }
+        Render2D.scissorEnd();
+    }
+
+    private void drawFooter() {
+        int y = (panelY + panelH) - FOOTER + 4;
+        int pages = pageCount();
+        if (settingsFor == null && pages > 1) {
+            int centre = panelX + (panelW / 2);
+            Fonts.text("<", centre - 36, y, Colors.DIM, false);
+            Fonts.text(">", centre + 32, y, Colors.DIM, false);
+            for (int i = 0; i < pages && i < 7; i++) {
+                int dotX = centre - 14 + (i * 10);
+                Render2D.rect(dotX, y + 3, 4, 4,
+                        i == page ? Colors.accent() : Colors.alpha(Colors.DIM, 0x66));
+            }
+        }
+        Keybinds keybinds = Client.get().keybinds();
+        Fonts.right(keybinds == null ? "RSHIFT" : keybinds.clickGuiKeyName() + " CLOSES",
+                (panelX + panelW) - PAD, y, Colors.DIM, false);
+    }
+
+    private static String glyph(Module module) {
+        return glyphId(module.getId());
+    }
+
+    private static String glyph(Category category) {
+        if (category == Category.VISUAL) {
+            return "visual";
+        }
+        if (category == Category.UTILITY) {
+            return "utility";
+        }
+        if (category == Category.PERFORMANCE) {
+            return "performance";
+        }
+        return "hud";
+    }
+
+    private static String glyphId(String id) {
+        if ("watermark".equals(id)) {
+            return "wave";
+        }
+        if ("fps".equals(id)) {
+            return "monitor";
+        }
+        if ("coordinates".equals(id)) {
+            return "crosshair";
+        }
+        if ("ping".equals(id)) {
+            return "signal";
+        }
+        if ("server".equals(id)) {
+            return "server";
+        }
+        if ("memory".equals(id)) {
+            return "chip";
+        }
+        if ("keystrokes".equals(id)) {
+            return "keyboard";
+        }
+        if ("cps".equals(id)) {
+            return "mouse";
+        }
+        if ("zoom".equals(id)) {
+            return "magnifier";
+        }
+        if ("tickthrottle".equals(id)) {
+            return "bolt";
+        }
+        if ("hudoptimizer".equals(id)) {
+            return "performance";
+        }
+        return "clock";
+    }
+
+    /* ------------------------------------------------------------------ */
+    // Clicking
+    /* ------------------------------------------------------------------ */
+
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
+        measure();
         if (captureKeyFor != null) {
             return;
         }
-        // Buttons first: a panel dragged over DONE must never make the screen
-        // impossible to leave with the mouse.
-        for (int i = 0; i < buttons.size(); i++) {
-            if (buttons.get(i).click(mouseX, mouseY)) {
+        if (clickHeader(mouseX, mouseY)) {
+            return;
+        }
+        if (clickRail(mouseX, mouseY)) {
+            return;
+        }
+        if (settingsFor != null) {
+            if (clickSettings(mouseX, mouseY)) {
                 return;
             }
+        } else if (clickCards(mouseX, mouseY)) {
+            return;
         }
-        for (CategoryPanel panel : panels.values()) {
-            if (panel.click(mouseX, mouseY, mouseButton)) {
-                Module request = panel.consumeKeyRequest();
-                if (request != null) {
-                    captureKeyFor = request;
+        if (clickFooter(mouseX, mouseY)) {
+            return;
+        }
+        if (!inside(mouseX, mouseY)) {
+            close();
+        }
+    }
+
+    private boolean clickHeader(int mouseX, int mouseY) {
+        for (int i = 0; i < TABS.length; i++) {
+            if (mouseX < tabX[i] || mouseX > tabX[i] + tabWidth[i]
+                    || mouseY < tabY - 3 || mouseY > tabY + 12) {
+                continue;
+            }
+            if (i == 1) {
+                minecraft().displayGuiScreen(new SettingsScreen(this));
+            } else if (i == 2) {
+                minecraft().displayGuiScreen(new ProfilesScreen(this));
+            } else {
+                settingsFor = null;
+                settingsScroll = 0.0F;
+            }
+            return true;
+        }
+        if (mouseX >= searchX && mouseX <= searchX + searchW
+                && mouseY >= searchY && mouseY <= searchY + 18) {
+            searchActive = true;
+            page = 0;
+            return true;
+        }
+        searchActive = false;
+        return false;
+    }
+
+    private boolean clickRail(int mouseX, int mouseY) {
+        for (int i = 0; i < rail.size(); i++) {
+            Nav nav = rail.get(i);
+            int x = panelX + PAD;
+            if (mouseX < x || mouseX > x + RAIL_WIDTH
+                    || mouseY < nav.y || mouseY > nav.y + NAV_ROW - 2) {
+                continue;
+            }
+            selected = nav.category;
+            settingsFor = null;
+            page = 0;
+            settingsScroll = 0.0F;
+            return true;
+        }
+        return false;
+    }
+
+    private boolean clickCards(int mouseX, int mouseY) {
+        for (int i = 0; i < cards.size(); i++) {
+            Card card = cards.get(i);
+            if (!card.contains(mouseX, mouseY)) {
+                continue;
+            }
+            if (card.gearContains(mouseX, mouseY)) {
+                settingsFor = card.module;
+                settingsScroll = 0.0F;
+                return true;
+            }
+            card.module.toggle();
+            return true;
+        }
+        return false;
+    }
+
+    private boolean clickSettings(int mouseX, int mouseY) {
+        if (mouseX >= panelX + PAD && mouseX <= panelX + PAD + 12
+                && mouseY >= panelY + HEADER + 2 && mouseY <= panelY + HEADER + 14) {
+            settingsFor = null;
+            settingsScroll = 0.0F;
+            return true;
+        }
+        int offset = (int) settingsScroll;
+        for (int i = 0; i < settingRows.size(); i++) {
+            Row row = settingRows.get(i);
+            int y = row.y - offset;
+            if (SettingsList.click(row.setting, contentX(), y, contentW(), mouseX, mouseY)) {
+                if (row.setting instanceof Setting.Num) {
+                    draggedSlider = row.setting;
+                    draggedSliderX = contentX();
+                    draggedSliderWidth = contentW();
                 }
-                return;
+                return true;
             }
         }
-        super.mouseClicked(mouseX, mouseY, mouseButton);
+        if (keyRowY > 0) {
+            int y = keyRowY - offset;
+            if (mouseX >= contentX() && mouseX <= contentX() + contentW()
+                    && mouseY >= y && mouseY <= y + 12) {
+                captureKeyFor = settingsFor;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean clickFooter(int mouseX, int mouseY) {
+        int pages = pageCount();
+        if (settingsFor != null || pages <= 1) {
+            return false;
+        }
+        int y = (panelY + panelH) - FOOTER + 4;
+        int centre = panelX + (panelW / 2);
+        if (mouseX >= centre - 40 && mouseX <= centre - 26 && mouseY >= y && mouseY <= y + 10) {
+            page = Math.max(0, page - 1);
+            return true;
+        }
+        if (mouseX >= centre + 26 && mouseX <= centre + 40 && mouseY >= y && mouseY <= y + 10) {
+            page = Math.min(pages - 1, page + 1);
+            return true;
+        }
+        for (int i = 0; i < pages && i < 7; i++) {
+            int dotX = centre - 14 + (i * 10);
+            if (mouseX >= dotX - 2 && mouseX <= dotX + 6 && mouseY >= y && mouseY <= y + 10) {
+                page = i;
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
     protected void mouseClickMove(int mouseX, int mouseY, int clickedMouseButton, long timeSinceLastClick) {
-        for (CategoryPanel panel : panels.values()) {
-            panel.drag(mouseX, mouseY);
+        if (draggedSlider != null) {
+            SettingsList.drag(draggedSlider, draggedSliderX, draggedSliderWidth, mouseX);
         }
     }
 
     @Override
     protected void mouseReleased(int mouseX, int mouseY, int state) {
-        for (CategoryPanel panel : panels.values()) {
-            panel.release();
+        if (draggedSlider != null) {
+            draggedSlider = null;
+            Dirty.mark();
         }
     }
 
@@ -125,13 +606,20 @@ public final class ClickGuiScreen extends UiScreen {
         int scaledWidth = Render2D.scaledWidth();
         int scaledHeight = Render2D.scaledHeight();
         int mouseX = (Mouse.getEventX() * scaledWidth) / Math.max(1, mc.displayWidth);
-        int mouseY = scaledHeight - ((Mouse.getEventY() * scaledHeight) / Math.max(1, mc.displayHeight)) - 1;
+        int mouseY = scaledHeight
+                - ((Mouse.getEventY() * scaledHeight) / Math.max(1, mc.displayHeight)) - 1;
+        if (!inside(mouseX, mouseY)) {
+            return;
+        }
         int direction = wheel > 0 ? -1 : 1;
-        for (CategoryPanel panel : panels.values()) {
-            if (panel.contains(mouseX, mouseY)) {
-                panel.scroll(direction);
-                return;
-            }
+        if (settingsFor != null) {
+            int height = (SETTING_ROW * settingRows.size()) + 22;
+            float max = Math.max(0.0F, height - contentH());
+            settingsScroll = Math.max(0.0F, Math.min(max, settingsScroll + (direction * 18.0F)));
+            return;
+        }
+        if (pageCount() > 1) {
+            page = Math.max(0, Math.min(pageCount() - 1, page + direction));
         }
     }
 
@@ -140,20 +628,94 @@ public final class ClickGuiScreen extends UiScreen {
         if (captureKeyFor != null) {
             captureKeyFor.setKey(keyCode == Keyboard.KEY_ESCAPE ? 0 : keyCode);
             captureKeyFor = null;
-            Dirty.mark();
             return;
         }
-        if (keyCode == Keyboard.KEY_ESCAPE) {
-            Dirty.mark();
-            Client.get().config().flush();
-            minecraft().displayGuiScreen(null);
+        if (searchActive) {
+            if (keyCode == Keyboard.KEY_ESCAPE || keyCode == Keyboard.KEY_RETURN) {
+                searchActive = false;
+                return;
+            }
+            if (search.keyTyped(typedChar, keyCode)) {
+                page = 0;
+                return;
+            }
+        }
+        Keybinds keybinds = Client.get().keybinds();
+        if (keyCode == Keyboard.KEY_ESCAPE
+                || (keybinds != null && keyCode == keybinds.clickGuiKeyCode())) {
+            // Esc and the ClickGUI's own key both close it, which is what makes
+            // the key a toggle rather than a one-way door.
+            close();
             return;
         }
         super.keyTyped(typedChar, keyCode);
     }
 
+    private boolean inside(int mouseX, int mouseY) {
+        return mouseX >= panelX && mouseX <= panelX + panelW
+                && mouseY >= panelY && mouseY <= panelY + panelH;
+    }
+
+    private void close() {
+        searchActive = false;
+        Dirty.mark();
+        Client.get().config().flush();
+        minecraft().displayGuiScreen(null);
+    }
+
     @Override
     public void onGuiClosed() {
         Dirty.mark();
+        Client.get().config().flush();
+    }
+
+    /* ------------------------------------------------------------------ */
+
+    private static final class Card {
+
+        private final Module module;
+        private final int x;
+        private final int y;
+        private final int width;
+        private final int height;
+
+        Card(Module module, int x, int y, int width, int height) {
+            this.module = module;
+            this.x = x;
+            this.y = y;
+            this.width = width;
+            this.height = height;
+        }
+
+        boolean contains(int mouseX, int mouseY) {
+            return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height;
+        }
+
+        boolean gearContains(int mouseX, int mouseY) {
+            return mouseX >= x + width - 30 && mouseX <= x + width - 18
+                    && mouseY >= y + 22 && mouseY <= y + 34;
+        }
+    }
+
+    private static final class Nav {
+
+        private final Category category;
+        private final int y;
+
+        Nav(Category category, int y) {
+            this.category = category;
+            this.y = y;
+        }
+    }
+
+    private static final class Row {
+
+        private final Setting setting;
+        private final int y;
+
+        Row(Setting setting, int y) {
+            this.setting = setting;
+            this.y = y;
+        }
     }
 }

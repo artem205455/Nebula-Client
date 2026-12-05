@@ -43,9 +43,9 @@ than re-inventing them.
 | Requirement | Where |
 | --- | --- |
 | Own main menu, replacing the vanilla one | `ui/NebulaMainMenu`, `events/ForgeBridge` |
-| ClickGUI with categories, toggles, settings, key binds | `clickgui/` |
+| ClickGUI: one panel, tabs, search, category rail, card grid, pages | `clickgui/ClickGuiScreen` |
 | Module system with typed settings | `modules/`, `modules/setting` |
-| Configurable HUD, eight elements | `modules/hud/`, `hud/HudManager` |
+| Configurable HUD, nine elements | `modules/hud/`, `hud/HudManager` |
 | Dragging HUD elements, saved on release | `hud/HudEditorScreen` |
 | Profiles: save, load, delete the whole module set | `config/ProfileManager`, `ui/ProfilesScreen` |
 | Settings that survive a restart | `config/ConfigManager` |

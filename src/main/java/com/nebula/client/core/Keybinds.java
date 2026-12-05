@@ -71,6 +71,11 @@ public final class Keybinds {
         return openClickGui == null ? "" : Keyboard.getKeyName(openClickGui.getKeyCode());
     }
 
+    /** The code the player bound to the ClickGUI; RSHIFT until it is rebound. */
+    public int clickGuiKeyCode() {
+        return openClickGui == null ? Keyboard.KEY_RSHIFT : openClickGui.getKeyCode();
+    }
+
     public String hudEditorKeyName() {
         return openHudEditor == null ? "" : Keyboard.getKeyName(openHudEditor.getKeyCode());
     }

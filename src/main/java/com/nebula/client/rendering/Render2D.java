@@ -71,6 +71,37 @@ public final class Render2D extends Gui {
     }
 
     /**
+     * A filled rectangle with its corners cut back by a few pixels, row by row.
+     *
+     * <p>The ClickGUI's panel is the one surface that is not a plain rectangle:
+     * the reference rounds it by about four pixels. Each row's inset follows a
+     * quarter circle, so the corner is a curve rather than a staircase.</p>
+     */
+    public static void rounded(int x, int y, int width, int height, int radius, int color) {
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+        int r = Math.min(radius, Math.min(width / 2, height / 2));
+        if (r <= 0) {
+            rect(x, y, width, height, color);
+            return;
+        }
+        rect(x + r, y, width - (2 * r), height, color);
+        for (int i = 0; i < r; i++) {
+            int dy = r - i - 1;
+            int inset = r - (int) Math.round(Math.sqrt(((double) r * r) - ((double) dy * dy)));
+            rect(x + inset, y + i, width - (2 * inset), 1, color);
+            rect(x + inset, y + height - 1 - i, width - (2 * inset), 1, color);
+        }
+    }
+
+    /** A rounded surface with a one-pixel border of its own colour. */
+    public static void panel(int x, int y, int width, int height, int radius, int fill, int border) {
+        rounded(x, y, width, height, radius, border);
+        rounded(x + 1, y + 1, width - 2, height - 2, Math.max(0, radius - 1), fill);
+    }
+
+    /**
      * The accent glow the installer puts under the logo and the primary button:
      * a few stacked translucent rectangles, widening outwards.
      */

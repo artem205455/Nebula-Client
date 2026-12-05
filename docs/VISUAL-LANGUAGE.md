@@ -73,11 +73,13 @@ snaps every transition instead of slowing it down.
 * One accent button per screen. Everything else is a surface with a hairline.
 * A panel is the installer's surface — `#101722` at 98% — never a new grey.
   Elevation is a hairline, not a second colour.
-* Corners stay square. The installer rounds a 430 × 520 window because it is a
-  window; a 168 px ClickGUI column and a 20 × 10 toggle are drawn on the pixel
-  grid the game works in.
-* A screen's content is a single column or a single row of columns. No card
-  grids, no dashboard tiles.
+* The ClickGUI is one window-like panel over the game, and it is the one place
+  with rounded corners and a card grid: it repeats the installer's 430 × 520
+  window layout, dimmed over a match, and its cards are that window's rows. The
+  main menu, the settings and the profiles keep the pixel grid and refuse a card
+  grid, because they are full screens rather than an overlay.
+* Everywhere else, a screen's content is a single column or a single row of
+  columns.
 
 ## The mark
 
