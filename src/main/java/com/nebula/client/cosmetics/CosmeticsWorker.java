@@ -36,10 +36,16 @@ final class CosmeticsWorker {
         this.thread.start();
     }
 
-    void submit(Runnable task) {
-        if (task != null) {
-            tasks.offer(task);
+    /**
+     * Queues one task, or reports that the queue was full. The caller must know:
+     * a request that was dropped here was never asked for, and a marker it set
+     * to remember that would otherwise keep the image from ever being fetched.
+     */
+    boolean submit(Runnable task) {
+        if (task == null) {
+            return false;
         }
+        return tasks.offer(task);
     }
 
     /** True while a task runs, which is how a round waits for the one before it. */

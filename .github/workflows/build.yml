@@ -61,26 +61,30 @@ jobs:
             exit 1
           fi
 
-      # The tree the launcher unpacks into the game directory:
-      # mods/NebulaClient-<version>.jar + nebula-files.json.
-      - name: Assemble the client package
-        run: gradle nebulaClientPackage nebulaVerifyClientPackage --no-daemon --console=plain
+      # Both artefacts a release publishes, with every check that can be made
+      # without the game: the jar, the package, the ZIP, and the source layout.
+      - name: Assemble the artefacts
+        run: gradle nebulaVerify --no-daemon --console=plain
 
-      - name: Zip the client package
+      # The production artefacts are the reobfuscated mod jar and the ZIP that
+      # carries it: the files the release workflow publishes and checks.
+      - name: Stage the artefacts
         run: |
           set -euo pipefail
           version=$(sed -n 's/^nebula_version=//p' gradle.properties)
-          test -f "build/client/mods/NebulaClient-${version}.jar"
-          test -f build/client/nebula-files.json
+          test -f build/dist/1.8.9.jar
+          test -f "build/dist/nebula-client-${version}.zip"
           mkdir -p dist
-          (cd build/client && zip -r "../../dist/nebula-client-${version}.zip" .)
+          cp build/dist/1.8.9.jar dist/1.8.9.jar
+          cp "build/dist/nebula-client-${version}.zip" dist/
           ls -la dist
 
-      - name: Keep the package
+      - name: Keep the artefacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: nebula-client-package
+          name: nebula-client
           path: |
+            dist/1.8.9.jar
             dist/nebula-client-*.zip
             build/client/nebula-files.json
           if-no-files-found: error

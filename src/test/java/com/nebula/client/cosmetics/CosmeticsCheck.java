@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 
 /**
  * What the build can check about the cosmetics package without the game.
@@ -59,7 +60,9 @@ public final class CosmeticsCheck {
         checkTheDigestIsCheckedBeforeTheImageIsUsed();
         checkTheCacheEvictsStaleAnswers();
         checkTheManagerEvictsTheCache();
+        checkTheWorkerReportsADroppedTask();
         checkTheTypeOfAnAnswerPicksItsCosmetics();
+        checkTheTwoAccountTypesAreTwoDocuments();
         checkTheOfficialOriginIsATexture();
         System.out.println("nebula: " + checks + " cosmetics checks passed");
     }
@@ -153,7 +156,90 @@ public final class CosmeticsCheck {
                         && official.isMicrosoft());
     }
 
+    /**
+     * The launcher writes one document for a Nebula Account and another for a
+     * Microsoft one, and this build reads both. A Nebula document is named by
+     * its Nebula UUID and a Microsoft one by the Minecraft profile UUID, and
+     * neither is read as the other: a document without the identity of its own
+     * type turns the catalogue off rather than guessing one from a name.
+     */
+    private static void checkTheTwoAccountTypesAreTwoDocuments() {
+        java.io.File folder = new java.io.File(System.getProperty("java.io.tmpdir"),
+                "nebula-settings-check-" + System.nanoTime());
+        java.io.File file = new java.io.File(new java.io.File(folder, ".nebula"), "nebula.json");
+        if (!file.getParentFile().mkdirs() && !file.getParentFile().isDirectory()) {
+            fail("the check's folder cannot be made: " + folder);
+        }
+        NebulaSettings settings = new NebulaSettings(folder);
+        equal("no document is no profile", false, settings.isConfigured());
+
+        write(file, "{\"schema\":2,\"nebulaUuid\":\"" + NEBULA_UUID
+                + "\",\"minecraftNick\":\"Notch\",\"accountType\":\"nebula\"}");
+        settings.reload();
+        equal("a Nebula document is configured", true, settings.isConfigured());
+        equal("a Nebula document is a Nebula Account", false, settings.isMicrosoft());
+        equal("a Nebula document names its Nebula UUID", NEBULA_UUID, settings.nebulaUuid());
+        equal("a Nebula document names its profile", "Notch", settings.minecraftNick());
+
+        write(file, "{\"schema\":2,\"minecraftNick\":\"Notch\",\"accountType\":\"microsoft\","
+                + "\"minecraftUuid\":\"" + MINECRAFT_UUID + "\",\"officialSkin\":\""
+                + OFFICIAL_SKIN + "\",\"officialCape\":\"" + OFFICIAL_CAPE + "\"}");
+        settings.reload();
+        equal("a Microsoft document is configured", true, settings.isConfigured());
+        equal("a Microsoft document is a Microsoft account", true, settings.isMicrosoft());
+        equal("a Microsoft document makes no Nebula Account", "", settings.nebulaUuid());
+        equal("a Microsoft document names its profile", MINECRAFT_UUID,
+                settings.minecraftUuid());
+        equal("a Microsoft document names its official skin", OFFICIAL_SKIN,
+                settings.officialSkin());
+        equal("a Microsoft document names its official cape", OFFICIAL_CAPE,
+                settings.officialCape());
+
+        // Neither identity stands in for the other: a Microsoft document with
+        // no profile UUID is not a launch this build can draw, and a name is
+        // not a UUID — while a Nebula document with a Minecraft UUID only is
+        // no Nebula Account.
+        write(file, "{\"schema\":2,\"minecraftNick\":\"Notch\",\"accountType\":\"microsoft\"}");
+        settings.reload();
+        equal("a Microsoft document without a UUID", false, settings.isConfigured());
+        write(file, "{\"schema\":2,\"accountType\":\"nebula\",\"minecraftUuid\":\""
+                + MINECRAFT_UUID + "\"}");
+        settings.reload();
+        equal("a Nebula document without a Nebula UUID", false, settings.isConfigured());
+
+        // The document is the launcher's: one removed while the game runs is a
+        // game that draws its own skin again.
+        if (!file.delete()) {
+            fail("the check's document cannot be removed");
+        }
+        settings.reload();
+        equal("a removed document turns the catalogue off", false, settings.isConfigured());
+    }
+
+    /** How many documents this check wrote, so each one has a timestamp of its own. */
+    private static int written;
+
+    /**
+     * One document of the launcher's, written where the mod reads it. The file
+     * is re-read when its timestamp changes, so each one written here carries
+     * a timestamp no earlier document had.
+     */
+    private static void write(java.io.File file, String text) {
+        try {
+            java.nio.file.Files.write(file.toPath(),
+                    text.getBytes(Charset.forName("UTF-8")));
+            written++;
+            if (!file.setLastModified(1_000_000_000_000L + written * 1_000L)) {
+                fail("the document's timestamp cannot be set: " + file);
+            }
+        } catch (java.io.IOException error) {
+            fail("the document cannot be written: " + error);
+        }
+    }
+
     private static final String NEBULA_UUID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+    /** The Minecraft profile UUID of the same name, which is a separate identity. */
+    private static final String MINECRAFT_UUID = "069a79f4-44e9-4726-a5be-fca90e38aaf5";
     private static final String DIGEST_A =
             "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     private static final String OFFICIAL_SKIN =
@@ -229,6 +315,34 @@ public final class CosmeticsCheck {
         equal("no address", false, ImageOrigin.trusted(base, ""));
         equal("no base", false, ImageOrigin.trusted("", base + "/v1/users/x/skin.png"));
         equal("no base with an address", false, ImageOrigin.trusted("", base));
+    }
+
+    /**
+     * A full queue drops a task, and the caller is told. A dropped image request
+     * that was reported as queued would leave its digest marked "on its way"
+     * for the rest of the session, so that image would never be fetched.
+     */
+    private static void checkTheWorkerReportsADroppedTask() {
+        CosmeticsWorker worker = new CosmeticsWorker();
+        final CountDownLatch release = new CountDownLatch(1);
+        int accepted = 0;
+        for (int index = 0; index < 400; index++) {
+            if (worker.submit(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        release.await();
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+            })) {
+                accepted++;
+            }
+        }
+        equal("a full queue drops a task", true, accepted < 400);
+        equal("a queue that is not full accepts a task", true, accepted > 0);
+        release.countDown();
     }
 
     /**

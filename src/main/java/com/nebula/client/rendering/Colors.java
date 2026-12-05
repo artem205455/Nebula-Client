@@ -27,19 +27,19 @@ public final class Colors {
     /** --accent-soft. */
     public static final int ACCENT_SOFT = 0xFF35B8FF;
     /** --danger. */
-    public static final int DANGER = 0xFFFF8F8F;
+    public static final int DANGER = 0xFFFF8D8D;
 
-    /** --surface: #101722. */
-    public static final int SURFACE = 0xFF101722;
-    /** --surface-hover: #16202E. */
-    public static final int SURFACE_HOVER = 0xFF16202E;
+    /** --surface-hover: the resting surface a row or a button sits on. */
+    public static final int SURFACE = 0xFF16202E;
+    /** One step lighter than --surface-hover, for the hovered state. */
+    public static final int SURFACE_HOVER = 0xFF1B2736;
     /** --line: rgba(173, 198, 228, 0.14). */
     public static final int LINE = 0x24ADC6E4;
 
     /** The installer's accent shadow, rgba(22, 140, 255, 0.33), as a fill. */
     public static final int GLOW = 0x55168CFF;
-    /** The window colour at high opacity: a panel is the window, not a new colour. */
-    public static final int PANEL = 0xF20A0E16;
+    /** --surface: the panel the window draws its columns on. */
+    public static final int PANEL = 0xFA101722;
     /** The window colour at low opacity, used behind a screen. */
     public static final int SCRIM = 0xB30A0E16;
 

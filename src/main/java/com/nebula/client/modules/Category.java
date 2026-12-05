@@ -1,6 +1,6 @@
 package com.nebula.client.modules;
 
-/** The ClickGUI's column per kind of module. */
+/** The ClickGUI's rail per kind of module; "All" is no category at all. */
 public enum Category {
 
     HUD("HUD"),

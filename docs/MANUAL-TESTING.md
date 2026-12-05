@@ -18,7 +18,7 @@ server you may join.
 | What | Where |
 | --- | --- |
 | The mod's jar | `NebulaClient/build/libs/NebulaClient-1.0.0.jar` (`gradle build`) |
-| The package the launcher installs | `NebulaClient/build/client/` → `mods/NebulaClient-1.0.0.jar` and `nebula-files.json` |
+| The package the launcher installs | `NebulaClient/build/client/` → `.nebula/client/1.8.9.jar` and `nebula-files.json` (the `format: zip` shape); `NebulaClient/build/dist/1.8.9.jar` is the `format: jar` one |
 | The same package from CI | the `build` job's artifact `nebula-client-package` → `nebula-client-1.0.0.zip` |
 | A development client | `gradle runClient` |
 
@@ -28,7 +28,8 @@ of that; a client built with anything newer does not load.
 
 ### The file the launcher writes
 
-`<gamedir>/.nebula/nebula.json`, after a sign-in and a profile are chosen:
+`<gamedir>/.nebula/nebula.json`, after a sign-in and a profile are chosen. It is
+one of two documents, and the two identities are never each other:
 
 ```json
 {
@@ -39,9 +40,30 @@ of that; a client built with anything newer does not load.
 }
 ```
 
-* **`nebulaUuid`** — required. The account's Nebula identity, a lowercase UUID
-  with dashes. Without it (or with a value that is not a UUID) the mod turns the
-  catalogue off and the game draws its own skins.
+```json
+{
+  "schema": 2,
+  "accountType": "microsoft",
+  "minecraftUuid": "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+  "minecraftNick": "Notch",
+  "officialSkin": "https://textures.minecraft.net/texture/…",
+  "officialCape": "https://textures.minecraft.net/texture/…"
+}
+```
+
+* **`nebulaUuid`** — the Nebula Account's identity, a lowercase UUID with
+  dashes, and the identity of a Nebula document: without it (or with a value that
+  is not a UUID) the mod turns the catalogue off and the game draws its own
+  skins. A Microsoft document carries none.
+* **`accountType`** — `nebula` for a Nebula Account, `microsoft` for a Microsoft
+  one, and a document without it is a Nebula Account, which is what every build
+  before this one wrote.
+* **`minecraftUuid`** — the Minecraft profile UUID the launcher proved, and the
+  identity of a Microsoft document: without it that document turns the catalogue
+  off. It is never the profile's name, which two players can hold.
+* **`officialSkin`**, **`officialCape`** — the two official addresses the
+  launcher recorded for a Microsoft profile, used where the profile route's answer
+  carries none. A Nebula document carries neither.
 * **`minecraftNick`** — the Minecraft profile the player chose. It is the name
   the mod asks `GET /api/client/cosmetics?nick=…` for every round, and it is
   **not** the Nebula Account's name. A file without it still works: the mod then
@@ -61,16 +83,18 @@ catalogue off and restoring it turns it on, without a restart.
 
 **What the mod asks, and where:** the product's main domain
 (`https://nebula.xyz.ci`), never the distribution host. `GET /api/client/cosmetics?nick=…`
-is the profile the launcher named, and it is asked again every round, so a skin
-or a cape changed in the Dashboard is drawn within a minute. The answer is never
-written to the mod's disk: the local cache exists only for this run. The batch
-of `POST /api/skins/v1/cosmetics` keeps answering for the other players.
+is the profile the launcher named, with the document's `accountType` as its
+`type`, and it is asked again every round, so a skin or a cape changed in the
+Dashboard is drawn within a minute. The answer is never written to the mod's
+disk: the local cache exists only for this run. The batch of
+`POST /api/skins/v1/cosmetics` keeps answering for the other players.
 
-**How the account type is decided:** not by the mod and not by this file. The
+**How the account type is decided:** by the document, and never by a name. A
+Microsoft document is not a Nebula Account and no Nebula Account is made for it:
+the two official addresses belong to the session the game itself proved. The
 batch answers `accountType` for each player a client merely sees, and the mod
-draws **only** `"nebula"` there; the profile route is the profile the player
-chose, so its skin and cape are drawn whatever the account's type. A player is
-never recognised by name.
+draws the catalog's cosmetics for a `"nebula"` answer and Mojang's own for a
+`"microsoft"` one, from the two official addresses that answer carries.
 
 ### The log
 

@@ -12,6 +12,7 @@ import com.nebula.client.modules.ModuleManager;
 import com.nebula.client.optimization.FrameClock;
 import com.nebula.client.optimization.OptimizationManager;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.common.FMLCommonHandler;
 
 /**
  * The client, assembled once.
@@ -66,7 +67,14 @@ public final class Client {
         events.subscribe(GameTickEvent.class, this::onTick);
 
         keybinds.register();
-        MinecraftForge.EVENT_BUS.register(new ForgeBridge(events));
+        // Forge answers two buses and this launcher needs both. The game's
+        // events — a screen opening, the overlay, chat — are posted on
+        // MinecraftForge's; a client tick is posted on FML's own bus, which is
+        // why registering only the first left Right Shift unanswered: no tick
+        // arrived, so nothing polled the key.
+        ForgeBridge bridge = new ForgeBridge(events);
+        MinecraftForge.EVENT_BUS.register(bridge);
+        FMLCommonHandler.instance().bus().register(bridge);
 
         if (config.isFirstRun()) {
             modules.applyFirstRunDefaults();

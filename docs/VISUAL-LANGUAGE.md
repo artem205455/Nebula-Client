@@ -9,17 +9,18 @@ in doubt, that repository wins.
 
 | Token | Value | In the installer | Here |
 | --- | --- | --- | --- |
-| Graphite | `#0A0B0F` | `--bg` | screen background, panel |
-| Text | `#EDEFF5` | `--text` | primary text |
-| Dim | `#878DA2` | `--dim` | labels, secondary text, off state |
-| Accent | `#2F7BFF` | `--accent` | the one action, the toggle, the underline |
-| Accent strong | `#1B5FD9` | `--accent-strong` | gradient end, primary button |
-| Accent soft | `#6BA6FF` | `--accent-soft` | hover highlight, "active" marker |
-| Danger | `#FF8F8F` | `--danger` | a mismatch, the close button |
-| Line | `rgba(255,255,255,0.07)` | `--line` | hairlines and borders |
-| Surface | `rgba(255,255,255,0.045)` | `--surface` | resting surface |
-| Surface hover | `rgba(255,255,255,0.09)` | `--surface-hover` | hovered surface |
-| Accent glow | `rgba(47,123,255,0.33)` | the mark's `drop-shadow` and the primary button's `box-shadow` | the hover glow under a primary button |
+| Graphite | `#0A0E16` | `--bg` | screen background |
+| Text | `#EDF2F8` | `--text` | primary text |
+| Dim | `#9AA7B8` | `--dim` | labels, secondary text, off state |
+| Accent | `#168CFF` | `--accent` | the one action, the toggle, the underline |
+| Accent strong | `#1264CE` | `--accent-strong` | gradient end, primary button |
+| Accent soft | `#35B8FF` | `--accent-soft` | hover highlight, "active" marker |
+| Danger | `#FF8D8D` | `--danger` | a mismatch, the close button |
+| Line | `rgba(173,198,228,0.14)` | `--line` | hairlines and borders |
+| Surface | `#101722` | `--surface` | the ClickGUI column (`Colors.PANEL`) |
+| Surface hover | `#16202E` | `--surface-hover` | a row, a pill, a button (`Colors.SURFACE`) |
+| Surface raised | `#1B2736` | derived from the two above | the hovered state (`Colors.SURFACE_HOVER`) |
+| Accent glow | `rgba(22,140,255,0.33)` | the mark's `drop-shadow` and the primary button's `box-shadow` | the hover glow under a primary button |
 
 The three accents are the only ones that exist. The interface setting offers
 exactly those three — `Nebula blue`, `Deep blue`, `Soft blue` — and the other two
@@ -70,13 +71,15 @@ snaps every transition instead of slowing it down.
   padding (`24px` screens, `18px` actions, `6px` gaps) is the source of those
   numbers.
 * One accent button per screen. Everything else is a surface with a hairline.
-* A panel is the window colour at high opacity — `#0A0B0F` at 95% — never a new
-  grey. Elevation is a hairline, not a second colour.
-* Corners stay square. The installer rounds a 430 × 520 window because it is a
-  window; a 168 px ClickGUI column and a 20 × 10 toggle are drawn on the pixel
-  grid the game works in.
-* A screen's content is a single column or a single row of columns. No card
-  grids, no dashboard tiles.
+* A panel is the installer's surface — `#101722` at 98% — never a new grey.
+  Elevation is a hairline, not a second colour.
+* The ClickGUI is one window-like panel over the game, and it is the one place
+  with rounded corners and a card grid: it repeats the installer's 430 × 520
+  window layout, dimmed over a match, and its cards are that window's rows. The
+  main menu, the settings and the profiles keep the pixel grid and refuse a card
+  grid, because they are full screens rather than an overlay.
+* Everywhere else, a screen's content is a single column or a single row of
+  columns.
 
 ## The mark
 

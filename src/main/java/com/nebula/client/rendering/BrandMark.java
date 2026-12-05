@@ -6,25 +6,23 @@ import org.lwjgl.opengl.GL11;
 /**
  * The Nebula mark, in the game.
  *
- * <p>Provenance: this is a port of Nebula-Installer's {@code frontend/dist/logo.svg},
- * the repository's own mark, which is itself the placeholder used until the
- * exported logo.png exists. The geometry and the colours are that file's: a disc
- * on an #168CFF → #1264CE → #0B2D57 gradient, two light strokes (#EDF2F8 at 90%
- * and #9AA7B8 at 55%), and two dots (#F5F3FF, #9AA7B8) at (179, 96) and
- * (96, 154) in its 256 × 256 viewBox. Nothing is redrawn by eye and no new mark
- * is invented; the SVG travels with the client in {@code brand/logo.svg} so the
- * two can be compared.</p>
+ * <p>Provenance: this is a port of {@code brand/logo.svg}, itself a vector of
+ * the product's mark, {@code Nebula-Launcher/cpp/design/logo.png}. The geometry
+ * is that file's, in its 1024 × 1024 view box: a lit right face
+ * (512,56) (952,968) (676,968) (512,616), a shaded left face
+ * (512,56) (512,616) (348,968) (72,968) and the crossbar
+ * (348,968) (512,616) (676,968) (512,928). Nothing is redrawn by eye and no
+ * new mark is invented; the SVG travels with the client so the two can be
+ * compared.</p>
  *
  * <p>A vector port rather than a texture because Minecraft 1.8.9 bundles no SVG
- * rasteriser and the repository holds no PNG. When the exported logo.png is
- * added there, it can be shipped at
- * {@code assets/nebula/textures/logo.png} and drawn with the game's own
+ * rasteriser. If the PNG is ever shipped at
+ * {@code assets/nebula/textures/logo.png}, it can be drawn with the game's own
  * texture path in place of {@link #draw}.</p>
  */
 public final class BrandMark {
 
-    private static final float VB = 256.0F;
-    private static final int SEGMENTS = 48;
+    private static final float VB = 1024.0F;
 
     private BrandMark() {
     }
@@ -35,20 +33,27 @@ public final class BrandMark {
             return;
         }
         float unit = size / VB;
-        float cx = x + (128.0F * unit);
-        float cy = y + (128.0F * unit);
-        float radius = 96.0F * unit;
-
         begin();
-        disc(cx, cy, radius, unit);
 
-        // M78 176c16-37 62-64 101-80
-        stroke(x, y, unit, 78, 176, 94, 139, 140, 112, 179, 96, 8.0F, 0xFFEDF2F8, 0.90F);
-        // M88 116c19 5 35 19 43 38
-        stroke(x, y, unit, 88, 116, 107, 121, 123, 135, 131, 154, 5.0F, 0xFF9AA7B8, 0.55F);
+        // The lit right face, cyan at the apex and the accent at the base.
+        quad(x, y, unit,
+                512, 56, 0xFF6FE3FF,
+                952, 968, 0xFF168CFF,
+                676, 968, 0xFF168CFF,
+                512, 616, 0xFF35B8FF);
+        // The shaded left face.
+        quad(x, y, unit,
+                512, 56, 0xFF35B8FF,
+                512, 616, 0xFF168CFF,
+                348, 968, 0xFF0B3E86,
+                72, 968, 0xFF0B3E86);
+        // The crossbar, the one lit stroke across the mark.
+        quad(x, y, unit,
+                348, 968, 0xFF168CFF,
+                512, 616, 0xFF35B8FF,
+                676, 968, 0xFF168CFF,
+                512, 928, 0xFF6FE3FF);
 
-        dot(x + (179.0F * unit), y + (96.0F * unit), 9.0F * unit, 0xFFFFFFFF);
-        dot(x + (96.0F * unit), y + (154.0F * unit), 6.0F * unit, 0xFF9AA7B8);
         end();
     }
 
@@ -60,107 +65,33 @@ public final class BrandMark {
     }
 
     private static void end() {
-        // Back to the state every vanilla screen expects: smooth shading, the
-        // font texture available, blending on.
+        // Back to the state every vanilla screen expects: smooth shading and the
+        // font texture available.
         GlStateManager.shadeModel(7425);
         GlStateManager.enableTexture2D();
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
     }
 
-    /** The gradient disc: a fan whose colours follow the SVG's diagonal gradient. */
-    private static void disc(float cx, float cy, float radius, float unit) {
-        GL11.glBegin(GL11.GL_TRIANGLE_FAN);
-        colour(gradient(0.5F), 1.0F);
-        GL11.glVertex2f(cx, cy);
-        for (int i = 0; i <= SEGMENTS; i++) {
-            double angle = (Math.PI * 2.0D * i) / SEGMENTS;
-            float vx = cx + ((float) Math.cos(angle) * radius);
-            float vy = cy + ((float) Math.sin(angle) * radius);
-            float t = ((vx - (cx - radius)) + (vy - (cy - radius))) / (4.0F * radius);
-            colour(gradient(t), 1.0F);
-            GL11.glVertex2f(vx, vy);
-        }
-        GL11.glEnd();
-        // The radial highlight the SVG lays on top of the gradient.
-        GL11.glBegin(GL11.GL_TRIANGLE_FAN);
-        colour(0xFFEDF2F8, 0.45F);
-        GL11.glVertex2f(cx, cy);
-        for (int i = 0; i <= SEGMENTS; i++) {
-            double angle = (Math.PI * 2.0D * i) / SEGMENTS;
-            float vx = cx + ((float) Math.cos(angle) * radius);
-            float vy = cy + ((float) Math.sin(angle) * radius);
-            colour(0xFFEDF2F8, 0.0F);
-            GL11.glVertex2f(vx, vy);
-        }
+    private static void quad(float originX, float originY, float unit,
+            float ax, float ay, int aColour,
+            float bx, float by, int bColour,
+            float cx, float cy, int cColour,
+            float dx, float dy, int dColour) {
+        GL11.glBegin(GL11.GL_QUADS);
+        colour(aColour);
+        GL11.glVertex2f(originX + (ax * unit), originY + (ay * unit));
+        colour(bColour);
+        GL11.glVertex2f(originX + (bx * unit), originY + (by * unit));
+        colour(cColour);
+        GL11.glVertex2f(originX + (cx * unit), originY + (cy * unit));
+        colour(dColour);
+        GL11.glVertex2f(originX + (dx * unit), originY + (dy * unit));
         GL11.glEnd();
     }
 
-    private static void dot(float cx, float cy, float radius, int argb) {
-        GL11.glBegin(GL11.GL_TRIANGLE_FAN);
-        colour(argb, 1.0F);
-        GL11.glVertex2f(cx, cy);
-        for (int i = 0; i <= 24; i++) {
-            double angle = (Math.PI * 2.0D * i) / 24;
-            colour(argb, 1.0F);
-            GL11.glVertex2f(cx + ((float) Math.cos(angle) * radius),
-                    cy + ((float) Math.sin(angle) * radius));
-        }
-        GL11.glEnd();
-    }
-
-    /** A cubic bezier stroke, as quads between consecutive samples. */
-    private static void stroke(float originX, float originY, float unit,
-            float p0x, float p0y, float c1x, float c1y, float c2x, float c2y,
-            float p3x, float p3y, float width, int argb, float alpha) {
-        int steps = 20;
-        float half = (width * unit) / 2.0F;
-        float previousX = 0.0F;
-        float previousY = 0.0F;
-        for (int i = 0; i <= steps; i++) {
-            float t = i / (float) steps;
-            float x = bezier(p0x, c1x, c2x, p3x, t);
-            float y = bezier(p0y, c1y, c2y, p3y, t);
-            if (i > 0) {
-                float dx = (x - previousX) * unit;
-                float dy = (y - previousY) * unit;
-                float length = (float) Math.sqrt((dx * dx) + (dy * dy));
-                if (length > 0.0001F) {
-                    float nx = (-dy / length) * half;
-                    float ny = (dx / length) * half;
-                    float ax = originX + (previousX * unit);
-                    float ay = originY + (previousY * unit);
-                    float bx = originX + (x * unit);
-                    float by = originY + (y * unit);
-                    colour(argb, alpha);
-                    GL11.glBegin(GL11.GL_QUADS);
-                    GL11.glVertex2f(ax + nx, ay + ny);
-                    GL11.glVertex2f(bx + nx, by + ny);
-                    GL11.glVertex2f(bx - nx, by - ny);
-                    GL11.glVertex2f(ax - nx, ay - ny);
-                    GL11.glEnd();
-                }
-            }
-            previousX = x;
-            previousY = y;
-        }
-    }
-
-    private static float bezier(float p0, float c1, float c2, float p3, float t) {
-        float u = 1.0F - t;
-        return (u * u * u * p0) + (3.0F * u * u * t * c1) + (3.0F * u * t * t * c2) + (t * t * t * p3);
-    }
-
-    /** The SVG's three-stop linear gradient, at 0..1 along the diagonal. */
-    private static int gradient(float t) {
-        if (t <= 0.55F) {
-            return Colors.mix(0xFF168CFF, 0xFF1264CE, t / 0.55F);
-        }
-        return Colors.mix(0xFF1264CE, 0xFF0B2D57, (t - 0.55F) / 0.45F);
-    }
-
-    private static void colour(int argb, float alphaScale) {
-        float a = (((argb >>> 24) & 0xFF) / 255.0F) * Math.max(0.0F, Math.min(1.0F, alphaScale));
+    private static void colour(int argb) {
+        float a = (argb >>> 24) / 255.0F;
         float r = ((argb >> 16) & 0xFF) / 255.0F;
         float g = ((argb >> 8) & 0xFF) / 255.0F;
         float b = (argb & 0xFF) / 255.0F;
