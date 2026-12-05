@@ -61,6 +61,16 @@ public final class ClickGuiScreen extends UiScreen {
     private final int[] tabX = new int[TABS.length];
     private final int[] tabWidth = new int[TABS.length];
 
+    /**
+     * The modules the current rail and search select, rebuilt once per frame.
+     *
+     * <p>Drawing the grid, counting pages and reading the wheel each asked for
+     * the same filtered list, which is a fresh list and a string comparison per
+     * module, six times per frame. The list is rebuilt when the grid is laid
+     * out and dropped when anything that filters it changes.</p>
+     */
+    private List<Module> visible;
+
     private Category selected;
     private Module settingsFor;
     private Module captureKeyFor;
@@ -131,6 +141,9 @@ public final class ClickGuiScreen extends UiScreen {
     }
 
     private List<Module> matching() {
+        if (visible != null) {
+            return visible;
+        }
         List<Module> out = new ArrayList<Module>();
         String query = search.getText().trim().toLowerCase(Locale.ROOT);
         for (Module module : Client.get().modules().all()) {
@@ -146,7 +159,8 @@ public final class ClickGuiScreen extends UiScreen {
             }
             out.add(module);
         }
-        return out;
+        visible = out;
+        return visible;
     }
 
     private int columns() {
@@ -169,6 +183,7 @@ public final class ClickGuiScreen extends UiScreen {
 
     private void layoutCards() {
         cards.clear();
+        visible = null;
         List<Module> matching = matching();
         int per = perPage();
         page = Math.max(0, Math.min(pageCount() - 1, page));
@@ -478,6 +493,7 @@ public final class ClickGuiScreen extends UiScreen {
             } else {
                 settingsFor = null;
                 settingsScroll = 0.0F;
+                visible = null;
             }
             return true;
         }
@@ -501,6 +517,7 @@ public final class ClickGuiScreen extends UiScreen {
             }
             selected = nav.category;
             settingsFor = null;
+            visible = null;
             page = 0;
             settingsScroll = 0.0F;
             return true;
@@ -636,6 +653,7 @@ public final class ClickGuiScreen extends UiScreen {
                 return;
             }
             if (search.keyTyped(typedChar, keyCode)) {
+                visible = null;
                 page = 0;
                 return;
             }

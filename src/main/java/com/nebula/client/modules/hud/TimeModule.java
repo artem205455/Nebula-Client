@@ -21,7 +21,7 @@ public final class TimeModule extends HudModule {
     private String text = "";
 
     public TimeModule() {
-        super("time", "Clock", "The local time.", 4, 66);
+        super("time", "Clock", "The local time.", 8, 54);
     }
 
     @Override

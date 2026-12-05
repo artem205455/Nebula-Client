@@ -1,52 +1,36 @@
 package com.nebula.client.modules.hud;
 
-import com.nebula.client.rendering.Colors;
-import com.nebula.client.rendering.Fonts;
 import com.nebula.client.modules.HudModule;
 import com.nebula.client.modules.setting.Setting;
-import java.util.ArrayList;
-import java.util.List;
-import org.lwjgl.input.Mouse;
+import com.nebula.client.rendering.Colors;
+import com.nebula.client.rendering.Fonts;
 
 /**
  * Clicks per second, counted from the mouse's actual button state.
  *
- * <p>A press is the moment the button goes from up to down, sampled on the
- * client tick; a release between two samples cannot invent one. The count is the
- * presses in the last second, which is what every other client means by CPS.</p>
+ * <p>The number is sampled on the client tick, by the same counter the Keystrokes
+ * element reads, so the two never disagree about how many clicks there were.</p>
  */
 public final class CpsModule extends HudModule {
-
-    private static final long WINDOW_MS = 1000L;
 
     private final Setting.Bool label =
             new Setting.Bool("label", "Label", true);
 
-    private final List<Long> presses = new ArrayList<Long>();
-    private boolean wasDown;
+    private final Clicks clicks = new Clicks();
 
     public CpsModule() {
-        super("cps", "CPS", "Clicks per second.", 4, 64);
+        super("cps", "CPS", "Clicks per second.", 8, 110);
         add(label);
     }
 
     @Override
     public void onTick() {
-        boolean down = Mouse.isButtonDown(0);
-        if (down && !wasDown) {
-            presses.add(Long.valueOf(System.currentTimeMillis()));
-        }
-        wasDown = down;
-        long now = System.currentTimeMillis();
-        while (!presses.isEmpty() && now - presses.get(0).longValue() > WINDOW_MS) {
-            presses.remove(0);
-        }
+        clicks.sample();
     }
 
     @Override
     public void onDisable() {
-        presses.clear();
-        wasDown = false;
+        clicks.clear();
     }
 
     @Override
@@ -65,7 +49,7 @@ public final class CpsModule extends HudModule {
     }
 
     private String text() {
-        int value = presses.size();
+        int value = clicks.count();
         return label.getValue() ? "CPS " + value : Integer.toString(value);
     }
 }

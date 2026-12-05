@@ -13,8 +13,23 @@ public final class Animations {
     public static final float FADE = 0.18F;
 
     private static long lastSample = System.currentTimeMillis();
+    private static float frame;
 
     private Animations() {
+    }
+
+    /**
+     * Called once per frame by the HUD, so every element animates on the same
+     * step: two screens that each asked for the delta would take it from one
+     * another, and the second would see no time pass at all.
+     */
+    public static void frame() {
+        frame = delta();
+    }
+
+    /** The step of the frame the HUD is drawing. */
+    public static float frameDelta() {
+        return frame;
     }
 
     /** Seconds since the previous call, clamped so a stall does not jump an animation. */

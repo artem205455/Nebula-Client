@@ -18,15 +18,38 @@ public final class Render2D extends Gui {
 
     private static final Render2D DELEGATE = new Render2D();
 
+    private static ScaledResolution resolution;
+    private static int resolutionWidth = -1;
+    private static int resolutionHeight = -1;
+
     private Render2D() {
     }
 
+    /**
+     * The screen resolution, measured once per resize rather than per call.
+     *
+     * <p>A {@code ScaledResolution} reads the window size, the scale factor and
+     * the game's settings; the HUD asks for the size of the screen several times
+     * in every frame, and constructing one per call was an object per frame for a
+     * number that only changes when the window does.</p>
+     */
+    private static ScaledResolution scaled() {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (resolution == null || resolutionWidth != mc.displayWidth
+                || resolutionHeight != mc.displayHeight) {
+            resolution = new ScaledResolution(mc);
+            resolutionWidth = mc.displayWidth;
+            resolutionHeight = mc.displayHeight;
+        }
+        return resolution;
+    }
+
     public static int scaledWidth() {
-        return new ScaledResolution(Minecraft.getMinecraft()).getScaledWidth();
+        return scaled().getScaledWidth();
     }
 
     public static int scaledHeight() {
-        return new ScaledResolution(Minecraft.getMinecraft()).getScaledHeight();
+        return scaled().getScaledHeight();
     }
 
     public static void rect(int x, int y, int width, int height, int color) {
@@ -122,7 +145,7 @@ public final class Render2D extends Gui {
      */
     public static void scissorStart(int x, int y, int width, int height) {
         Minecraft mc = Minecraft.getMinecraft();
-        ScaledResolution resolution = new ScaledResolution(mc);
+        ScaledResolution resolution = scaled();
         int factor = Math.max(1, resolution.getScaleFactor());
         int screenWidth = resolution.getScaledWidth();
         int screenHeight = resolution.getScaledHeight();

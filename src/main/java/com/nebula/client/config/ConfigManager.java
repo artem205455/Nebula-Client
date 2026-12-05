@@ -90,6 +90,7 @@ public final class ConfigManager {
                 }
             }
             interfaceSettings.applyAccent();
+            interfaceSettings.applyFont();
 
             if (root.has("activeProfile")) {
                 Client.get().profiles().setActiveName(root.get("activeProfile").getAsString());

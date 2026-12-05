@@ -81,17 +81,28 @@ not.
 compiles can still be broken in ways only the game shows, so look at exactly
 these:
 
-1. The log ends with `[nebula] ready: 12 modules, 0 profiles, settings in …`.
+1. The log ends with `[nebula] ready: 13 modules, 0 profiles, settings in …`.
 2. The main menu is the Nebula one: mark, wordmark, version, right-aligned
    buttons, profile name bottom left.
-3. `RSHIFT` opens the ClickGUI; four columns; toggling FPS turns the element on.
-4. `RCONTROL` opens the HUD editor; dragging the watermark moves it; Esc saves.
-5. `config/nebula/settings.json` exists after a few seconds, and holds the module
-   you toggled.
-6. Quit, relaunch: the toggles, the positions and the accent are as you left
-   them.
-7. Enter a world: the HUD draws over the game, coordinates and ping update.
-8. Options → Controls → Nebula shows the two key binds and lets you rebind them.
+3. `RSHIFT` opens the compact Nebula menu: the mark, two tiles, the version.
+   `Mods` opens the ClickGUI — one panel, the category rail on the left, a grid
+   of cards, the search field top right; toggling FPS turns the element on.
+4. Back out, then the menu's pencil (or `RCONTROL`) opens the HUD editor: the
+   rail lists every element with its own switch; clicking one selects it, dragging
+   moves it, the bottom-right handle resizes it, `RESET` restores it, Esc saves.
+5. The HUD elements do not overlap at their defaults, and the watermark sits
+   8 units from the corner rather than against the edge.
+6. Keystrokes shows WASD, LMB and RMB, the click rate under it, and eases a key
+   as it is pressed; its size setting changes the cells.
+7. Client settings → `Font` switches between the Nebula face and the game's, and
+   Cyrillic text (a profile named `Новый`) draws in both, falling back for a
+   glyph the Nebula face lacks.
+8. `config/nebula/settings.json` exists after a few seconds, and holds the module
+   you toggled, the element's `scale` and the interface's `font`.
+9. Quit, relaunch: the toggles, the positions, the scales, the font and the
+   accent are as you left them.
+10. Enter a world: the HUD draws over the game, coordinates and ping update.
+11. Options → Controls → Nebula shows the two key binds and lets you rebind them.
 
 If the main menu is vanilla, `ForgeBridge` did not load — check step 1 first.
 

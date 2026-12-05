@@ -14,7 +14,7 @@ public final class PingModule extends HudModule {
     private String text = "";
 
     public PingModule() {
-        super("ping", "Ping", "Round-trip time to the server.", 4, 42);
+        super("ping", "Ping", "Round-trip time to the server.", 8, 68);
     }
 
     @Override

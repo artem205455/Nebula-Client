@@ -15,7 +15,7 @@ import com.nebula.client.rendering.Render2D;
 public final class WatermarkModule extends HudModule {
 
     public WatermarkModule() {
-        super("watermark", "Watermark", "The Nebula lockup in the corner of the screen.", 4, 4);
+        super("watermark", "Watermark", "The Nebula lockup in the corner of the screen.", 8, 8);
     }
 
     @Override

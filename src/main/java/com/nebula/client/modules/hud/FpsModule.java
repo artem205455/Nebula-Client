@@ -16,7 +16,7 @@ public final class FpsModule extends HudModule {
     private String text = "";
 
     public FpsModule() {
-        super("fps", "FPS", "Frames per second, measured by the client.", 4, 18);
+        super("fps", "FPS", "Frames per second, measured by the client.", 8, 26);
     }
 
     @Override

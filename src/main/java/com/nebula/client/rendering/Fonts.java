@@ -1,35 +1,99 @@
 package com.nebula.client.rendering;
 
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 
 /**
- * Text, through the game's own font.
+ * Text, through one of two faces.
  *
- * <p>Minecraft 1.8.9 has a single bitmap font; the installer's Segoe UI is not
- * available in game. The typography therefore reproduces the installer's
- * <em>rules</em> rather than its font file: uppercase micro-labels, a dim colour
- * for secondary text, an accent for the one thing that matters, and no text
- * without a reason.</p>
+ * <p>Two faces exist and the player picks between them in Client settings:
+ * {@link NebulaFont}, the product's own bitmap face, and the game's
+ * {@link FontRenderer}, which is never removed. The Nebula face is the default
+ * because it is the only one of the two that carries Cyrillic; a character it does
+ * not carry is drawn with the game's font at the same cursor, so a missing glyph
+ * is a fallback rather than a hole.</p>
+ *
+ * <p>Typography is the installer's <em>rules</em> either way: uppercase
+ * micro-labels, a dim colour for secondary text, an accent for the one thing that
+ * matters, and no text without a reason. Nothing here is bold, because neither
+ * face has a weight.</p>
  */
 public final class Fonts {
 
-    /** The font's line height, in scaled GUI pixels. */
+    /** The line height, in scaled GUI pixels; both faces share it. */
     public static final int HEIGHT = 9;
 
+    /** The two faces, in the order Client settings offers them. */
+    public static final String[] NAMES = {"Nebula font", "Minecraft font"};
+
+    /** Above this many measured strings the tables are dropped; a HUD is far smaller. */
+    private static final int CACHE_LIMIT = 512;
+
+    private static final Map<String, Integer> widths = new HashMap<String, Integer>();
+    private static final Map<String, String> truncated = new HashMap<String, String>();
+
+    private static boolean nebula = true;
+
     private Fonts() {
+    }
+
+    /** Selects the face; called from Client settings, and on start from the file. */
+    public static void useNebula(boolean value) {
+        if (nebula == value) {
+            return;
+        }
+        nebula = value;
+        widths.clear();
+        truncated.clear();
+    }
+
+    public static boolean isNebula() {
+        return nebula;
     }
 
     private static FontRenderer renderer() {
         return Minecraft.getMinecraft().fontRendererObj;
     }
 
-    public static int width(String text) {
+    private static int gameWidth(String text) {
         if (text == null || text.isEmpty()) {
             return 0;
         }
         FontRenderer font = renderer();
         return font == null ? 0 : font.getStringWidth(text);
+    }
+
+    public static int width(String text) {
+        if (text == null || text.isEmpty()) {
+            return 0;
+        }
+        if (!nebula) {
+            return gameWidth(text);
+        }
+        Integer cached = widths.get(text);
+        if (cached != null) {
+            return cached.intValue();
+        }
+        int measured = 0;
+        for (int i = 0; i < text.length(); i++) {
+            measured += advance(text.charAt(i));
+        }
+        if (widths.size() >= CACHE_LIMIT) {
+            widths.clear();
+        }
+        widths.put(text, Integer.valueOf(measured));
+        return measured;
+    }
+
+    /** One character's advance in the Nebula face, with the game's as fallback. */
+    private static int advance(char character) {
+        int advance = NebulaFont.advance(character);
+        if (advance >= 0) {
+            return advance;
+        }
+        return gameWidth(String.valueOf(character)) + 1;
     }
 
     public static void text(String text, int x, int y, int color) {
@@ -40,14 +104,54 @@ public final class Fonts {
         if (text == null || text.isEmpty()) {
             return;
         }
-        FontRenderer font = renderer();
-        if (font == null) {
+        if (!nebula) {
+            FontRenderer font = renderer();
+            if (font == null) {
+                return;
+            }
+            if (shadow) {
+                font.drawString(text, x + 1, y + 1, shadowOf(color));
+            }
+            font.drawString(text, x, y, color);
             return;
         }
         if (shadow) {
-            font.drawString(text, x + 1, y + 1, shadowOf(color));
+            text(text, x + 1, y + 1, shadowOf(color), false);
         }
-        font.drawString(text, x, y, color);
+        // A run of characters the Nebula face carries is one OpenGL batch;
+        // anything else is drawn by the game's font at the same cursor, so the
+        // two faces share a line without either one shifting the other.
+        int cursor = x;
+        int run = -1;
+        for (int i = 0; i < text.length(); i++) {
+            char character = text.charAt(i);
+            if (NebulaFont.advance(character) >= 0) {
+                if (run < 0) {
+                    run = i;
+                }
+                continue;
+            }
+            if (run >= 0) {
+                NebulaFont.draw(text, run, i, cursor, y, color);
+                cursor += NebulaFont.width(text, run, i);
+                run = -1;
+            }
+            cursor += gameChar(character, cursor, y, color);
+        }
+        if (run >= 0) {
+            NebulaFont.draw(text, run, text.length(), cursor, y, color);
+        }
+    }
+
+    /** One character of a mixed line, drawn by the game's font; returns its advance. */
+    private static int gameChar(char character, int x, int y, int color) {
+        FontRenderer font = renderer();
+        if (font == null) {
+            return 0;
+        }
+        String letter = String.valueOf(character);
+        font.drawString(letter, x, y, color);
+        return font.getStringWidth(letter) + 1;
     }
 
     public static void centered(String text, int centerX, int y, int color, boolean shadow) {
@@ -65,18 +169,31 @@ public final class Fonts {
 
     /** Fits text into a width, with an ellipsis: a long path must not spill out of a panel. */
     public static String truncate(String text, int maxWidth) {
-        if (text == null || maxWidth <= 0 || width(text) <= maxWidth) {
+        if (text == null || maxWidth <= 0) {
             return text;
         }
-        String ellipsis = "...";
-        StringBuilder builder = new StringBuilder();
-        for (int i = 0; i < text.length(); i++) {
-            if (width(builder.toString() + text.charAt(i) + ellipsis) > maxWidth) {
-                break;
-            }
-            builder.append(text.charAt(i));
+        String key = Integer.toString(maxWidth) + '\u0000' + text;
+        String cached = truncated.get(key);
+        if (cached != null) {
+            return cached;
         }
-        return builder.append(ellipsis).toString();
+        String result = text;
+        if (width(text) > maxWidth) {
+            String ellipsis = "...";
+            StringBuilder builder = new StringBuilder();
+            for (int i = 0; i < text.length(); i++) {
+                if (width(builder.toString() + text.charAt(i) + ellipsis) > maxWidth) {
+                    break;
+                }
+                builder.append(text.charAt(i));
+            }
+            result = builder.append(ellipsis).toString();
+        }
+        if (truncated.size() >= CACHE_LIMIT) {
+            truncated.clear();
+        }
+        truncated.put(key, result);
+        return result;
     }
 
     public static String uppercase(String text) {
