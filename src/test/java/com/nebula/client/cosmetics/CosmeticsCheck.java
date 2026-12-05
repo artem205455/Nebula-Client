@@ -295,6 +295,15 @@ public final class CosmeticsCheck {
                 base + "/%2e%2e/admin"));
         equal("an upper-case encoded dot", false, ImageOrigin.trusted(base,
                 base + "/%2E%2E/admin"));
+        // An encoded separator is decoded by the server before it routes, so a
+        // dot segment with "%2f" or "%5c" in it leaves the prefix even though
+        // no segment of the raw path equals "..".
+        equal("an encoded slash after a dot segment", false, ImageOrigin.trusted(base,
+                base + "/..%2fadmin"));
+        equal("an encoded upper-case slash after a dot segment", false, ImageOrigin.trusted(base,
+                base + "/%2e%2e%2Fadmin"));
+        equal("an encoded backslash after a dot segment", false, ImageOrigin.trusted(base,
+                base + "/..%5cadmin"));
         equal("a single dot segment", false, ImageOrigin.trusted(base,
                 base + "/./x"));
         equal("a plain path under the prefix", true, ImageOrigin.trusted(base,
