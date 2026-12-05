@@ -81,6 +81,15 @@ snaps every transition instead of slowing it down.
   window layout, dimmed over a match, and its cards are that window's rows. The
   main menu, the settings and the profiles keep the pixel grid and refuse a card
   grid, because they are full screens rather than an overlay.
+* A card is the installer's row: an icon, a name, a two-line description and a
+  switch. Two columns where the panel is narrow, three where a card is still wide
+  enough to hold a name — a card that has to cut "Coordinates" to "Coordi…" is a
+  card in the wrong column count.
+* The HUD is plain text at the interface's own margins, one row per element and
+  no plate behind it. `HUD background` is one switch that puts a surface behind
+  every element at once, and it is off by default: a plate per element turned
+  the HUD into a stack of boxes, which is not what the installer's typography
+  looks like.
 * Everywhere else, a screen's content is a single column or a single row of
   columns.
 

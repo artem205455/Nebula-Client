@@ -47,17 +47,25 @@ public final class SettingsScreen extends UiScreen {
         // Read the installer's record once per screen, not once per frame.
         record = InstallRecord.discover();
         left = (width - PANEL_WIDTH) / 2;
-        top = 52;
+        top = 44;
 
+        // Re-check sits beside the block's own label, not over its lines: a
+        // button drawn on top of "Files verified" hides the one thing that says
+        // whether the files are intact.
         buttons.add(new NebulaButton("RE-CHECK", () -> IntegrityChecker.refreshAsync())
-                .at((left + PANEL_WIDTH) - 72, installTop() + 50, 72).height(18));
+                .at((left + PANEL_WIDTH) - 68, installTop() - 5, 68).height(15));
         buttons.add(new NebulaButton("DONE",
                 () -> minecraft().displayGuiScreen(parent))
                 .at((width / 2) - 42, height - 34, 84).primary());
     }
 
     private int installTop() {
-        return top + (settings.size() * ROW) + 22;
+        return top + (settings.size() * ROW) + 18;
+    }
+
+    /** The last line the installation block may use: above the DONE button. */
+    private int installLimit() {
+        return height - 34 - 12;
     }
 
     @Override
@@ -87,14 +95,26 @@ public final class SettingsScreen extends UiScreen {
         Render2D.hairline(left, installY - 10, PANEL_WIDTH);
         Fonts.label("INSTALLATION", left, installY, Colors.DIM);
 
-        int lineY = installY + 14;
         boolean stale = record != null && record.getVersion() != null
                 && !record.getVersion().isEmpty()
                 && !record.getVersion().equals(Brand.VERSION);
 
-        line("Build", buildSummary(), lineY, stale ? Colors.DANGER : Colors.TEXT);
+        // A line is drawn only where it still fits above the DONE button: a
+        // short window drops the last lines instead of stacking them onto the
+        // button, which is what hid "Files verified" and the folder behind it.
+        int limit = installLimit();
+        int y = installY + 14;
+        if (y + 9 > limit) {
+            return;
+        }
+        line("Build", buildSummary(), y, stale ? Colors.DANGER : Colors.TEXT);
+
+        y += 12;
+        if (y + 9 > limit) {
+            return;
+        }
         line("Folder", record == null ? "not an installed copy"
-                : record.getRoot().getAbsolutePath(), lineY + 12, Colors.TEXT);
+                : record.getRoot().getAbsolutePath(), y, Colors.TEXT);
 
         IntegrityChecker.Report report = IntegrityChecker.last();
         String integrity;
@@ -111,10 +131,23 @@ public final class SettingsScreen extends UiScreen {
         } else {
             integrity = "not checked yet";
         }
-        line("Files", integrity, lineY + 24, integrityColour);
-        line("Client", Client.get().optimizations().describe(), lineY + 36, Colors.TEXT);
+        y += 12;
+        if (y + 9 > limit) {
+            return;
+        }
+        line("Files", integrity, y, integrityColour);
 
-        Fonts.text("Key binds: Options → Controls → Nebula.", left, lineY + 52, Colors.DIM, false);
+        y += 12;
+        if (y + 9 > limit) {
+            return;
+        }
+        line("Client", Client.get().optimizations().describe(), y, Colors.TEXT);
+
+        y += 16;
+        if (y + 9 > limit) {
+            return;
+        }
+        Fonts.text("Key binds: Options → Controls → Nebula.", left, y, Colors.DIM, false);
     }
 
     private String buildSummary() {

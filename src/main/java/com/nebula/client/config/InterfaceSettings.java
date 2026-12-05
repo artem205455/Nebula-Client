@@ -20,8 +20,13 @@ public final class InterfaceSettings {
 
     private final Setting.Num hudScale =
             new Setting.Num("hudScale", "HUD scale", 1.0D, 0.75D, 2.0D, 0.25D);
+    /**
+     * Off by default: a HUD of plain text is the reference, and a plate behind
+     * every element turned the HUD into a stack of boxes. The switch stays, so a
+     * player who wants surfaces gets all of them from one place.
+     */
     private final Setting.Bool hudBackground =
-            new Setting.Bool("hudBackground", "HUD background", true);
+            new Setting.Bool("hudBackground", "HUD background", false);
     private final Setting.Bool hudShadow =
             new Setting.Bool("hudShadow", "Text shadow", true);
     private final Setting.Option accent =

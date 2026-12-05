@@ -99,8 +99,8 @@ public final class NebulaMenuScreen extends UiScreen {
         Render2D.rect(panelX + PAD + 24, panelY + 20, 28, 1, Colors.accent());
         Fonts.right(Brand.VERSION, (panelX + panelWidth) - PAD, panelY + 10, Colors.DIM, false);
 
-        tile(0, firstTileX(), "modules", "MODS", "Modules and settings", mouseX, mouseY, dt);
-        tile(1, secondTileX(), "pencil", "HUD", "Move and scale the HUD", mouseX, mouseY, dt);
+        tile(0, firstTileX(), "modules", "MODS", "All modules", mouseX, mouseY, dt);
+        tile(1, secondTileX(), "pencil", "HUD", "Move and scale", mouseX, mouseY, dt);
 
         Keybinds keybinds = Client.get().keybinds();
         Fonts.text(keybinds == null ? "RSHIFT CLOSES"

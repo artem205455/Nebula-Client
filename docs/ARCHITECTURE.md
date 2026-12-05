@@ -114,7 +114,14 @@ that was opened. The cards and the settings rows are laid out into lists that bo
 
 The filtered list is rebuilt when the grid is laid out and dropped when the rail,
 the search or the settings view changes — once per frame, not six times, which is
-what drawing, paging and the wheel used to cost.
+what drawing, paging and the wheel used to cost. A card's description is wrapped
+into two lines once per width and kept there, because wrapping costs a width for
+every prefix it tries.
+
+A card's switch is the only place a left click toggles a module; the card, its
+gear and a right click open the module's settings, and a right click never
+toggles. The settings are the module's own typed settings plus the key row, so the
+panel is never an empty one.
 
 The compact menu (`NebulaMenuScreen`) is the way in: `Mods` opens this panel, the
 pencil opens the HUD editor, and Right Shift opens the menu. The panel steps back
