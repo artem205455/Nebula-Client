@@ -1,13 +1,17 @@
 name: Release client
 
-# Publishes the client's own release: nebula-client-<version>.zip and the signed
-# client-manifest.json. The launcher reads that manifest, verifies it with its
-# embedded client key, and installs or updates the mod — so client releases move
-# independently of the launcher's.
+# Publishes the client's own release: 1.8.9.jar, nebula-client-<version>.zip and
+# the signed client-manifest.json. The launcher reads that manifest, verifies it
+# with its embedded client key, and installs or updates the mod — so client
+# releases move independently of the launcher's.
 #
 # The signing tool is the manifest format's reference implementation and lives in
 # the installer repository; this workflow checks it out with the source token, so
 # both components' manifests are signed over byte-identical canonical documents.
+#
+# A release runs on a `client-v*` tag, on a push to `publish/client` (the same
+# three assets, with the version gradle.properties declares), or from the
+# Actions page. None of them reuses another release's package.
 #
 # Required configuration:
 #   secret  CLIENT_SIGNING_KEY     base64 Ed25519 seed for client-release-1
@@ -18,6 +22,10 @@ name: Release client
 on:
   push:
     tags: ["client-v*"]
+    # A release request without a tag: the version is what gradle.properties
+    # declares, and it is the only branch that publishes anything. The branch is
+    # kept at the commit that was released, so a release is one explicit push.
+    branches: ["publish/client"]
   workflow_dispatch:
     inputs:
       version:
@@ -57,9 +65,13 @@ jobs:
           if [ -n "${INPUT_VERSION:-}" ]; then
             VERSION="${INPUT_VERSION#client-v}"
             VERSION="${VERSION#v}"
-          else
+          elif [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
             VERSION="${GITHUB_REF_NAME#client-v}"
             VERSION="${VERSION#v}"
+          else
+            # A push to publish/client is a release request: the version is what
+            # gradle.properties declares, and the check below still compares it.
+            VERSION="$(sed -n 's/^nebula_version=//p' gradle.properties)"
           fi
           DECLARED="$(sed -n 's/^nebula_version=//p' gradle.properties)"
           if [ "$VERSION" != "$DECLARED" ]; then
@@ -86,25 +98,26 @@ jobs:
           done
           exit "$missing"
 
-      - name: Build the mod jar
+      - name: Build the artefacts
         shell: bash
         run: |
           set -euo pipefail
+          version="${{ steps.meta.outputs.version }}"
           gradle build nebulaClientJar nebulaVerify --no-daemon --console=plain
-          # The three files a release is made of: the jar the launcher
-          # downloads, the same file in the compatibility package, and the
-          # checksum manifest that describes the file on disk.
+          # The artefacts a release is made of: the jar the launcher installs,
+          # the ZIP that carries it at the installed path, and the checksum
+          # manifest inside that ZIP.
           test -f build/dist/1.8.9.jar
+          test -f "build/dist/nebula-client-${version}.zip"
           test -f build/client/.nebula/client/1.8.9.jar
           test -f build/client/nebula-files.json
           # 1.8.9.jar — the mod under the name of the game it mods. The
-          # launcher downloads exactly this file, and it is the reobfuscated
+          # launcher installs exactly this file, and it is the reobfuscated
           # production jar, not a sources or intermediate one.
           jar="build/dist/1.8.9.jar"
-          test -f "$jar"
-          python3 - "$jar" "${{ steps.meta.outputs.version }}" <<'PY'
+          python3 - "$jar" "$version" "build/dist/nebula-client-${version}.zip" <<'PY'
           import sys, zipfile
-          path, version = sys.argv[1], sys.argv[2]
+          path, version, package = sys.argv[1], sys.argv[2], sys.argv[3]
           archive = zipfile.ZipFile(path)
           names = set(archive.namelist())
           for required in ("com/nebula/client/Nebula.class", "mcmod.info"):
@@ -117,9 +130,28 @@ jobs:
           if version not in info:
               raise SystemExit(f"{path}: mcmod.info does not name {version}")
           print(f"{path}: {len(names)} entries, version {version}")
+          # The ZIP is the other artefact: it carries the same jar at the path
+          # the launcher installs it to, and nothing of the older mods/ layout.
+          packed = zipfile.ZipFile(package)
+          entries = [n for n in packed.namelist() if not n.endswith("/")]
+          if f"mods/NebulaClient-{version}.jar" in entries:
+              raise SystemExit(f"{package} carries the older mods/ path")
+          if any(n.startswith("mods/") for n in entries):
+              raise SystemExit(f"{package} carries an entry of the older mods/ layout")
+          if ".nebula/client/1.8.9.jar" not in entries:
+              raise SystemExit(f"{package} does not carry .nebula/client/1.8.9.jar")
+          if "nebula-files.json" not in entries:
+              raise SystemExit(f"{package} does not carry nebula-files.json")
+          if len(entries) != 2:
+              raise SystemExit(f"{package} carries {len(entries)} files, expected 2")
+          data = open(path, "rb").read()
+          if packed.read(".nebula/client/1.8.9.jar") != data:
+              raise SystemExit(f"{package}: .nebula/client/1.8.9.jar is not {path}")
+          print(f"{package}: {len(entries)} files, the jar at .nebula/client/1.8.9.jar")
           PY
           mkdir -p dist
           cp "$jar" dist/1.8.9.jar
+          cp "build/dist/nebula-client-${version}.zip" dist/
           ls -la dist
 
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
@@ -131,7 +163,12 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: artem205455/Nebula-Installer
-          ref: ${{ vars.RELEASE_TOOLS_REF || 'main' }}
+          # `main` is the tool a release uses, and it cannot sign a jar yet: the
+          # installer's change is still an open pull request. This is the commit
+          # that gives the manifest its format — the same one the preflight
+          # measures — and RELEASE_TOOLS_REF replaces it; `main` replaces it the
+          # day the change is merged.
+          ref: ${{ vars.RELEASE_TOOLS_REF || '194249ad0ed1807c069cfd82053be9beba6b870d' }}
           path: .release-tools
           token: ${{ secrets.NEBULA_SOURCE_TOKEN }}
 
@@ -267,6 +304,7 @@ jobs:
           TAG="client-stable"
           ASSETS=(
             "dist/1.8.9.jar"
+            "dist/nebula-client-${VERSION}.zip"
             "dist/client-manifest.json"
           )
           if gh release view "${TAG}" --repo "${REPO}" >/dev/null 2>&1; then
@@ -278,4 +316,98 @@ jobs:
               --notes "Signed client releases. nebula-server serves these; the launcher installs and updates them." \
               --latest
           fi
-          echo "published ${REPO}@${TAG}; nebula-server will serve it"
+          # One release carries one ZIP: a `nebula-client-<other>.zip` left under
+          # the same tag is served by its own name, and a launcher pointed at it
+          # installs the package of another version — which is how a package of
+          # the older mods/ layout was still being installed.
+          current="nebula-client-${VERSION}.zip"
+          gh release view "${TAG}" --repo "${REPO}" --json assets --jq '.assets[].name' |
+            while IFS= read -r name; do
+              case "$name" in
+                nebula-client-*.zip)
+                  if [ "$name" != "$current" ]; then
+                    echo "removing the package of another version: ${name}"
+                    gh release delete-asset "${TAG}" "$name" --repo "${REPO}" --yes
+                  fi ;;
+              esac
+            done
+
+      # A release is not made until all three assets are in it: the signed
+      # manifest, the ZIP and the jar — and the bytes GitHub serves are the
+      # bytes that were built, not something else under the same name. The
+      # signature is checked over the downloaded jar with the real client key,
+      # never with one this job generated.
+      - name: Verify the published assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          CLIENT_PUBKEY: ${{ vars.CLIENT_PUBKEY }}
+          PUBLIC_BASE_URL: https://installer.nebula.xyz.ci:39079
+        run: |
+          set -euo pipefail
+          TAG="client-stable"
+          work="$RUNNER_TEMP/published"
+          rm -rf "$work"
+          mkdir -p "$work"
+          gh release view "${TAG}" --repo "${REPO}" --json assets \
+            --jq '.assets[] | "\(.name) \(.size)"' > "$work/assets.txt"
+          cat "$work/assets.txt"
+          for name in client-manifest.json "nebula-client-${VERSION}.zip" 1.8.9.jar; do
+            grep -q "^${name} " "$work/assets.txt" || {
+              echo "::error::the release has no ${name} asset"
+              exit 1
+            }
+          done
+          # No other package is left under the tag: a release that kept the ZIP
+          # of another version is one a launcher can still install by its name.
+          stale="$(grep -E '^nebula-client-.*\.zip ' "$work/assets.txt" |
+                     grep -v "^nebula-client-${VERSION}\.zip " || true)"
+          if [ -n "$stale" ]; then
+            echo "::error::the release carries another package beside ${VERSION}: ${stale}"
+            exit 1
+          fi
+          gh release download "${TAG}" --repo "${REPO}" --dir "$work" \
+            --pattern 1.8.9.jar --pattern "nebula-client-${VERSION}.zip" \
+            --pattern client-manifest.json --clobber
+          for file in 1.8.9.jar "nebula-client-${VERSION}.zip"; do
+            size="$(wc -c < "$work/$file")"
+            built="$(wc -c < "dist/$file")"
+            test "$size" = "$built" || {
+              echo "::error::${file} is ${size} bytes in the release, built ${built}"
+              exit 1
+            }
+            served="$(sha256sum "$work/$file" | cut -d' ' -f1)"
+            wanted="$(sha256sum "dist/$file" | cut -d' ' -f1)"
+            test "$served" = "$wanted" || {
+              echo "::error::${file} in the release is ${served}, built ${wanted}"
+              exit 1
+            }
+            echo "${file}: ${size} bytes, sha256 ${served}"
+          done
+          # The URL the manifest names is the asset that was published, and the
+          # size and SHA-256 in it are that file's own bytes.
+          python3 - "$work" "$VERSION" <<'PY'
+          import hashlib, json, sys
+          work, version = sys.argv[1], sys.argv[2]
+          package = json.load(open(f"{work}/client-manifest.json", encoding="utf-8"))["package"]
+          data = open(f"{work}/1.8.9.jar", "rb").read()
+          if not package["url"].endswith("/1.8.9.jar"):
+              raise SystemExit(f"url = {package['url']}, want the published 1.8.9.jar")
+          if package["size"] != len(data):
+              raise SystemExit(f"size = {package['size']}, the asset is {len(data)}")
+          digest = hashlib.sha256(data).hexdigest()
+          if package["sha256"] != digest:
+              raise SystemExit(f"sha256 = {package['sha256']}, the asset is {digest}")
+          print(f"client-manifest.json: {package['url']}, {len(data)} bytes, sha256 {digest}")
+          PY
+          cd .release-tools
+          ALLOW_HTTP=""
+          case "${PUBLIC_BASE_URL}" in http://*) ALLOW_HTTP="-allow-plain-http" ;; esac
+          go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release verify \
+            -manifest "$work/client-manifest.json" \
+            -package "$work/1.8.9.jar" \
+            -pubkey-env CLIENT_PUBKEY \
+            ${ALLOW_HTTP}
+          echo "the release carries client-manifest.json, nebula-client-${VERSION}.zip and 1.8.9.jar, and the manifest verifies over the published jar"

@@ -61,37 +61,22 @@ jobs:
             exit 1
           fi
 
-      # The tree the launcher unpacks into the game directory, kept for the
-      # compatibility path a machine that has not moved to the jar still uses.
-      - name: Assemble the older client package
-        run: gradle nebulaClientPackage nebulaVerifyClientPackage --no-daemon --console=plain
+      # Both artefacts a release publishes, with every check that can be made
+      # without the game: the jar, the package, the ZIP, and the source layout.
+      - name: Assemble the artefacts
+        run: gradle nebulaVerify --no-daemon --console=plain
 
-      # The production artefact is the reobfuscated mod jar itself: the file the
-      # game loads, checked here the way the release workflow checks it.
-      - name: Stage the mod jar
+      # The production artefacts are the reobfuscated mod jar and the ZIP that
+      # carries it: the files the release workflow publishes and checks.
+      - name: Stage the artefacts
         run: |
           set -euo pipefail
           version=$(sed -n 's/^nebula_version=//p' gradle.properties)
-          jar="build/libs/NebulaClient-${version}.jar"
-          test -f "$jar"
-          python3 - "$jar" "$version" <<'PY'
-          import sys, zipfile
-          path, version = sys.argv[1], sys.argv[2]
-          archive = zipfile.ZipFile(path)
-          names = set(archive.namelist())
-          for required in ("com/nebula/client/Nebula.class", "mcmod.info"):
-              if required not in names:
-                  raise SystemExit(f"{path} does not contain {required}")
-          if any(n.startswith("net/minecraft/") or n.startswith("net/minecraftforge/")
-                 for n in names):
-              raise SystemExit(f"{path} bundles Minecraft classes")
-          if version not in archive.read("mcmod.info").decode("utf-8"):
-              raise SystemExit(f"{path}: mcmod.info does not name {version}")
-          print(f"{path}: {len(names)} entries, version {version}")
-          PY
+          test -f build/dist/1.8.9.jar
+          test -f "build/dist/nebula-client-${version}.zip"
           mkdir -p dist
-          cp "$jar" "dist/nebula-client-${version}.jar"
-          (cd build/client && zip -r "../../dist/nebula-client-${version}-package.zip" .)
+          cp build/dist/1.8.9.jar dist/1.8.9.jar
+          cp "build/dist/nebula-client-${version}.zip" dist/
           ls -la dist
 
       - name: Keep the artefacts
@@ -99,8 +84,8 @@ jobs:
         with:
           name: nebula-client
           path: |
-            dist/nebula-client-*.jar
-            dist/nebula-client-*-package.zip
+            dist/1.8.9.jar
+            dist/nebula-client-*.zip
             build/client/nebula-files.json
           if-no-files-found: error
 

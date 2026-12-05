@@ -125,21 +125,21 @@ gradle wrapper --gradle-version 2.14.1   # once: generates gradle-wrapper.jar
 ./gradlew nebulaVerify                   # the structural checks CI runs as `test`
 ./gradlew nebulaClientJar                # -> build/dist/1.8.9.jar, the file the launcher installs
 ./gradlew nebulaVerifyClientJar          # checks that it is the release jar
-./gradlew nebulaClientPackage            # -> build/client, the older package shape
-./gradlew nebulaVerifyClientPackage      # checks that package's manifest and jar
+./gradlew nebulaClientZip                # -> build/dist/nebula-client-<v>.zip, the release ZIP
+./gradlew nebulaVerifyClientZip          # checks the ZIP carries that same jar, at its path
 ```
 
-The shipping artefact is `build/dist/1.8.9.jar`: the reobfuscated mod jar, copied
-by `nebulaClientJar` from `build/libs/NebulaClient-<version>.jar` and published by
-the release workflow as the signed client release (`package.format: "jar"`). The
-launcher installs it as `<gamedir>/.nebula/client/1.8.9.jar` and attaches it to
-the class path of the launch command. It is the Nebula Client under the name of the
-game it mods, and **not** a vanilla Minecraft jar: the game's own jar is
-`versions/1.8.9/1.8.9.jar`, which the launcher prepares from Mojang's metadata.
-The mod is never copied into `mods/`. `nebulaClientPackage` still assembles
-`build/client` — `nebula-files.json` plus `.nebula/client/1.8.9.jar` — for a
-launcher that predates `package.format`; `nebulaVerify` runs every check, so the
-`test` job covers the same files a launcher installs.
+A release publishes three assets: `client-manifest.json`, `nebula-client-<v>.zip`
+and `1.8.9.jar`. The manifest names the jar (`package.format: "jar"`), so the
+launcher installs `1.8.9.jar` as `<gamedir>/.nebula/client/1.8.9.jar` and attaches
+it to the class path of the launch command. The ZIP is the other artefact of the
+same release: it carries exactly `.nebula/client/1.8.9.jar` and
+`nebula-files.json`, never `mods/NebulaClient-<version>.jar`, and the jar inside
+it is byte-identical to the published `1.8.9.jar` — the file the signed digest
+describes. It is the Nebula Client under the name of the game it mods, and **not**
+a vanilla Minecraft jar: the game's own jar is `versions/1.8.9/1.8.9.jar`, which
+the launcher prepares from Mojang's metadata. The mod is never copied into
+`mods/`.
 
 The repository ships `gradle/wrapper/gradle-wrapper.properties` but not
 `gradle-wrapper.jar`, which is a binary: generate it once with the command above

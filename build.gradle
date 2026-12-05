@@ -153,8 +153,8 @@ jar {
  * wrong package, a jar missing its mod metadata, or a checksum manifest that does
  * not describe the jar beside it would all break an installation.
  */
-task nebulaVerify(dependsOn: "nebulaVerifyClientPackage") {
-    description = "Check the source layout, the release jar and the client package."
+task nebulaVerify(dependsOn: ["nebulaVerifyClientPackage", "nebulaVerifyClientZip"]) {
+    description = "Check the source layout, the release jar, the package and the ZIP."
     group = "nebula"
 
     doLast {
@@ -385,5 +385,84 @@ task nebulaVerifyClientPackage(dependsOn: "nebulaClientPackage") {
             throw new GradleException("nebula-files.json records size ${entry.size} for ${entry.path}, the file is ${jar.length()}")
         }
         logger.lifecycle("nebula: client package verified (${entry.path})")
+    }
+}
+
+
+/*
+ * The ZIP a release publishes beside the jar: the same tree a launcher unpacks,
+ * archived under the release's own name. The jar and the ZIP are two assets of
+ * one release — neither replaces the other, and neither is ever an empty file.
+ */
+task nebulaClientZip(type: Zip, dependsOn: "nebulaVerifyClientPackage") {
+    description = "Assemble build/dist/nebula-client-<version>.zip, the client package."
+    group = "nebula"
+
+    from("$buildDir/client")
+    includeEmptyDirs = false
+    archiveName = "nebula-client-${project.nebula_version}.zip"
+    destinationDir = file("$buildDir/dist")
+}
+
+/*
+ * The ZIP is an artefact of a release, so it is checked as one: exactly the two
+ * entries of the contract, the jar inside it is the file the release publishes
+ * (same size and SHA-256), and no path of the older layout is left in it.
+ */
+task nebulaVerifyClientZip(dependsOn: "nebulaClientZip") {
+    description = "Check build/dist/nebula-client-<version>.zip: the jar, at its new path."
+    group = "nebula"
+
+    doLast {
+        File archive = file("$buildDir/dist/nebula-client-${project.nebula_version}.zip")
+        if (!archive.isFile()) {
+            throw new GradleException("${archive} is missing")
+        }
+        File jar = file("$buildDir/dist/1.8.9.jar")
+        if (!jar.isFile()) {
+            throw new GradleException("build/dist/1.8.9.jar is missing")
+        }
+        List<String> names = []
+        byte[] inside = null
+        java.util.zip.ZipFile zip = new java.util.zip.ZipFile(archive)
+        try {
+            java.util.Enumeration entries = zip.entries()
+            while (entries.hasMoreElements()) {
+                java.util.zip.ZipEntry entry = (java.util.zip.ZipEntry) entries.nextElement()
+                names << entry.getName()
+                if (!entry.isDirectory() && entry.getName() == ".nebula/client/1.8.9.jar") {
+                    inside = zip.getInputStream(entry).bytes
+                }
+            }
+        } finally {
+            zip.close()
+        }
+        // The older layout installed mods/NebulaClient-<version>.jar; a release
+        // that still carries it is the package the launcher refuses as "an entry
+        // is outside the release contract", so it never leaves this build.
+        long older = names.count { String n -> n.startsWith("mods/") }
+        if (older > 0) {
+            throw new GradleException("the zip carries ${older} entry of the older mods/ layout")
+        }
+        if (!names.contains(".nebula/client/1.8.9.jar")) {
+            throw new GradleException("the zip does not carry .nebula/client/1.8.9.jar")
+        }
+        if (!names.contains("nebula-files.json")) {
+            throw new GradleException("the zip does not carry nebula-files.json")
+        }
+        long files = names.count { String n -> !n.endsWith("/") }
+        if (files != 2) {
+            throw new GradleException("the zip carries ${files} files, expected 2: the jar and its manifest")
+        }
+        if (inside == null) {
+            throw new GradleException("the zip's .nebula/client/1.8.9.jar cannot be read")
+        }
+        java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256")
+        String inner = digest.digest(inside).encodeHex().toString()
+        String outer = digest.digest(jar.bytes).encodeHex().toString()
+        if (inside.length != (long) jar.length() || inner != outer) {
+            throw new GradleException("the zip's jar is not build/dist/1.8.9.jar: ${inner}, ${outer}")
+        }
+        logger.lifecycle("nebula: ${archive.name} verified (1.8.9.jar, sha256 ${outer})")
     }
 }
