@@ -15,7 +15,7 @@ public final class Brand {
     public static final String MOD_ID = "nebula";
     public static final String NAME = "Nebula Client";
     public static final String SHORT_NAME = "Nebula";
-    public static final String VERSION = "1.0.0";
+    public static final String VERSION = "1.1.0";
     public static final String CHANNEL = "stable";
     public static final String MINECRAFT_VERSION = "1.8.9";
     public static final String PUBLISHER = "Nebula";

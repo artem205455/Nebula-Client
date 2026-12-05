@@ -4,6 +4,7 @@ import com.nebula.client.config.InterfaceSettings;
 import com.nebula.client.core.Client;
 import com.nebula.client.events.Render2DEvent;
 import com.nebula.client.modules.HudModule;
+import com.nebula.client.rendering.Animations;
 import com.nebula.client.rendering.Colors;
 import com.nebula.client.rendering.Render2D;
 import java.util.List;
@@ -14,9 +15,11 @@ import net.minecraft.client.renderer.GlStateManager;
  * Draws the HUD elements the player switched on, at the interface scale, in the
  * order they were registered.
  *
- * <p>The HUD owns nothing: positions and toggles live on the modules, so the
- * editor, the ClickGUI and the config all see the same state without a copy to
- * keep in step.</p>
+ * <p>The HUD owns nothing: positions, scale and toggles live on the modules, so
+ * the editor, the ClickGUI and the config all see the same state without a copy
+ * to keep in step. Each element is drawn inside its own matrix — a translation to
+ * its position and its own scale — which is what lets one element be larger than
+ * another without a second set of coordinates for every module.</p>
  */
 public final class HudManager {
 
@@ -33,6 +36,8 @@ public final class HudManager {
         if (mc.gameSettings.hideGUI) {
             return;
         }
+        // One clock for the frame: every element animates on the same step.
+        Animations.frame();
         if (mc.currentScreen instanceof HudEditorScreen) {
             // The editor draws the elements itself, at their real positions.
             return;
@@ -43,13 +48,13 @@ public final class HudManager {
         drawAll();
     }
 
-    /** Every enabled element, at its position, scaled. Used by the HUD and its editor. */
+    /** Every enabled element, at its position and scale. Used by the HUD and its editor. */
     public void drawAll() {
         if (Client.get().config() == null) {
             return;
         }
         InterfaceSettings settings = Client.get().config().interfaceSettings();
-        float scale = Math.max(0.25F, settings.getHudScale());
+        float scale = scale();
         List<HudModule> elements = Client.get().modules().hud();
 
         GlStateManager.pushMatrix();
@@ -59,26 +64,40 @@ public final class HudManager {
             if (!module.isEnabled()) {
                 continue;
             }
-            if (settings.isHudBackground()) {
-                Render2D.rect(module.getX() - PADDING, module.getY() - PADDING,
-                        module.getWidth() + (PADDING * 2), module.getHeight() + (PADDING * 2),
-                        Colors.SURFACE);
+            float elementScale = module.getScale();
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(module.getX(), module.getY(), 0.0F);
+            if (elementScale != 1.0F) {
+                GlStateManager.scale(elementScale, elementScale, 1.0F);
             }
-            module.renderHud(module.getX(), module.getY());
+            if (settings.isHudBackground()) {
+                Render2D.rect(-PADDING, -PADDING,
+                        module.getWidth() + (PADDING * 2),
+                        module.getHeight() + (PADDING * 2), Colors.SURFACE);
+            }
+            module.renderHud(0, 0);
+            GlStateManager.popMatrix();
         }
         GlStateManager.popMatrix();
     }
 
-    /** Keeps an element inside the screen, in HUD units. */
+    /** Keeps an element, at its own scale, inside the screen, in HUD units. */
     public void clamp(HudModule module) {
-        float scale = Math.max(0.25F, Client.get().config().interfaceSettings().getHudScale());
-        int maxX = (int) (Render2D.scaledWidth() / scale) - module.getWidth() - PADDING;
-        int maxY = (int) (Render2D.scaledHeight() / scale) - module.getHeight() - PADDING;
+        float scale = scale();
+        int width = module.getScaledWidth();
+        int height = module.getScaledHeight();
+        int maxX = (int) (Render2D.scaledWidth() / scale) - width - PADDING;
+        int maxY = (int) (Render2D.scaledHeight() / scale) - height - PADDING;
         module.setX(Math.max(PADDING, Math.min(maxX, module.getX())));
         module.setY(Math.max(PADDING, Math.min(maxY, module.getY())));
     }
 
     public float scale() {
         return Math.max(0.25F, Client.get().config().interfaceSettings().getHudScale());
+    }
+
+    /** The inset between an element's text and the surface behind it, in HUD units. */
+    public static int padding() {
+        return PADDING;
     }
 }

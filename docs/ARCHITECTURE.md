@@ -63,7 +63,7 @@ Forge TickEvent.ClientTickEvent (END)
    GameTickEvent ──► Client.onTick
                         ├─ ModuleManager.tick()      every enabled module, throttled
                         ├─ ModuleManager.pollKeys()  press and release edges
-                        ├─ Keybinds.poll()           ClickGUI / HUD editor
+                        ├─ Keybinds.poll()           the Nebula menu / HUD editor
                         ├─ ConfigManager.tick()      debounced autosave
                         └─ CosmeticsManager.tick()   what the players show
 
@@ -89,20 +89,47 @@ pass.
 ## The HUD model
 
 A HUD element is a `HudModule`: a module in category HUD that also knows its own
-size and how to draw itself at a given corner. Position is stored in **HUD
-units** — the coordinate space before the interface scale — so raising the scale
-from 1.0 to 1.5 moves everything proportionally instead of scattering it.
+size, its own default position, its own scale, and how to draw itself at a given
+corner. There is no module that switches the others on and off: the HUD is a system
+of elements, not one module, and every element is toggled, positioned and scaled on
+its own.
 
-Three consumers read that one position: `HudManager` draws it every frame, the
-editor drags it, and `ModuleState` saves it. There is no second copy.
+Position is stored in **HUD units** — the coordinate space before the interface
+scale — so raising the scale from 1.0 to 1.5 moves everything proportionally
+instead of scattering it. Scale is the element's own (`0.5`–`2.0`), so one element
+can be larger than another; the interface scale multiplies it rather than replacing
+it, and `HudManager` draws each element inside its own matrix.
+
+Four consumers read that one state: `HudManager` draws it every frame, the editor
+moves and resizes it, `ModuleState` saves `x`, `y` and `scale`, and the defaults
+are kept on the element, so `RESET` restores them without a second table to drift
+from this one.
 
 ## The ClickGUI model
 
-A category panel lays its rows out into a list of `Row` objects — module row, key
-row, one row per setting — and both `draw` and `click` read that same list. A
-click can therefore never land somewhere the eye did not see, and clipping,
-scrolling and dragging need no widget tree. The layout is rebuilt when the panel
-moves, scrolls, or a module opens, not once per frame.
+One panel, not one window per category. It holds a rail of categories, a search
+field, a grid of module cards and, in place of the grid, the settings of the card
+that was opened. The cards and the settings rows are laid out into lists that both
+`draw` and `click` read, so a click can never land somewhere the eye did not see.
+
+The filtered list is rebuilt when the grid is laid out and dropped when the rail,
+the search or the settings view changes — once per frame, not six times, which is
+what drawing, paging and the wheel used to cost.
+
+The compact menu (`NebulaMenuScreen`) is the way in: `Mods` opens this panel, the
+pencil opens the HUD editor, and Right Shift opens the menu. The panel steps back
+to the menu on its own key and closes on Esc.
+
+## The text model
+
+Two faces draw every string: `NebulaFont`, a 5 × 7 bitmap face that the client
+draws itself and the only one of the two that carries Cyrillic, and the game's own
+`FontRenderer`. `Fonts` selects between them and draws a run of characters the
+Nebula face carries as one OpenGL batch; a character it lacks is drawn by the game's
+font at the same cursor, so a missing glyph is a fallback rather than a hole.
+
+Widths and truncated labels are cached, because a HUD line measures itself every
+frame and the same string is measured again and again.
 
 ## The config model
 

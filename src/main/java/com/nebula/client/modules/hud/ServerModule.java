@@ -12,7 +12,7 @@ public final class ServerModule extends HudModule {
     private String text = "";
 
     public ServerModule() {
-        super("server", "Server", "The address of the current server.", 4, 54);
+        super("server", "Server", "The address of the current server.", 8, 82);
     }
 
     @Override

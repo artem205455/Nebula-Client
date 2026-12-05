@@ -29,19 +29,22 @@ there isn't one.
 
 ### The one apparent contradiction
 
-The mark in `logo.svg` is violet (`#8B5CF6 → #6D28D9 → #3B0764`); the interface is
-blue. That is not an error here, and it is not a change: it is exactly what the
-installer ships today. Its README calls `logo.svg` a fallback and its CSS says
-the accent is "taken from the mark", which is true of the exported mark that the
-repository does not contain yet. The client reproduces the installer as it is and
-does not guess at the PNG. When the exported mark arrives, both products get it
-at the same time — see `brand/README.md`.
+`brand/logo.png` is the product's mark; `brand/logo.svg` is a vector of the same
+geometry, and both are blue. An earlier version of this document described a
+violet disc with two dots, which was neither of those files: it was the previous
+mark, and it is not drawn any more. `rendering/BrandMark` draws the vector, so the
+menu, the main menu, the ClickGUI header and the installer show one mark.
 
 ## Typography
 
-Minecraft 1.8.9 has one bitmap font and no way to load a second one without
-carrying a font renderer, so the installer's Segoe UI cannot come along. What
-does come along is its *rules*:
+Two faces exist, and Client settings switches between them: `Nebula font`, the
+product's own bitmap face in `rendering/NebulaFont`, and `Minecraft font`, the
+game's own. The Nebula face is the default because it is the only one of the two
+that carries Cyrillic; a character it lacks is drawn with the game's font at the
+same cursor, so a missing glyph is a fallback rather than a hole.
+
+Both faces keep the installer's *rules*; its Segoe UI cannot come along, because
+1.8.9 has no font renderer that loads a TrueType file.
 
 | Installer | Here |
 | --- | --- |
@@ -50,7 +53,7 @@ does come along is its *rules*:
 | One accent underline under the wordmark | the same 1 px accent rule under `NEBULA` and the watermark |
 | No italics, no weights below 600 | uppercase and colour carry the hierarchy instead |
 
-Nothing is bold, because the font has one weight; nothing is centred except a
+Nothing is bold, because neither face has a weight; nothing is centred except a
 button's own label and a dialog's own question.
 
 ## Motion
@@ -83,10 +86,15 @@ snaps every transition instead of slowing it down.
 
 ## The mark
 
-`rendering/BrandMark` draws the `logo.svg` geometry directly: a disc on the
-three-stop gradient, the two light strokes as sampled beziers, the two dots at
-(179, 96) and (96, 154) of a 256 × 256 viewBox. Circle segments are 48-step
-triangle fans, which is enough at the 44 px the main menu uses.
+`rendering/BrandMark` draws the `logo.svg` geometry directly: a lit right face,
+a shaded left face and the crossbar across them — the product's mark, in the
+1024 × 1024 view box the SVG states, so the two can be compared point by point.
+Nothing is redrawn by eye: `brand/logo.png` is the authoritative mark, the SVG is
+a vector of it, and the drawing is the SVG's own coordinates.
 
-It is a port, not a redraw: the viewBox coordinates, the colour stops, the stroke
-widths and the opacity of each stroke are the SVG's own values.
+The mark is drawn as three quads, not as a texture, because Minecraft 1.8.9 bundles
+no SVG rasteriser: the shape scales to the 18 px of the menu and the 42 px of the
+main menu without a second asset to keep in step.
+
+There is one mark. The round mark of the previous client is not drawn anywhere,
+and a screen that showed it beside this one would be two products.

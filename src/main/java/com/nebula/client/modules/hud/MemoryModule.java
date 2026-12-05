@@ -10,7 +10,7 @@ public final class MemoryModule extends HudModule {
     private String text = "";
 
     public MemoryModule() {
-        super("memory", "Memory", "Java heap in use.", 4, 78);
+        super("memory", "Memory", "Java heap in use.", 8, 96);
     }
 
     @Override

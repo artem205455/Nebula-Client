@@ -2,13 +2,14 @@ package com.nebula.client.config;
 
 import com.nebula.client.modules.setting.Setting;
 import com.nebula.client.rendering.Colors;
+import com.nebula.client.rendering.Fonts;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 /**
  * Interface preferences: HUD scale, whether HUD elements sit on a surface, text
- * shadows, the accent, and whether screens animate.
+ * shadows, the accent, the font, and whether screens animate.
  *
  * <p>These belong to the client, not to a profile: switching a profile changes
  * what the client does, not how it looks while doing it. They are edited on the
@@ -28,6 +29,8 @@ public final class InterfaceSettings {
                     new String[]{"Nebula blue", "Deep blue", "Soft blue"});
     private final Setting.Bool animations =
             new Setting.Bool("animations", "Animations", true);
+    private final Setting.Option font =
+            new Setting.Option("font", "Font", new String[]{"Nebula font", "Minecraft font"});
 
     private final List<Setting> settings = new ArrayList<Setting>();
 
@@ -36,10 +39,13 @@ public final class InterfaceSettings {
         settings.add(hudBackground);
         settings.add(hudShadow);
         settings.add(accent);
+        settings.add(font);
         settings.add(animations);
 
         accent.changed(this::applyAccent);
+        font.changed(this::applyFont);
         applyAccent();
+        applyFont();
     }
 
     public List<Setting> getSettings() {
@@ -72,5 +78,16 @@ public final class InterfaceSettings {
         } else {
             Colors.useAccent(Colors.ACCENT_BLUE);
         }
+    }
+
+    /**
+     * Selects the chosen face for every screen and the HUD.
+     *
+     * <p>Applied on start from the file and again on every change, so the face a
+     * player picks is the face the next frame draws — not one that needs a
+     * restart.</p>
+     */
+    public void applyFont() {
+        Fonts.useNebula(font.getIndex() == 0);
     }
 }

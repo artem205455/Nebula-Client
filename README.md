@@ -34,7 +34,7 @@ than re-inventing them.
 |                                                         [ OPTIONS      ]|
 |                                                         [ MODS         ]|
 |  PROFILE  default                                       [ QUIT GAME    ]|
-|  CLICKGUI RSHIFT  ·  HUD EDITOR RCONTROL                                |
+|  MENU RSHIFT  ·  HUD EDITOR RCONTROL                                    |
 +-------------------------------------------------------------------------+
 ```
 
@@ -43,13 +43,16 @@ than re-inventing them.
 | Requirement | Where |
 | --- | --- |
 | Own main menu, replacing the vanilla one | `ui/NebulaMainMenu`, `events/ForgeBridge` |
+| Compact menu on Right Shift: the mark, Mods and the HUD editor | `ui/NebulaMenuScreen` |
 | ClickGUI: one panel, tabs, search, category rail, card grid, pages | `clickgui/ClickGuiScreen` |
 | Module system with typed settings | `modules/`, `modules/setting` |
-| Configurable HUD, nine elements | `modules/hud/`, `hud/HudManager` |
-| Dragging HUD elements, saved on release | `hud/HudEditorScreen` |
+| Configurable HUD, nine elements, each with its own position and scale | `modules/hud/`, `hud/HudManager` |
+| HUD editor: move, resize, switch on or off, reset, saved | `hud/HudEditorScreen` |
+| Keystrokes with WASD, LMB/RMB, click rate, size setting | `modules/hud/KeystrokesModule` |
+| Two faces: the Nebula font with Cyrillic, and the game's own | `rendering/Fonts`, `rendering/NebulaFont` |
 | Profiles: save, load, delete the whole module set | `config/ProfileManager`, `ui/ProfilesScreen` |
 | Settings that survive a restart | `config/ConfigManager` |
-| Interface settings: HUD scale, surface, shadow, accent, motion | `config/InterfaceSettings`, `ui/SettingsScreen` |
+| Interface settings: HUD scale, surface, shadow, accent, font, motion | `config/InterfaceSettings`, `ui/SettingsScreen` |
 | Safe performance switches | `modules/performance/`, `optimization/` |
 | Forge 1.8.9 integration | `Nebula`, `events/ForgeBridge` |
 | Install layout, integrity check, launcher handshake | `integrity/`, `docs/INSTALL-LAYOUT.md` |
@@ -63,8 +66,9 @@ entry that opens nothing, and no "coming soon" panel.
 
 | Action | Default | Where to change it |
 | --- | --- | --- |
-| Open the ClickGUI | `RSHIFT` | Options → Controls → Nebula |
-| Edit the HUD | `RCONTROL` | Options → Controls → Nebula |
+| Open the Nebula menu | `RSHIFT` | Options → Controls → Nebula |
+| Mods: open the ClickGUI | — | Nebula menu → Mods |
+| Edit the HUD | `RCONTROL`, or the menu's pencil | Options → Controls → Nebula |
 | Toggle or hold any module | unbound | ClickGUI → right-click a module → Key |
 
 Module keys are stored per module, in the client's own config, so a profile can
@@ -79,8 +83,9 @@ carry a different set.
   pretending about, so the interface is flat surfaces, hairlines and one accent
   gradient — which is what the installer looks like anyway.
 * No launcher. Launching is the launcher's job; this mod is what it launches.
-* No invented logo. `brand/logo.svg` is the installer's own mark, byte for byte,
-  and `rendering/BrandMark` is a port of that file's geometry. See
+* No invented logo. `brand/logo.png` is the product's mark, byte for byte;
+  `brand/logo.svg` is a vector of the same geometry, and `rendering/BrandMark`
+  draws that geometry, so there is one mark and not two. See
   [docs/VISUAL-LANGUAGE.md](docs/VISUAL-LANGUAGE.md).
 
 ## Layout
@@ -101,14 +106,14 @@ carry a different set.
     │   ├── core/                Client, Brand, key binds, the dirty flag, logging
     │   ├── events/              the client's bus, and the one Forge bridge
     │   ├── modules/             Module, HudModule, settings, ModuleManager, all modules
-    │   ├── hud/                 HUD renderer and editor
-    │   ├── clickgui/            ClickGUI screen and its category columns
-    │   ├── ui/                  screens, buttons, setting widgets, text field
+    │   ├── hud/                 HUD renderer and the HUD editor
+    │   ├── clickgui/            the one-panel ClickGUI: rail, search, card grid
+    │   ├── ui/                  screens, the compact menu, buttons, widgets, text field
     │   ├── config/              settings.json, profiles, interface settings
     │   ├── optimization/        frame clock, the switches themselves
     │   ├── integrity/           install record and checksum verification
     │   ├── cosmetics/           Nebula skins and capes, asked for and drawn
-    │   └── rendering/           palette, text, flat 2D drawing, the mark
+    │   └── rendering/           palette, two faces, 2D drawing, icons, the mark
     └── resources/mcmod.info
 ```
 
@@ -166,6 +171,23 @@ between the three repositories is written down once, in
 A client update replaces `.nebula/client/1.8.9.jar` and the launcher's record and
 nothing else, so no setting, profile, world or screenshot is ever a target — and
 no mod of the player's in `mods/` is either.
+
+## Versions and updates
+
+The launcher installs what the latest client release publishes, so a change to this
+repository reaches a player only as a new release: a build that keeps `1.0.0` is
+never downloaded again, and a jar the launcher already has stays on disk.
+
+A release is therefore two things that must move together, and `nebula_version` in
+`gradle.properties` with `Brand.VERSION` in `core/Brand.java` is what names it
+(the build fails when the two disagree). Bumping both, tagging `client-v<version>`
+and letting `.github/workflows/release.yml` publish `1.8.9.jar`,
+`nebula-client-<version>.zip` and the signed `client-manifest.json` is the whole
+of the update path.
+
+Updating the source without the version leaves the installed client exactly as it
+was: that is why `1.0.0`, the release the launcher still installs, predates the
+one-panel ClickGUI and the compact menu.
 
 ## Tests
 

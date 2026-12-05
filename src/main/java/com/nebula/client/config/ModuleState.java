@@ -40,6 +40,7 @@ final class ModuleState {
             HudModule hud = (HudModule) module;
             entry.addProperty("x", Integer.valueOf(hud.getX()));
             entry.addProperty("y", Integer.valueOf(hud.getY()));
+            entry.addProperty("scale", Float.valueOf(hud.getScale()));
         }
         JsonObject settings = new JsonObject();
         for (Setting setting : module.getSettings()) {
@@ -75,6 +76,9 @@ final class ModuleState {
             }
             if (entry.has("y")) {
                 hud.setY(entry.get("y").getAsInt());
+            }
+            if (entry.has("scale")) {
+                hud.setScale(entry.get("scale").getAsFloat());
             }
         }
         JsonElement settingsElement = entry.get("settings");

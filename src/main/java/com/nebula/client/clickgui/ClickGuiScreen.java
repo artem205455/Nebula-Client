@@ -12,6 +12,7 @@ import com.nebula.client.rendering.Fonts;
 import com.nebula.client.rendering.Glyphs;
 import com.nebula.client.rendering.Render2D;
 import com.nebula.client.ui.NebulaButton;
+import com.nebula.client.ui.NebulaMenuScreen;
 import com.nebula.client.ui.ProfilesScreen;
 import com.nebula.client.ui.SettingsList;
 import com.nebula.client.ui.SettingsScreen;
@@ -60,6 +61,16 @@ public final class ClickGuiScreen extends UiScreen {
     private final List<Row> settingRows = new ArrayList<Row>();
     private final int[] tabX = new int[TABS.length];
     private final int[] tabWidth = new int[TABS.length];
+
+    /**
+     * The modules the current rail and search select, rebuilt once per frame.
+     *
+     * <p>Drawing the grid, counting pages and reading the wheel each asked for
+     * the same filtered list, which is a fresh list and a string comparison per
+     * module, six times per frame. The list is rebuilt when the grid is laid
+     * out and dropped when anything that filters it changes.</p>
+     */
+    private List<Module> visible;
 
     private Category selected;
     private Module settingsFor;
@@ -131,6 +142,9 @@ public final class ClickGuiScreen extends UiScreen {
     }
 
     private List<Module> matching() {
+        if (visible != null) {
+            return visible;
+        }
         List<Module> out = new ArrayList<Module>();
         String query = search.getText().trim().toLowerCase(Locale.ROOT);
         for (Module module : Client.get().modules().all()) {
@@ -146,7 +160,8 @@ public final class ClickGuiScreen extends UiScreen {
             }
             out.add(module);
         }
-        return out;
+        visible = out;
+        return visible;
     }
 
     private int columns() {
@@ -169,6 +184,7 @@ public final class ClickGuiScreen extends UiScreen {
 
     private void layoutCards() {
         cards.clear();
+        visible = null;
         List<Module> matching = matching();
         int per = perPage();
         page = Math.max(0, Math.min(pageCount() - 1, page));
@@ -376,7 +392,8 @@ public final class ClickGuiScreen extends UiScreen {
             }
         }
         Keybinds keybinds = Client.get().keybinds();
-        Fonts.right(keybinds == null ? "RSHIFT" : keybinds.clickGuiKeyName() + " CLOSES",
+        Fonts.right(keybinds == null ? "RSHIFT MENU"
+                : keybinds.clickGuiKeyName() + " MENU",
                 (panelX + panelW) - PAD, y, Colors.DIM, false);
     }
 
@@ -478,6 +495,7 @@ public final class ClickGuiScreen extends UiScreen {
             } else {
                 settingsFor = null;
                 settingsScroll = 0.0F;
+                visible = null;
             }
             return true;
         }
@@ -501,6 +519,7 @@ public final class ClickGuiScreen extends UiScreen {
             }
             selected = nav.category;
             settingsFor = null;
+            visible = null;
             page = 0;
             settingsScroll = 0.0F;
             return true;
@@ -636,16 +655,22 @@ public final class ClickGuiScreen extends UiScreen {
                 return;
             }
             if (search.keyTyped(typedChar, keyCode)) {
+                visible = null;
                 page = 0;
                 return;
             }
         }
         Keybinds keybinds = Client.get().keybinds();
-        if (keyCode == Keyboard.KEY_ESCAPE
-                || (keybinds != null && keyCode == keybinds.clickGuiKeyCode())) {
-            // Esc and the ClickGUI's own key both close it, which is what makes
-            // the key a toggle rather than a one-way door.
+        if (keyCode == Keyboard.KEY_ESCAPE) {
+            // Esc closes the panel; the menu's own key steps back to the menu,
+            // so Right Shift is one key that walks out through the screen that
+            // opened this one instead of dropping straight to the game.
             close();
+            return;
+        }
+        if (keybinds != null && keyCode == keybinds.clickGuiKeyCode()) {
+            save();
+            minecraft().displayGuiScreen(new NebulaMenuScreen());
             return;
         }
         super.keyTyped(typedChar, keyCode);
@@ -656,10 +681,14 @@ public final class ClickGuiScreen extends UiScreen {
                 && mouseY >= panelY && mouseY <= panelY + panelH;
     }
 
-    private void close() {
+    private void save() {
         searchActive = false;
         Dirty.mark();
         Client.get().config().flush();
+    }
+
+    private void close() {
+        save();
         minecraft().displayGuiScreen(null);
     }
 

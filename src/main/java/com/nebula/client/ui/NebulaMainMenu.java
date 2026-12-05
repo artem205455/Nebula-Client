@@ -143,7 +143,7 @@ public final class NebulaMainMenu extends UiScreen {
         Keybinds keys = client.keybinds();
         String clickGui = keys == null ? "?" : keys.clickGuiKeyName();
         String hudEditor = keys == null ? "?" : keys.hudEditorKeyName();
-        Fonts.text("ClickGUI  " + clickGui, innerX, y, Colors.TEXT, false);
+        Fonts.text("Menu  " + clickGui, innerX, y, Colors.TEXT, false);
         y += 12;
         Fonts.text("HUD editor  " + hudEditor, innerX, y, Colors.DIM, false);
 

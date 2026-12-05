@@ -13,7 +13,7 @@ public final class CoordinatesModule extends HudModule {
     private String text = "";
 
     public CoordinatesModule() {
-        super("coordinates", "Coordinates", "X, Y and Z of the player.", 4, 30);
+        super("coordinates", "Coordinates", "X, Y and Z of the player.", 8, 40);
     }
 
     @Override
