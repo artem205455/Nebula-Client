@@ -20,8 +20,10 @@ import com.nebula.client.ui.TextField;
 import com.nebula.client.ui.UiScreen;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
@@ -46,10 +48,10 @@ public final class ClickGuiScreen extends UiScreen {
     private static final int HEADER = 32;
     private static final int FOOTER = 18;
     private static final int PAD = 8;
-    private static final int RAIL_WIDTH = 92;
+    private static final int RAIL_WIDTH = 104;
     private static final int NAV_ROW = 17;
     private static final int CARD_GAP = 4;
-    private static final int CARD_HEIGHT = 42;
+    private static final int CARD_HEIGHT = 52;
     private static final int RADIUS = 4;
     private static final int SETTING_ROW = SettingsList.ROW_HEIGHT;
 
@@ -71,6 +73,16 @@ public final class ClickGuiScreen extends UiScreen {
      * out and dropped when anything that filters it changes.</p>
      */
     private List<Module> visible;
+
+    /**
+     * The two description lines of each card, wrapped once per width.
+     *
+     * <p>A card's description used to be one line cut at the switch, which left
+     * "X, Y an…" where a sentence belongs. The wrap costs a width for every
+     * prefix it tries, so it is kept by module and card width instead of being
+     * recomputed for every card in every frame.</p>
+     */
+    private final Map<String, String[]> wrapped = new HashMap<String, String[]>();
 
     private Category selected;
     private Module settingsFor;
@@ -165,7 +177,10 @@ public final class ClickGuiScreen extends UiScreen {
     }
 
     private int columns() {
-        return contentW() >= 300 ? 3 : 2;
+        // Three columns only where a card is still wide enough to hold a name and
+        // a description; a narrow panel takes two, which is what keeps "Coordi…"
+        // from becoming the whole name.
+        return contentW() >= 420 ? 3 : 2;
     }
 
     private int rows() {
@@ -190,14 +205,69 @@ public final class ClickGuiScreen extends UiScreen {
         page = Math.max(0, Math.min(pageCount() - 1, page));
         int start = page * per;
         int cardW = (contentW() - ((columns() - 1) * CARD_GAP)) / columns();
+        int reach = Math.max(24, cardW - 21 - 40);
         for (int index = start; index < matching.size() && index < start + per; index++) {
             int slot = index - start;
             int column = slot % columns();
             int row = slot / columns();
             int x = contentX() + (column * (cardW + CARD_GAP));
             int y = contentY() + (row * (CARD_HEIGHT + CARD_GAP));
-            cards.add(new Card(matching.get(index), x, y, cardW, CARD_HEIGHT));
+            cards.add(new Card(matching.get(index), describe(matching.get(index), reach),
+                    x, y, cardW, CARD_HEIGHT));
         }
+    }
+
+    /** Two lines of a description, at the width the card draws them, kept by width. */
+    private String[] describe(Module module, int width) {
+        String key = module.getId() + '\u0000' + width;
+        String[] cached = wrapped.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        String[] lines = wrap(module.getDescription(), width);
+        if (wrapped.size() >= 128) {
+            wrapped.clear();
+        }
+        wrapped.put(key, lines);
+        return lines;
+    }
+
+    /**
+     * A sentence broken into two lines of at most {@code width} pixels.
+     *
+     * <p>Broken at a space where there is one, so a card reads "Reduces
+     * knockback / from attacks." rather than "Reduces knockb…".</p>
+     */
+    private static String[] wrap(String text, int width) {
+        String[] lines = new String[]{"", ""};
+        String rest = text == null ? "" : text.trim();
+        for (int line = 0; line < lines.length; line++) {
+            if (rest.isEmpty()) {
+                break;
+            }
+            if (Fonts.width(rest) <= width) {
+                lines[line] = rest;
+                rest = "";
+                break;
+            }
+            int cut = rest.length();
+            while (cut > 0 && Fonts.width(rest.substring(0, cut)) > width) {
+                cut--;
+            }
+            int space = cut > 0 ? rest.lastIndexOf(' ', cut) : -1;
+            if (space > 0) {
+                cut = space;
+            }
+            if (cut <= 0) {
+                break;
+            }
+            lines[line] = rest.substring(0, cut).trim();
+            rest = rest.substring(cut).trim();
+        }
+        if (!rest.isEmpty()) {
+            lines[1] = Fonts.truncate((lines[1] + " " + rest).trim(), width);
+        }
+        return lines;
     }
 
     private void layoutRail() {
@@ -301,7 +371,7 @@ public final class ClickGuiScreen extends UiScreen {
             int colour = active ? Colors.TEXT : (over ? Colors.accentSoft() : Colors.DIM);
             Glyphs.draw(nav.category == null ? "all" : glyph(nav.category),
                     x + 6, nav.y + 5, colour);
-            Fonts.text(Fonts.truncate(label, RAIL_WIDTH - 44), x + 18, nav.y + 4, colour, false);
+            Fonts.text(Fonts.truncate(label, RAIL_WIDTH - 34), x + 18, nav.y + 4, colour, false);
             Fonts.right(Integer.toString(count), x + RAIL_WIDTH - 5, nav.y + 4,
                     active ? Colors.accentSoft() : Colors.DIM, false);
         }
@@ -324,19 +394,19 @@ public final class ClickGuiScreen extends UiScreen {
         Render2D.panel(card.x, card.y, card.width, card.height, 3,
                 over ? Colors.SURFACE_HOVER : Colors.SURFACE,
                 on ? Colors.alpha(Colors.accent(), 0x66) : Colors.LINE);
-        Glyphs.draw(glyph(card.module), card.x + 6, card.y + 7,
+        Glyphs.draw(glyph(card.module), card.x + 7, card.y + 7,
                 on ? Colors.accentSoft() : Colors.DIM);
-        int textX = card.x + 24;
-        int reach = Math.max(0, card.width - 58);
+        int textX = card.x + 21;
+        int reach = Math.max(24, card.width - 21 - 40);
         Fonts.text(Fonts.truncate(card.module.getName(), reach), textX, card.y + 6,
                 on ? Colors.TEXT : Colors.DIM, false);
-        Fonts.text(Fonts.truncate(card.module.getDescription(), reach), textX, card.y + 18,
-                Colors.DIM, false);
-        SettingsList.switchPill(card.x + card.width - 28, card.y + 6, on ? 1.0F : 0.0F);
-        if (!card.module.getSettings().isEmpty()) {
-            Glyphs.draw("gear", card.x + card.width - 26, card.y + 24,
-                    card.gearContains(mouseX, mouseY) ? Colors.accentSoft() : Colors.DIM);
+        Fonts.text(card.line1, textX, card.y + 20, Colors.DIM, false);
+        if (!card.line2.isEmpty()) {
+            Fonts.text(card.line2, textX, card.y + 31, Colors.DIM, false);
         }
+        SettingsList.switchPill(card.x + card.width - 28, card.y + 6, on ? 1.0F : 0.0F);
+        Glyphs.draw("gear", card.x + card.width - 26, card.y + card.height - 15,
+                card.gearContains(mouseX, mouseY) ? Colors.accentSoft() : Colors.DIM);
     }
 
     private void drawSettings(int mouseX, int mouseY, float dt) {
@@ -471,7 +541,7 @@ public final class ClickGuiScreen extends UiScreen {
             if (clickSettings(mouseX, mouseY)) {
                 return;
             }
-        } else if (clickCards(mouseX, mouseY)) {
+        } else if (clickCards(mouseX, mouseY, mouseButton)) {
             return;
         }
         if (clickFooter(mouseX, mouseY)) {
@@ -527,21 +597,44 @@ public final class ClickGuiScreen extends UiScreen {
         return false;
     }
 
-    private boolean clickCards(int mouseX, int mouseY) {
+    /**
+     * A card's switch toggles it; the card, its gear or a right click opens its
+     * settings. A right click never toggles: a module the player wants to
+     * configure is not a module they asked to switch.
+     */
+    private boolean clickCards(int mouseX, int mouseY, int button) {
         for (int i = 0; i < cards.size(); i++) {
             Card card = cards.get(i);
             if (!card.contains(mouseX, mouseY)) {
                 continue;
             }
-            if (card.gearContains(mouseX, mouseY)) {
-                settingsFor = card.module;
-                settingsScroll = 0.0F;
+            if (button == 1) {
+                open(card.module);
                 return true;
             }
-            card.module.toggle();
+            if (button != 0) {
+                return true;
+            }
+            if (card.switchContains(mouseX, mouseY)) {
+                card.module.toggle();
+                return true;
+            }
+            if (card.gearContains(mouseX, mouseY)) {
+                open(card.module);
+                return true;
+            }
+            // The body of a card is its description: a click there opens the
+            // module's settings and never switches it, so a card cannot be
+            // switched by accident while the player is reading it.
+            open(card.module);
             return true;
         }
         return false;
+    }
+
+    private void open(Module module) {
+        settingsFor = module;
+        settingsScroll = 0.0F;
     }
 
     private boolean clickSettings(int mouseX, int mouseY) {
@@ -703,13 +796,17 @@ public final class ClickGuiScreen extends UiScreen {
     private static final class Card {
 
         private final Module module;
+        private final String line1;
+        private final String line2;
         private final int x;
         private final int y;
         private final int width;
         private final int height;
 
-        Card(Module module, int x, int y, int width, int height) {
+        Card(Module module, String[] lines, int x, int y, int width, int height) {
             this.module = module;
+            this.line1 = lines[0];
+            this.line2 = lines[1];
             this.x = x;
             this.y = y;
             this.width = width;
@@ -720,9 +817,15 @@ public final class ClickGuiScreen extends UiScreen {
             return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height;
         }
 
+        /** The switch, at the top right: the only place a click toggles a module. */
+        boolean switchContains(int mouseX, int mouseY) {
+            return mouseX >= x + width - 30 && mouseX <= x + width - 6
+                    && mouseY >= y + 4 && mouseY <= y + 18;
+        }
+
         boolean gearContains(int mouseX, int mouseY) {
             return mouseX >= x + width - 30 && mouseX <= x + width - 18
-                    && mouseY >= y + 22 && mouseY <= y + 34;
+                    && mouseY >= y + height - 19 && mouseY <= y + height - 7;
         }
     }
 

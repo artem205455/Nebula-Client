@@ -31,8 +31,7 @@ public final class HudEditorScreen extends GuiScreen {
 
     private static final int RAIL_WIDTH = 116;
     private static final int RAIL_ROW = 13;
-    private static final int RAIL_X = 8;
-    private static final int RAIL_Y = 8;
+    private static final int RAIL_MARGIN = 8;
     private static final int HANDLE = 8;
     private static final int BUTTON_WIDTH = 78;
     private static final int BUTTON_HEIGHT = 18;
@@ -90,30 +89,46 @@ public final class HudEditorScreen extends GuiScreen {
         drawButtons(mouseX, mouseY);
     }
 
+    /**
+     * The rail sits on the right, opposite the HUD's own column.
+     *
+     * <p>Every default element is at the left edge, so a rail there covered the
+     * watermark and the element the player came to move. The side of the screen
+     * the HUD does not use is the side the list belongs on.</p>
+     */
+    private int railX() {
+        return Math.max(RAIL_MARGIN, width - RAIL_WIDTH - RAIL_MARGIN);
+    }
+
+    private int railY() {
+        return RAIL_MARGIN;
+    }
+
     private void drawRail() {
         List<HudModule> elements = Client.get().modules().hud();
         int height = RAIL_ROW + (elements.size() * RAIL_ROW) + 4;
-        Render2D.panel(RAIL_X, RAIL_Y, RAIL_WIDTH, height, 4, Colors.PANEL, Colors.LINE);
-        Fonts.label("HUD", RAIL_X + 7, RAIL_Y + 4, Colors.DIM);
+        Render2D.panel(railX(), railY(), RAIL_WIDTH, height, 4, Colors.PANEL, Colors.LINE);
+        Fonts.label("HUD", railX() + 7, railY() + 4, Colors.DIM);
 
         for (int i = 0; i < elements.size(); i++) {
             HudModule module = elements.get(i);
             int y = rowY(i);
             boolean active = module == selected;
             if (active) {
-                Render2D.rounded(RAIL_X + 3, y, RAIL_WIDTH - 6, RAIL_ROW - 2, 3, Colors.SURFACE_HOVER);
-                Render2D.rect(RAIL_X + 3, y + 2, 2, RAIL_ROW - 6, Colors.accent());
+                Render2D.rounded(railX() + 3, y, RAIL_WIDTH - 6, RAIL_ROW - 2, 3,
+                        Colors.SURFACE_HOVER);
+                Render2D.rect(railX() + 3, y + 2, 2, RAIL_ROW - 6, Colors.accent());
             }
             int colour = active ? Colors.TEXT
                     : (module.isEnabled() ? Colors.DIM : Colors.alpha(Colors.DIM, 0x88));
-            Fonts.text(Fonts.truncate(module.getName(), RAIL_WIDTH - 40), RAIL_X + 11, y + 2,
+            Fonts.text(Fonts.truncate(module.getName(), RAIL_WIDTH - 40), railX() + 11, y + 2,
                     colour, false);
-            switchPill(RAIL_X + RAIL_WIDTH - 25, y + 2, module.isEnabled() ? 1.0F : 0.0F);
+            switchPill(railX() + RAIL_WIDTH - 25, y + 2, module.isEnabled() ? 1.0F : 0.0F);
         }
     }
 
     private int rowY(int index) {
-        return RAIL_Y + RAIL_ROW + 2 + (index * RAIL_ROW);
+        return railY() + RAIL_ROW + 2 + (index * RAIL_ROW);
     }
 
     private void drawSelection() {
@@ -149,11 +164,11 @@ public final class HudEditorScreen extends GuiScreen {
     }
 
     private void drawHint() {
-        Fonts.right("Drag to move  ·  corner to resize  ·  arrows to nudge",
-                width - 8, 10, Colors.DIM, false);
+        Fonts.text("Drag to move  ·  corner to resize  ·  arrows to nudge",
+                10, 10, Colors.DIM, false);
         if (selected == null) {
-            Fonts.right("Choose an element in the list to move it.",
-                    width - 8, 21, Colors.DIM, false);
+            Fonts.text("Choose an element in the list to move it.",
+                    10, 21, Colors.DIM, false);
         }
     }
 
@@ -218,7 +233,7 @@ public final class HudEditorScreen extends GuiScreen {
     }
 
     private int railRow(int mouseX, int mouseY) {
-        if (mouseX < RAIL_X || mouseX > RAIL_X + RAIL_WIDTH) {
+        if (mouseX < railX() || mouseX > railX() + RAIL_WIDTH) {
             return -1;
         }
         List<HudModule> elements = Client.get().modules().hud();
@@ -242,7 +257,7 @@ public final class HudEditorScreen extends GuiScreen {
         int row = railRow(mouseX, mouseY);
         if (row >= 0) {
             HudModule module = Client.get().modules().hud().get(row);
-            if (mouseX >= RAIL_X + RAIL_WIDTH - 27) {
+            if (mouseX >= railX() + RAIL_WIDTH - 27) {
                 // The pill is the element's own switch, so an element the
                 // player does not want is switched off where it is listed.
                 module.toggle();

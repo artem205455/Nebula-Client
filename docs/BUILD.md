@@ -86,12 +86,16 @@ these:
    buttons, profile name bottom left.
 3. `RSHIFT` opens the compact Nebula menu: the mark, two tiles, the version.
    `Mods` opens the ClickGUI — one panel, the category rail on the left, a grid
-   of cards, the search field top right; toggling FPS turns the element on.
+   of cards, the search field top right. A card's switch toggles FPS; a right
+   click, the card itself or its gear opens that module's settings; a right click
+   never toggles it.
 4. Back out, then the menu's pencil (or `RCONTROL`) opens the HUD editor: the
-   rail lists every element with its own switch; clicking one selects it, dragging
-   moves it, the bottom-right handle resizes it, `RESET` restores it, Esc saves.
-5. The HUD elements do not overlap at their defaults, and the watermark sits
-   8 units from the corner rather than against the edge.
+   rail lists every element with its own switch on the right of the screen;
+   clicking one selects it, dragging moves it, the bottom-right handle resizes it,
+   `RESET` restores it, Esc saves.
+5. The HUD elements are plain text: no plate behind an element, no overlap, and
+   the watermark 8 units from the corner. Client settings → `HUD background`
+   puts one surface behind all of them at once, and only then.
 6. Keystrokes shows WASD, LMB and RMB, the click rate under it, and eases a key
    as it is pressed; its size setting changes the cells.
 7. Client settings → `Font` switches between the Nebula face and the game's, and

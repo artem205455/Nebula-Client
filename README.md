@@ -52,7 +52,7 @@ than re-inventing them.
 | Two faces: the Nebula font with Cyrillic, and the game's own | `rendering/Fonts`, `rendering/NebulaFont` |
 | Profiles: save, load, delete the whole module set | `config/ProfileManager`, `ui/ProfilesScreen` |
 | Settings that survive a restart | `config/ConfigManager` |
-| Interface settings: HUD scale, surface, shadow, accent, font, motion | `config/InterfaceSettings`, `ui/SettingsScreen` |
+| Interface settings: HUD scale, HUD background (off), shadow, accent, font, motion | `config/InterfaceSettings`, `ui/SettingsScreen` |
 | Safe performance switches | `modules/performance/`, `optimization/` |
 | Forge 1.8.9 integration | `Nebula`, `events/ForgeBridge` |
 | Install layout, integrity check, launcher handshake | `integrity/`, `docs/INSTALL-LAYOUT.md` |
@@ -69,7 +69,8 @@ entry that opens nothing, and no "coming soon" panel.
 | Open the Nebula menu | `RSHIFT` | Options → Controls → Nebula |
 | Mods: open the ClickGUI | — | Nebula menu → Mods |
 | Edit the HUD | `RCONTROL`, or the menu's pencil | Options → Controls → Nebula |
-| Toggle or hold any module | unbound | ClickGUI → right-click a module → Key |
+| Toggle a module | unbound | ClickGUI → a card's switch |
+| Open a module's settings | — | ClickGUI → the card, its gear, or a right click |
 
 Module keys are stored per module, in the client's own config, so a profile can
 carry a different set.
