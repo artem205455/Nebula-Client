@@ -106,14 +106,14 @@ carry a different set.
     │   ├── core/                Client, Brand, key binds, the dirty flag, logging
     │   ├── events/              the client's bus, and the one Forge bridge
     │   ├── modules/             Module, HudModule, settings, ModuleManager, all modules
-    │   ├── hud/                 HUD renderer and editor
-    │   ├── clickgui/            ClickGUI screen and its category columns
-    │   ├── ui/                  screens, buttons, setting widgets, text field
+    │   ├── hud/                 HUD renderer and the HUD editor
+    │   ├── clickgui/            the one-panel ClickGUI: rail, search, card grid
+    │   ├── ui/                  screens, the compact menu, buttons, widgets, text field
     │   ├── config/              settings.json, profiles, interface settings
     │   ├── optimization/        frame clock, the switches themselves
     │   ├── integrity/           install record and checksum verification
     │   ├── cosmetics/           Nebula skins and capes, asked for and drawn
-    │   └── rendering/           palette, text, flat 2D drawing, the mark
+    │   └── rendering/           palette, two faces, 2D drawing, icons, the mark
     └── resources/mcmod.info
 ```
 
