@@ -125,6 +125,15 @@ that runs on one daemon worker, so the game thread never waits for a socket; the
 one call that must happen on the game thread is the texture's own creation, and
 the tick does that and nothing else there.
 
+The file the launcher wrote is one of two documents, and the two identities are
+never each other. A Nebula Account is named by its Nebula UUID, and its skin and
+cape are the catalog's. A Microsoft account is named by the Minecraft profile
+UUID the launcher proved — a name is data and is never a key — and its skin and
+cape are Mojang's own, either as the two official addresses the service answers
+or as the two the launcher recorded when its owner signed in. No Nebula Account
+is made for a Microsoft player, and the game draws that profile itself; the
+catalogue of the other players is drawn either way.
+
 The second half is the game: `SkinApplier` finds the fields the game reads a
 skin from — by what the game's own getters answer, not by name, because a
 release jar's names are not these — remembers what they held, and writes ours.

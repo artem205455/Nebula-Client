@@ -43,6 +43,12 @@ import net.minecraft.util.ResourceLocation;
  * Nebula UUID that is; a display name is data, never a key. The local player is
  * the one exception, and it is not one: the launcher proved that link and wrote
  * it down, so the game reads it instead of asking.</p>
+ *
+ * <p>A launch is one of two kinds, and neither is made from the other: a Nebula
+ * Account's skin is the catalogue's, while a Microsoft profile's is Mojang's own
+ * — the two addresses the answer carries, or the two the launcher recorded when
+ * its owner signed in. No Nebula Account is made for a Microsoft player, and no
+ * skin is ever guessed from a name.</p>
  */
 public final class CosmeticsManager implements ImageSource {
 
@@ -379,7 +385,9 @@ public final class CosmeticsManager implements ImageSource {
 
             // The profile the player chose: its own route, its own Minecraft
             // name, and the account type the launcher proved for this launch.
-            // An answer is never written to this disk.
+            // An answer is never written to this disk, and a Microsoft profile
+            // is drawn from the answer's own two official addresses, so a skin
+            // changed on Mojang's site is the one drawn at the next round.
             if (refresh && !selfNick.isEmpty() && !selfMinecraftUuid.isEmpty()) {
                 PlayerCosmetics local = api().localPlayer(selfNick, selfNebulaUuid, accountType,
                         officialSkin, officialCape);

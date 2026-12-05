@@ -17,24 +17,39 @@ import java.util.UUID;
  * What the launcher wrote for this game directory, and nothing else.
  *
  * <p>The file is {@code <gamedir>/.nebula/nebula.json}, the one the launcher
- * writes when a player signs in and picks the Minecraft profile to play:</p>
+ * writes when a player signs in and picks the Minecraft profile to play. A launch
+ * is one of two kinds, and the two are never each other:</p>
  *
  * <pre>
  * {"schema":2,"nebulaUuid":"7c9e6679-…","minecraftNick":"Notch",
  *  "apiBase":"https://nebula.xyz.ci/api/skins",
  *  "network":{"mode":"tor","socks5":"127.0.0.1:9050"}}
+ *
+ * {"schema":2,"accountType":"microsoft","minecraftUuid":"069a79f4-…",
+ *  "minecraftNick":"Notch","officialSkin":"https://textures.minecraft.net/…",
+ *  "officialCape":"https://textures.minecraft.net/…"}
  * </pre>
+ *
+ * <p>A Nebula Account is named by its Nebula UUID, and the catalogue's skin and
+ * cape are drawn for it. A Microsoft account is named by the Minecraft UUID of
+ * the profile the launcher proved — never by its name, which two players can
+ * hold — and that profile's own skin and cape are drawn for it, from the two
+ * official addresses the answer carries or the two the launcher recorded.
+ * Neither identity is made from the other: a launch that names the identity of
+ * neither type turns the catalogue off rather than guessing one, and no Nebula
+ * Account is made for a Microsoft player.</p>
  *
  * <p>It carries no token and no secret, because the mod reads public data only:
  * a skin and a cape are public, as a profile is, and nothing it sends is
- * believed. A missing file, a file this build cannot read and a file without a
- * Nebula UUID all mean the same thing — the catalogue is off, the game draws
- * what it always drew, and nothing is retried in a loop.</p>
+ * believed. A missing file, a file this build cannot read and a file without
+ * the identity of its own type all mean the same thing — the catalogue is off,
+ * the game draws what it always drew, and nothing is retried in a loop.</p>
  *
  * <p>{@code minecraftNick} is the Minecraft profile the player chose, and it is
  * a separate name from the Nebula Account's: the cosmetics of that profile are
- * asked for by it. A file without one is still read — the game then asks for
- * the profile it is running under, which is the same one.</p>
+ * asked for by it. It is a name its owner may change, so it is never a key. A
+ * file without one is still read — the game then asks for the profile it is
+ * running under, which is the same one.</p>
  *
  * <p>{@code network} is the same Direct / Tor / Auto choice the launcher's own
  * settings have, written here so the game follows it. A mode this build does not
@@ -89,9 +104,19 @@ public final class NebulaSettings {
         return file;
     }
 
-    /** True when the launcher named a Nebula user: the catalogue can be used. */
+    /**
+     * True when the launcher named the identity of this launch: a Nebula UUID
+     * for a Nebula Account, a Minecraft profile UUID for a Microsoft one.
+     *
+     * <p>A Microsoft launch is named by its Minecraft profile UUID and never
+     * by a Nebula UUID of its own, and the catalogue of the players in the
+     * world is drawn either way.</p>
+     */
     public boolean isConfigured() {
-        return !nebulaUuid.isEmpty();
+        if (!nebulaUuid.isEmpty()) {
+            return true;
+        }
+        return isMicrosoft() && !minecraftUuid.isEmpty();
     }
 
     public String nebulaUuid() {
@@ -176,7 +201,7 @@ public final class NebulaSettings {
     /** Reads the file when it changed, and turns the catalogue off when it is gone. */
     public void reload() {
         if (!file.isFile()) {
-            if (!nebulaUuid.isEmpty()) {
+            if (isConfigured()) {
                 Log.info("[nebula] cosmetics: {} is gone; the game's own skin is drawn", file.getAbsolutePath());
             }
             stamp = -1L;
@@ -198,30 +223,32 @@ public final class NebulaSettings {
                 throw new IllegalStateException("the document is not an object");
             }
             JsonObject root = parsed.getAsJsonObject();
+            accountType = validAccountType(root);
+            minecraftUuid = validProfileUuid(root);
             String uuid = validUuid(root);
-            if (uuid.isEmpty()) {
-                Log.warn("[nebula] cosmetics: {} names no Nebula UUID; the catalogue stays off",
-                        file.getAbsolutePath());
-                nebulaUuid = "";
-                minecraftNick = "";
-                apiBase = "";
-                accountType = PlayerCosmetics.ACCOUNT_NEBULA;
-                officialSkin = "";
-                officialCape = "";
+            // The identity of this launch is the UUID of its own type: a Nebula
+            // Account's Nebula UUID, or the Minecraft profile UUID a Microsoft
+            // account was proved with. Neither is read as the other, and a name
+            // is neither: a name two players hold would be two players.
+            if (uuid.isEmpty() && !(isMicrosoft() && !minecraftUuid.isEmpty())) {
+                Log.warn("[nebula] cosmetics: {} names no {}; the catalogue stays off",
+                        file.getAbsolutePath(),
+                        isMicrosoft() ? "Minecraft profile UUID" : "Nebula UUID");
+                clearProfile();
                 resetNetwork();
                 return;
             }
             nebulaUuid = uuid;
             minecraftNick = validNick(root);
             apiBase = validBase(root);
-            accountType = validAccountType(root);
-            minecraftUuid = validProfileUuid(root);
             officialSkin = validOfficial(root, "officialSkin");
             officialCape = validOfficial(root, "officialCape");
             resetNetwork();
             parseNetwork(root);
             Log.info("[nebula] cosmetics: {} reads {} at {} (profile: {}, network: {})",
-                    file.getAbsolutePath(), uuid, apiBase(),
+                    file.getAbsolutePath(),
+                    uuid.isEmpty() ? "the Microsoft profile " + minecraftUuid : uuid,
+                    apiBase(),
                     minecraftNick.isEmpty() ? "the running profile" : minecraftNick,
                     networkProblem.isEmpty() ? netMode.label() : "refused: " + networkProblem);
         } catch (Exception error) {
