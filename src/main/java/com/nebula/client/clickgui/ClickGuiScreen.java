@@ -196,7 +196,7 @@ public final class ClickGuiScreen extends UiScreen {
         // Header layout is measured from its real content bounds. The old
         // fixed 205-design-pixel tab offset and undersized tab widths let the
         // labels run into the next tab and the search field at common GUI sizes.
-        int logoSize = Math.max(14, Math.round(52.0F * uiScale));
+        int logoSize = Math.max(6, Math.round(52.0F * uiScale));
         int brandX = panelX + PAD + logoSize + Math.round(16.0F * uiScale);
         int brandRight = brandX + Math.max(Fonts.widthScaled("Nebula", fontScale),
                 Fonts.widthScaled("CLIENT", fontScale * 0.78F));
@@ -564,9 +564,11 @@ public final class ClickGuiScreen extends UiScreen {
         int cross = closeOver ? Colors.accentSoft() : Colors.DIM;
         int cx = closeX + (closeSize / 2);
         int cy = closeY + (closeSize / 2);
-        for (int i = -4; i <= 4; i++) {
-            Render2D.rect(cx + i, cy + i, 2, 2, cross);
-            Render2D.rect(cx + i, cy - i, 2, 2, cross);
+        int crossRadius = Math.max(2, Math.round(4.0F * uiScale));
+        int crossPixel = Math.max(1, Math.round(2.0F * uiScale));
+        for (int i = -crossRadius; i <= crossRadius; i++) {
+            Render2D.rect(cx + i, cy + i, crossPixel, crossPixel, cross);
+            Render2D.rect(cx + i, cy - i, crossPixel, crossPixel, cross);
         }
 
         GlStateManager.pushMatrix();
@@ -614,7 +616,8 @@ public final class ClickGuiScreen extends UiScreen {
                         Math.max(1, RAIL_WIDTH - (navInset + Math.max(1, Math.round(2.0F * uiScale))) * 2),
                         Math.max(1, Math.round(2.0F * uiScale)), Colors.GLOW);
             } else if (over) {
-                Render2D.rounded(x + 7, nav.y, RAIL_WIDTH - 14, NAV_ROW - 3,
+                Render2D.rounded(x + navInset, nav.y, Math.max(1, RAIL_WIDTH - navInset * 2),
+                        Math.max(1, NAV_ROW - Math.max(1, Math.round(3.0F * uiScale))),
                         Math.round(7 * uiScale), Colors.SURFACE_HOVER);
             }
             String label = nav.category == null ? "All Modules" : nav.category.getLabel();
