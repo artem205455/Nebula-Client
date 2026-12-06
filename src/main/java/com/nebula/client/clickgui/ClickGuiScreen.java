@@ -156,7 +156,7 @@ public final class ClickGuiScreen extends UiScreen {
         // fonts and controls differently in the game's 16:9 GUI viewport.
         float maxPanelWidth = Math.max(1.0F, width * 0.88F);
         float maxPanelHeight = Math.max(1.0F, height * 0.87F);
-        uiScale = Math.max(0.12F, Math.min(maxPanelWidth / DESIGN_WIDTH,
+        uiScale = Math.max(0.01F, Math.min(maxPanelWidth / DESIGN_WIDTH,
                 maxPanelHeight / DESIGN_HEIGHT));
         panelW = Math.max(1, Math.round(DESIGN_WIDTH * uiScale));
         panelH = Math.max(1, Math.round(DESIGN_HEIGHT * uiScale));
@@ -173,12 +173,12 @@ public final class ClickGuiScreen extends UiScreen {
 
         HEADER = Math.round(100.0F * uiScale);
         FOOTER = Math.round(68.0F * uiScale);
-        PAD = Math.max(5, Math.round(18.0F * uiScale));
-        RAIL_WIDTH = Math.max(70, Math.round(280.0F * uiScale));
-        NAV_ROW = Math.max(14, Math.round(46.0F * uiScale));
-        CARD_GAP = Math.max(3, Math.round(14.0F * uiScale));
-        CARD_HEIGHT = Math.max(42, Math.round(116.0F * uiScale));
-        RADIUS = Math.max(2, Math.round(9.0F * Math.min(uiScale, uiScale)));
+        PAD = Math.max(2, Math.round(18.0F * uiScale));
+        RAIL_WIDTH = Math.max(1, Math.min(Math.round(280.0F * uiScale), Math.round(panelW * 0.28F)));
+        NAV_ROW = Math.max(8, Math.round(46.0F * uiScale));
+        CARD_GAP = Math.max(2, Math.round(14.0F * uiScale));
+        CARD_HEIGHT = Math.max(20, Math.round(116.0F * uiScale));
+        RADIUS = Math.max(1, Math.round(9.0F * uiScale));
         settingRowHeight = Math.round(SettingsList.ROW_HEIGHT * fontScale);
 
         tabY = panelY + (HEADER / 2) - Math.round(8.0F * uiScale);
@@ -248,11 +248,11 @@ public final class ClickGuiScreen extends UiScreen {
     }
 
     private int contentW() {
-        return panelW - RAIL_WIDTH - (PAD * 3);
+        return Math.max(1, panelW - RAIL_WIDTH - (PAD * 3));
     }
 
     private int contentH() {
-        return panelH - HEADER - FOOTER - Math.round(24.0F * uiScale);
+        return Math.max(1, panelH - HEADER - FOOTER - Math.round(24.0F * uiScale));
     }
 
     private List<Module> matching() {
@@ -507,7 +507,7 @@ public final class ClickGuiScreen extends UiScreen {
         Fonts.textScaled("Nebula", brandX, panelY + (HEADER / 2) - 15,
                 Colors.TEXT, false, fontScale);
         Fonts.textScaled("CLIENT", brandX, panelY + (HEADER / 2) + 7,
-                Colors.accentSoft(), false, Math.max(1.0F, fontScale * 0.78F));
+                Colors.accentSoft(), false, fontScale * 0.78F);
 
         for (int i = 0; i < TABS.length; i++) {
             int x = tabX[i];
@@ -637,7 +637,7 @@ public final class ClickGuiScreen extends UiScreen {
                     Math.round(0xC0 * card.enabled * card.appear)));
         }
 
-        int iconSize = Math.max(11, Math.round(34 * uiScale));
+        int iconSize = Math.max(5, Math.round(34 * uiScale));
         Glyphs.draw(glyph(card.module), card.x + Math.round(20 * uiScale),
                 card.y + Math.round(26 * uiScale), iconSize,
                 Colors.alpha(Colors.mix(Colors.DIM, Colors.accentSoft(), card.enabled), opacity));
@@ -762,7 +762,7 @@ public final class ClickGuiScreen extends UiScreen {
                 Colors.DIM, false, fontScale);
         boolean over = mouseX >= fieldX && mouseX <= fieldX + fieldWidth
                 && mouseY >= y && mouseY <= y + settingRowHeight;
-        Render2D.rounded(fieldX, y + 1, fieldWidth, Math.max(18, Math.round(16 * fontScale)),
+        Render2D.rounded(fieldX, y + 1, fieldWidth, Math.max(5, Math.round(18 * fontScale)),
                 4, over ? Colors.SURFACE_HOVER : Colors.SURFACE);
         Fonts.textScaled(setting.displayValue(), fieldX + 6, y + 5,
                 setting.isEmpty() ? Colors.DIM : Colors.TEXT, false, fontScale);
