@@ -84,48 +84,60 @@ public final class NebulaSansFont {
         buildMetrics();
         ensureTexture();
 
-        Minecraft.getMinecraft().getTextureManager().bindTexture(textureLocation);
-        GlStateManager.enableTexture2D();
-        GlStateManager.enableBlend();
-        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        // This renderer is called between vanilla GUI and HUD components.
+        // Preserve the caller's fixed-function state so a font draw cannot leave
+        // blending, texture state, or the current colour changed for the next UI.
+        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_TEXTURE_BIT | GL11.GL_CURRENT_BIT);
+        try {
+            Minecraft.getMinecraft().getTextureManager().bindTexture(textureLocation);
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
 
-        float alpha = ((colour >>> 24) & 0xFF) / 255.0F;
-        float red = ((colour >> 16) & 0xFF) / 255.0F;
-        float green = ((colour >> 8) & 0xFF) / 255.0F;
-        float blue = (colour & 0xFF) / 255.0F;
-        GL11.glColor4f(red, green, blue, alpha);
+            float alpha = ((colour >>> 24) & 0xFF) / 255.0F;
+            float red = ((colour >> 16) & 0xFF) / 255.0F;
+            float green = ((colour >> 8) & 0xFF) / 255.0F;
+            float blue = (colour & 0xFF) / 255.0F;
+            GL11.glColor4f(red, green, blue, alpha);
 
-        int cursor = x;
-        GL11.glBegin(GL11.GL_QUADS);
-        for (int i = from; i < to; i++) {
-            char character = text.charAt(i);
-            int index = index(character);
-            if (index < 0) {
-                cursor += 7;
-                continue;
+            int cursor = x;
+            GL11.glBegin(GL11.GL_QUADS);
+            for (int i = from; i < to; i++) {
+                char character = text.charAt(i);
+                int index = index(character);
+                if (index < 0) {
+                    cursor += 7;
+                    continue;
+                }
+                Glyph glyph = GLYPHS[index];
+                if (glyph.width > 0) {
+                    float u0 = (glyph.x + 1.0F) / ATLAS_WIDTH;
+                    float u1 = (glyph.x + glyph.width + 3.0F) / ATLAS_WIDTH;
+                    float v0 = glyph.y / (float) ATLAS_HEIGHT;
+                    float v1 = (glyph.y + CELL_HEIGHT) / (float) ATLAS_HEIGHT;
+                    float drawWidth = glyph.width + 2.0F;
+                    float drawHeight = HEIGHT;
+
+                    GL11.glTexCoord2f(u0, v0);
+                    GL11.glVertex2f(cursor, y);
+                    GL11.glTexCoord2f(u0, v1);
+                    GL11.glVertex2f(cursor, y + drawHeight);
+                    GL11.glTexCoord2f(u1, v1);
+                    GL11.glVertex2f(cursor + drawWidth, y + drawHeight);
+                    GL11.glTexCoord2f(u1, v0);
+                    GL11.glVertex2f(cursor + drawWidth, y);
+                }
+                cursor += glyph.advance;
             }
-            Glyph glyph = GLYPHS[index];
-            if (glyph.width > 0) {
-                float u0 = (glyph.x + 1.0F) / ATLAS_WIDTH;
-                float u1 = (glyph.x + glyph.width + 3.0F) / ATLAS_WIDTH;
-                float v0 = glyph.y / (float) ATLAS_HEIGHT;
-                float v1 = (glyph.y + CELL_HEIGHT) / (float) ATLAS_HEIGHT;
-                float drawWidth = glyph.width + 2.0F;
-                float drawHeight = HEIGHT;
-
-                GL11.glTexCoord2f(u0, v0);
-                GL11.glVertex2f(cursor, y);
-                GL11.glTexCoord2f(u0, v1);
-                GL11.glVertex2f(cursor, y + drawHeight);
-                GL11.glTexCoord2f(u1, v1);
-                GL11.glVertex2f(cursor + drawWidth, y + drawHeight);
-                GL11.glTexCoord2f(u1, v0);
-                GL11.glVertex2f(cursor + drawWidth, y);
-            }
-            cursor += glyph.advance;
+            GL11.glEnd();
+        } finally {
+            GL11.glPopAttrib();
+            // glPopAttrib restores the GL binding, while Minecraft caches it.
+            // Rebind through GlStateManager to keep both views in agreement.
+            GlStateManager.bindTexture(previousTexture);
         }
-        GL11.glEnd();
-        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     private static void buildMetrics() {
