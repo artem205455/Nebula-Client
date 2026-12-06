@@ -12,7 +12,7 @@ public final class AnimationsCheck {
         check("zero elapsed time stays zero", Animations.secondsBetween(100L, 100L) == 0.0F);
         check("negative elapsed time is ignored", Animations.secondsBetween(90L, 100L) == 0.0F);
         check("normal elapsed time is converted to seconds",
-                Math.abs(Animations.secondsBetween(1250000100L, 100L) - 1.25F) < 0.0001F);
+                Math.abs(Animations.secondsBetween(50000100L, 100L) - 0.05F) < 0.0001F);
         check("long stalls are capped", Animations.secondsBetween(5000000100L, 100L) == 0.1F);
         check("approach does not overshoot",
                 Animations.approach(0.95F, 1.0F, 10.0F, 0.1F) == 1.0F);
