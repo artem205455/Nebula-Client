@@ -43,15 +43,15 @@ import org.lwjgl.input.Mouse;
  */
 public final class ClickGuiScreen extends UiScreen {
 
-    private static final int PANEL_WIDTH = 560;
-    private static final int PANEL_HEIGHT = 312;
-    private static final int HEADER = 36;
-    private static final int FOOTER = 22;
+    private static final int PANEL_WIDTH = 700;
+    private static final int PANEL_HEIGHT = 350;
+    private static final int HEADER = 42;
+    private static final int FOOTER = 26;
     private static final int PAD = 10;
-    private static final int RAIL_WIDTH = 116;
-    private static final int NAV_ROW = 20;
-    private static final int CARD_GAP = 8;
-    private static final int CARD_HEIGHT = 54;
+    private static final int RAIL_WIDTH = 132;
+    private static final int NAV_ROW = 25;
+    private static final int CARD_GAP = 10;
+    private static final int CARD_HEIGHT = 68;
     private static final int RADIUS = 5;
     private static final int SETTING_ROW = SettingsList.ROW_HEIGHT;
 
@@ -138,7 +138,7 @@ public final class ClickGuiScreen extends UiScreen {
             tabWidth[i] = Fonts.width(TABS[i]) + 12;
             x += tabWidth[i] + 2;
         }
-        searchW = 96;
+        searchW = Math.min(150, Math.max(96, panelW / 5));
         searchX = (panelX + panelW) - PAD - searchW;
         searchY = panelY + 6;
     }
