@@ -40,7 +40,7 @@ public final class FpsModule extends HudModule {
 
     @Override
     public int getWidth() {
-        return HudText.width("FPS", text);
+        return HudText.singleWidth(text);
     }
 
     @Override
@@ -50,6 +50,6 @@ public final class FpsModule extends HudModule {
 
     @Override
     public void renderHud(int x, int y) {
-        HudText.draw("FPS", text, x, y, shadow());
+        HudText.drawSingle(text, x, y, Colors.TEXT, shadow());
     }
 }
