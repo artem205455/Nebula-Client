@@ -110,6 +110,39 @@ task nebulaNetworkCheck(type: JavaExec, dependsOn: "testClasses") {
 
 build.dependsOn nebulaNetworkCheck
 
+/*
+ * The click counter: the sliding window, the up-to-down edges, the buttons
+ * counted apart, the window a screen clears, and the ring bounded. It runs
+ * against a clock and a mouse the check drives by hand, so it needs no game
+ * and no display — which is the only way the counter's arithmetic can be
+ * checked at all in CI.
+ */
+task nebulaClicksCheck(type: JavaExec, dependsOn: "testClasses") {
+    description = "Check the clicks-per-second window and its button edges."
+    group = "nebula"
+
+    classpath = sourceSets.test.runtimeClasspath
+    main = "com.nebula.client.core.MouseClicksCheck"
+}
+
+build.dependsOn nebulaClicksCheck
+
+/*
+ * The setting types: every one of them written to JSON, read back, and then
+ * read again from a value it must refuse. A value that saves as one thing and
+ * loads as another is a setting that resets between sessions, which no
+ * screenshot would show.
+ */
+task nebulaSettingsCheck(type: JavaExec, dependsOn: "testClasses") {
+    description = "Check that every setting type round-trips through its JSON form."
+    group = "nebula"
+
+    classpath = sourceSets.test.runtimeClasspath
+    main = "com.nebula.client.modules.setting.SettingsCheck"
+}
+
+build.dependsOn nebulaSettingsCheck
+
 repositories {
     mavenCentral()
 }

@@ -22,6 +22,8 @@ public final class OptimizationManager {
 
     private boolean hudCaching;
     private int tickDivisor = 1;
+    /** Hides the HUD while the debug screen is open; the HUD optimizer owns it. */
+    private boolean debugSkip;
 
     public boolean isHudCaching() {
         return hudCaching;
@@ -40,6 +42,14 @@ public final class OptimizationManager {
 
     public void setTickDivisor(int tickDivisor) {
         this.tickDivisor = tickDivisor < 1 ? 1 : tickDivisor;
+    }
+
+    public boolean isDebugSkip() {
+        return debugSkip;
+    }
+
+    public void setDebugSkip(boolean debugSkip) {
+        this.debugSkip = debugSkip;
     }
 
     /**

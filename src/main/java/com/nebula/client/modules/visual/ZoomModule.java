@@ -24,6 +24,9 @@ public final class ZoomModule extends Module {
     public ZoomModule() {
         super("zoom", "Zoom", Category.VISUAL,
                 "Hold the module key to narrow the field of view.");
+        // The one module whose key is the point: it acts while the key is held,
+        // so its bind belongs in its settings where a player looks for it.
+        addKeyBinding(0);
     }
 
     @Override

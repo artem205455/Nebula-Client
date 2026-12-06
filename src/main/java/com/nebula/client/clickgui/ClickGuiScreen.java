@@ -99,7 +99,10 @@ public final class ClickGuiScreen extends UiScreen {
     private int searchX;
     private int searchY;
     private int searchW;
-    private int keyRowY = -1;
+
+    /** The text setting being typed into, and the field it is typed in. */
+    private Setting.Text editingText;
+    private final TextField textEditor = new TextField();
 
     private Setting draggedSlider;
     private int draggedSliderX;
@@ -205,7 +208,9 @@ public final class ClickGuiScreen extends UiScreen {
         page = Math.max(0, Math.min(pageCount() - 1, page));
         int start = page * per;
         int cardW = (contentW() - ((columns() - 1) * CARD_GAP)) / columns();
-        int reach = Math.max(24, cardW - 21 - 40);
+        // The description spans the card under the title row, so it wraps at
+        // the card's own width, not at the switch's.
+        int reach = Math.max(24, cardW - 27);
         for (int index = start; index < matching.size() && index < start + per; index++) {
             int slot = index - start;
             int column = slot % columns();
@@ -284,7 +289,6 @@ public final class ClickGuiScreen extends UiScreen {
     private void layoutSettings() {
         settingRows.clear();
         if (settingsFor == null) {
-            keyRowY = -1;
             return;
         }
         int y = contentY() + 12;
@@ -293,7 +297,13 @@ public final class ClickGuiScreen extends UiScreen {
             settingRows.add(new Row(settings.get(i), y));
             y += SETTING_ROW;
         }
-        keyRowY = y + 4;
+        // The key row is not a universal setting. A module that acts on a key
+        // — the held zoom — always shows it; any other module shows it only
+        // once a key is actually bound to it, so a bind can be rebound but a
+        // module that never needed one never carried an empty Key row.
+        if (settingsFor.showsKeyInSettings()) {
+            settingRows.add(new Row(settingsFor.keyRow(), y + 4));
+        }
     }
 
     /* ------------------------------------------------------------------ */
@@ -341,11 +351,19 @@ public final class ClickGuiScreen extends UiScreen {
             boolean over = mouseX >= tabX[i] && mouseX <= tabX[i] + tabWidth[i]
                     && mouseY >= tabY - 3 && mouseY <= tabY + 12;
             boolean active = settingsFor == null && i == 0;
-            int colour = active ? Colors.TEXT : (over ? Colors.accentSoft() : Colors.DIM);
-            Fonts.centered(TABS[i], tabX[i] + (tabWidth[i] / 2), tabY, colour, false);
             if (active) {
-                Render2D.rect(tabX[i] + 4, tabY + 10, tabWidth[i] - 8, 1, Colors.accent());
+                // The active tab is a filled chip, the way the reference
+                // marks the page you are on; a hovered one earns the surface
+                // under it, so the navigation reads before it is clicked.
+                Render2D.rounded(tabX[i], tabY - 3, tabWidth[i], 14, 3, Colors.accent());
+                Fonts.centered(TABS[i], tabX[i] + (tabWidth[i] / 2), tabY, 0xFFFFFFFF, false);
+                continue;
             }
+            if (over) {
+                Render2D.rounded(tabX[i], tabY - 3, tabWidth[i], 14, 3, Colors.SURFACE);
+            }
+            int colour = over ? Colors.accentSoft() : Colors.DIM;
+            Fonts.centered(TABS[i], tabX[i] + (tabWidth[i] / 2), tabY, colour, false);
         }
 
         search.draw(searchX, searchY, searchW, searchActive);
@@ -358,22 +376,22 @@ public final class ClickGuiScreen extends UiScreen {
             boolean over = mouseX >= x && mouseX <= x + RAIL_WIDTH
                     && mouseY >= nav.y && mouseY <= nav.y + NAV_ROW - 2;
             boolean active = nav.category == selected;
-            if (active || over) {
-                Render2D.rounded(x, nav.y, RAIL_WIDTH, NAV_ROW - 2, 3,
-                        active ? Colors.SURFACE_HOVER : Colors.SURFACE);
-            }
             if (active) {
-                Render2D.rect(x, nav.y + 2, 2, NAV_ROW - 6, Colors.accent());
+                // The selected category is the filled chip — the one row the
+                // eye should find first, the way the reference draws it.
+                Render2D.rounded(x, nav.y, RAIL_WIDTH, NAV_ROW - 2, 3, Colors.accent());
+            } else if (over) {
+                Render2D.rounded(x, nav.y, RAIL_WIDTH, NAV_ROW - 2, 3, Colors.SURFACE);
             }
             String label = nav.category == null ? "All Modules" : nav.category.getLabel();
             int count = nav.category == null ? Client.get().modules().all().size()
                     : Client.get().modules().in(nav.category).size();
-            int colour = active ? Colors.TEXT : (over ? Colors.accentSoft() : Colors.DIM);
+            int colour = active ? 0xFFFFFFFF : (over ? Colors.accentSoft() : Colors.DIM);
             Glyphs.draw(nav.category == null ? "all" : glyph(nav.category),
                     x + 6, nav.y + 5, colour);
             Fonts.text(Fonts.truncate(label, RAIL_WIDTH - 34), x + 18, nav.y + 4, colour, false);
             Fonts.right(Integer.toString(count), x + RAIL_WIDTH - 5, nav.y + 4,
-                    active ? Colors.accentSoft() : Colors.DIM, false);
+                    active ? 0xFFFFFFFF : Colors.DIM, false);
         }
     }
 
@@ -393,19 +411,21 @@ public final class ClickGuiScreen extends UiScreen {
         boolean on = card.module.isEnabled();
         Render2D.panel(card.x, card.y, card.width, card.height, 3,
                 over ? Colors.SURFACE_HOVER : Colors.SURFACE,
-                on ? Colors.alpha(Colors.accent(), 0x66) : Colors.LINE);
+                on ? Colors.alpha(Colors.accent(), 0x88) : Colors.LINE);
         Glyphs.draw(glyph(card.module), card.x + 7, card.y + 7,
                 on ? Colors.accentSoft() : Colors.DIM);
         int textX = card.x + 21;
-        int reach = Math.max(24, card.width - 21 - 40);
+        // The switch and the gear share the top row with the name, the way the
+        // reference puts them, so the title has to stop before them.
+        int reach = Math.max(24, card.width - 21 - 44);
         Fonts.text(Fonts.truncate(card.module.getName(), reach), textX, card.y + 6,
                 on ? Colors.TEXT : Colors.DIM, false);
         Fonts.text(card.line1, textX, card.y + 20, Colors.DIM, false);
         if (!card.line2.isEmpty()) {
             Fonts.text(card.line2, textX, card.y + 31, Colors.DIM, false);
         }
-        SettingsList.switchPill(card.x + card.width - 28, card.y + 6, on ? 1.0F : 0.0F);
-        Glyphs.draw("gear", card.x + card.width - 26, card.y + card.height - 15,
+        SettingsList.switchPill(card.x + card.width - 40, card.y + 5, on ? 1.0F : 0.0F);
+        Glyphs.draw("gear", card.x + card.width - 13, card.y + 6,
                 card.gearContains(mouseX, mouseY) ? Colors.accentSoft() : Colors.DIM);
     }
 
@@ -426,26 +446,66 @@ public final class ClickGuiScreen extends UiScreen {
                 panelX + PAD + 16, panelY + HEADER + 2, Colors.TEXT, false);
         Render2D.hairline(panelX + PAD, panelY + HEADER + 13, panelW - (PAD * 2) - 20);
 
+        if (settingRows.isEmpty()) {
+            // A module with nothing to configure says so once, rather than
+            // opening an empty panel or borrowing a universal Key row to fill
+            // the space.
+            Fonts.centered("This module has no settings.",
+                    contentX() + (contentW() / 2), contentY() + (contentH() / 2) - 4,
+                    Colors.DIM, false);
+            return;
+        }
+
         Render2D.scissorStart(contentX(), contentY(), contentW(), contentH());
         int offset = (int) settingsScroll;
         for (int i = 0; i < settingRows.size(); i++) {
             Row row = settingRows.get(i);
-            SettingsList.draw(row.setting, contentX(), row.y - offset, contentW(), mouseX, mouseY, dt);
-        }
-        if (keyRowY > 0) {
-            int y = keyRowY - offset;
-            Fonts.label("Key", contentX(), y + 3, Colors.DIM);
-            String name = settingsFor.getKey() > 0
-                    ? Keyboard.getKeyName(settingsFor.getKey()) : "None";
-            int chipWidth = Fonts.width(name) + 12;
-            int chipX = (contentX() + contentW()) - chipWidth;
-            boolean over = mouseX >= chipX && mouseX <= chipX + chipWidth
-                    && mouseY >= y && mouseY <= y + 12;
-            Render2D.rect(chipX, y, chipWidth, 12, over ? Colors.SURFACE_HOVER : Colors.SURFACE);
-            Fonts.centered(name, chipX + (chipWidth / 2), y + 2,
-                    over ? Colors.TEXT : Colors.DIM, false);
+            int y = row.y - offset;
+            if (row.setting instanceof Setting.Text) {
+                drawTextRow((Setting.Text) row.setting, y, mouseX, mouseY, dt);
+                continue;
+            }
+            SettingsList.draw(row.setting, contentX(), y, contentW(), mouseX, mouseY, dt);
         }
         Render2D.scissorEnd();
+    }
+
+    /**
+     * A text row: the label on the left, the value — or the field it is being
+     * typed into — on the right. Clicking the row opens the field, clicking
+     * anything else commits what was typed.
+     */
+    private void drawTextRow(Setting.Text setting, int y, int mouseX, int mouseY, float dt) {
+        boolean editing = editingText == setting;
+        Fonts.label(setting.getLabel(), contentX(), y + 3, Colors.DIM);
+        int fieldWidth = contentW() / 2;
+        int fieldX = (contentX() + contentW()) - fieldWidth;
+        if (editing) {
+            textEditor.draw(fieldX, y - 1, fieldWidth, true);
+            return;
+        }
+        boolean over = mouseX >= fieldX && mouseX <= fieldX + fieldWidth
+                && mouseY >= y && mouseY <= y + SETTING_ROW;
+        Render2D.rect(fieldX, y + 1, fieldWidth, 15,
+                over ? Colors.SURFACE_HOVER : Colors.SURFACE);
+        Fonts.text(setting.displayValue(), fieldX + 6, y + 5,
+                setting.isEmpty() ? Colors.DIM : Colors.TEXT, false);
+    }
+
+    /** Puts the field's text into the setting it was opened for. */
+    private void commitText() {
+        if (editingText == null) {
+            return;
+        }
+        editingText.setValue(textEditor.getText());
+        editingText = null;
+    }
+
+    /** Opens the field for a text setting, with its current value in it. */
+    private void editText(Setting.Text setting) {
+        commitText();
+        editingText = setting;
+        textEditor.setText(setting.getValue());
     }
 
     private void drawFooter() {
@@ -527,6 +587,10 @@ public final class ClickGuiScreen extends UiScreen {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
+        // A click anywhere commits the text field first: the value belongs to
+        // the setting it was typed into, not to the screen that showed the
+        // field.
+        commitText();
         measure();
         if (captureKeyFor != null) {
             return;
@@ -633,6 +697,7 @@ public final class ClickGuiScreen extends UiScreen {
     }
 
     private void open(Module module) {
+        commitText();
         settingsFor = module;
         settingsScroll = 0.0F;
     }
@@ -644,10 +709,24 @@ public final class ClickGuiScreen extends UiScreen {
             settingsScroll = 0.0F;
             return true;
         }
+        commitText();
         int offset = (int) settingsScroll;
         for (int i = 0; i < settingRows.size(); i++) {
             Row row = settingRows.get(i);
             int y = row.y - offset;
+            if (!SettingsList.contains(contentX(), y, contentW(), mouseX, mouseY)) {
+                continue;
+            }
+            if (row.setting instanceof Setting.Text) {
+                editText((Setting.Text) row.setting);
+                return true;
+            }
+            if (row.setting instanceof Setting.Key) {
+                // The key row binds a key the way the game does: click, then
+                // press. Esc clears it.
+                captureKeyFor = settingsFor;
+                return true;
+            }
             if (SettingsList.click(row.setting, contentX(), y, contentW(), mouseX, mouseY)) {
                 if (row.setting instanceof Setting.Num) {
                     draggedSlider = row.setting;
@@ -656,14 +735,7 @@ public final class ClickGuiScreen extends UiScreen {
                 }
                 return true;
             }
-        }
-        if (keyRowY > 0) {
-            int y = keyRowY - offset;
-            if (mouseX >= contentX() && mouseX <= contentX() + contentW()
-                    && mouseY >= y && mouseY <= y + 12) {
-                captureKeyFor = settingsFor;
-                return true;
-            }
+            return true;
         }
         return false;
     }
@@ -737,6 +809,15 @@ public final class ClickGuiScreen extends UiScreen {
 
     @Override
     protected void keyTyped(char typedChar, int keyCode) throws IOException {
+        if (editingText != null) {
+            // The field owns the keyboard until Return or Esc commits it.
+            if (keyCode == Keyboard.KEY_RETURN || keyCode == Keyboard.KEY_ESCAPE) {
+                commitText();
+            } else {
+                textEditor.keyTyped(typedChar, keyCode);
+            }
+            return;
+        }
         if (captureKeyFor != null) {
             captureKeyFor.setKey(keyCode == Keyboard.KEY_ESCAPE ? 0 : keyCode);
             captureKeyFor = null;
@@ -817,15 +898,15 @@ public final class ClickGuiScreen extends UiScreen {
             return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height;
         }
 
-        /** The switch, at the top right: the only place a click toggles a module. */
+        /** The switch, beside the gear on the top row: the only place a click toggles a module. */
         boolean switchContains(int mouseX, int mouseY) {
-            return mouseX >= x + width - 30 && mouseX <= x + width - 6
-                    && mouseY >= y + 4 && mouseY <= y + 18;
+            return mouseX >= x + width - 44 && mouseX <= x + width - 18
+                    && mouseY >= y + 3 && mouseY <= y + 17;
         }
 
         boolean gearContains(int mouseX, int mouseY) {
-            return mouseX >= x + width - 30 && mouseX <= x + width - 18
-                    && mouseY >= y + height - 19 && mouseY <= y + height - 7;
+            return mouseX >= x + width - 16 && mouseX <= x + width - 4
+                    && mouseY >= y + 3 && mouseY <= y + 15;
         }
     }
 

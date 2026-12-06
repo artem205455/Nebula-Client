@@ -276,8 +276,66 @@ public abstract class Setting {
 
     /* ------------------------------------------------------------------ */
 
-    /** A keyboard key, stored as the LWJGL key code so it survives a mapping change. */
-    public static final class Key extends Setting {
+    /** A short line of the player's own text: a watermark's extra word. */
+    public static final class Text extends Setting {
+
+        private static final int MAX = 24;
+
+        private String value;
+
+        public Text(String id, String label, String value) {
+            super(id, label);
+            this.value = value == null ? "" : value;
+        }
+
+        public String getValue() {
+            return value;
+        }
+
+        public void setValue(String next) {
+            String sane = next == null ? "" : next.trim();
+            if (sane.length() > MAX) {
+                sane = sane.substring(0, MAX);
+            }
+            if (value.equals(sane)) {
+                return;
+            }
+            this.value = sane;
+            fireChanged();
+        }
+
+        public boolean isEmpty() {
+            return value.isEmpty();
+        }
+
+        @Override
+        public JsonElement save() {
+            return new JsonPrimitive(value);
+        }
+
+        @Override
+        public void load(JsonElement element) {
+            if (element != null && element.isJsonPrimitive()) {
+                value = element.getAsString();
+            }
+        }
+
+        @Override
+        public String displayValue() {
+            return value.isEmpty() ? "..." : value;
+        }
+    }
+
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * A keyboard key, stored as the LWJGL key code so it survives a mapping change.
+     *
+     * <p>Not final because a module's key row is a view over the module's own
+     * key: one number read by the poll, the file and the row, so they cannot
+     * drift apart.</p>
+     */
+    public static class Key extends Setting {
 
         private int key;
 
