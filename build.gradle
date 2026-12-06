@@ -143,6 +143,22 @@ task nebulaSettingsCheck(type: JavaExec, dependsOn: "testClasses") {
 
 build.dependsOn nebulaSettingsCheck
 
+
+/*
+ * Keystrokes labels are derived from the configured Minecraft key codes.
+ * This check catches the old hard-coded WASD regression without launching
+ * Minecraft: QWSD must resolve from the same key codes the HUD reads.
+ */
+task nebulaKeystrokesCheck(type: JavaExec, dependsOn: "testClasses") {
+    description = "Check configured keyboard and mouse labels used by Keystrokes."
+    group = "nebula"
+
+    classpath = sourceSets.test.runtimeClasspath
+    main = "com.nebula.client.core.KeyNamesCheck"
+}
+
+build.dependsOn nebulaKeystrokesCheck
+
 repositories {
     mavenCentral()
 }
