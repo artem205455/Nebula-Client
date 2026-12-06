@@ -208,7 +208,9 @@ public final class ClickGuiScreen extends UiScreen {
         page = Math.max(0, Math.min(pageCount() - 1, page));
         int start = page * per;
         int cardW = (contentW() - ((columns() - 1) * CARD_GAP)) / columns();
-        int reach = Math.max(24, cardW - 21 - 40);
+        // The description spans the card under the title row, so it wraps at
+        // the card's own width, not at the switch's.
+        int reach = Math.max(24, cardW - 27);
         for (int index = start; index < matching.size() && index < start + per; index++) {
             int slot = index - start;
             int column = slot % columns();
@@ -349,16 +351,19 @@ public final class ClickGuiScreen extends UiScreen {
             boolean over = mouseX >= tabX[i] && mouseX <= tabX[i] + tabWidth[i]
                     && mouseY >= tabY - 3 && mouseY <= tabY + 12;
             boolean active = settingsFor == null && i == 0;
-            int colour = active ? Colors.TEXT : (over ? Colors.accentSoft() : Colors.DIM);
-            Fonts.centered(TABS[i], tabX[i] + (tabWidth[i] / 2), tabY, colour, false);
             if (active) {
-                Render2D.rect(tabX[i] + 4, tabY + 10, tabWidth[i] - 8, 1, Colors.accent());
-            } else if (over) {
-                // A hovered tab earns the accent too, at half weight, so the
-                // navigation reads before it is clicked.
-                Render2D.rect(tabX[i] + 4, tabY + 10, tabWidth[i] - 8, 1,
-                        Colors.alpha(Colors.accent(), 0x55));
+                // The active tab is a filled chip, the way the reference
+                // marks the page you are on; a hovered one earns the surface
+                // under it, so the navigation reads before it is clicked.
+                Render2D.rounded(tabX[i], tabY - 3, tabWidth[i], 14, 3, Colors.accent());
+                Fonts.centered(TABS[i], tabX[i] + (tabWidth[i] / 2), tabY, 0xFFFFFFFF, false);
+                continue;
             }
+            if (over) {
+                Render2D.rounded(tabX[i], tabY - 3, tabWidth[i], 14, 3, Colors.SURFACE);
+            }
+            int colour = over ? Colors.accentSoft() : Colors.DIM;
+            Fonts.centered(TABS[i], tabX[i] + (tabWidth[i] / 2), tabY, colour, false);
         }
 
         search.draw(searchX, searchY, searchW, searchActive);
@@ -371,22 +376,22 @@ public final class ClickGuiScreen extends UiScreen {
             boolean over = mouseX >= x && mouseX <= x + RAIL_WIDTH
                     && mouseY >= nav.y && mouseY <= nav.y + NAV_ROW - 2;
             boolean active = nav.category == selected;
-            if (active || over) {
-                Render2D.rounded(x, nav.y, RAIL_WIDTH, NAV_ROW - 2, 3,
-                        active ? Colors.SURFACE_HOVER : Colors.SURFACE);
-            }
             if (active) {
-                Render2D.rect(x, nav.y + 2, 2, NAV_ROW - 6, Colors.accent());
+                // The selected category is the filled chip — the one row the
+                // eye should find first, the way the reference draws it.
+                Render2D.rounded(x, nav.y, RAIL_WIDTH, NAV_ROW - 2, 3, Colors.accent());
+            } else if (over) {
+                Render2D.rounded(x, nav.y, RAIL_WIDTH, NAV_ROW - 2, 3, Colors.SURFACE);
             }
             String label = nav.category == null ? "All Modules" : nav.category.getLabel();
             int count = nav.category == null ? Client.get().modules().all().size()
                     : Client.get().modules().in(nav.category).size();
-            int colour = active ? Colors.TEXT : (over ? Colors.accentSoft() : Colors.DIM);
+            int colour = active ? 0xFFFFFFFF : (over ? Colors.accentSoft() : Colors.DIM);
             Glyphs.draw(nav.category == null ? "all" : glyph(nav.category),
                     x + 6, nav.y + 5, colour);
             Fonts.text(Fonts.truncate(label, RAIL_WIDTH - 34), x + 18, nav.y + 4, colour, false);
             Fonts.right(Integer.toString(count), x + RAIL_WIDTH - 5, nav.y + 4,
-                    active ? Colors.accentSoft() : Colors.DIM, false);
+                    active ? 0xFFFFFFFF : Colors.DIM, false);
         }
     }
 
@@ -410,15 +415,17 @@ public final class ClickGuiScreen extends UiScreen {
         Glyphs.draw(glyph(card.module), card.x + 7, card.y + 7,
                 on ? Colors.accentSoft() : Colors.DIM);
         int textX = card.x + 21;
-        int reach = Math.max(24, card.width - 21 - 40);
+        // The switch and the gear share the top row with the name, the way the
+        // reference puts them, so the title has to stop before them.
+        int reach = Math.max(24, card.width - 21 - 44);
         Fonts.text(Fonts.truncate(card.module.getName(), reach), textX, card.y + 6,
                 on ? Colors.TEXT : Colors.DIM, false);
         Fonts.text(card.line1, textX, card.y + 20, Colors.DIM, false);
         if (!card.line2.isEmpty()) {
             Fonts.text(card.line2, textX, card.y + 31, Colors.DIM, false);
         }
-        SettingsList.switchPill(card.x + card.width - 28, card.y + 6, on ? 1.0F : 0.0F);
-        Glyphs.draw("gear", card.x + card.width - 26, card.y + card.height - 15,
+        SettingsList.switchPill(card.x + card.width - 40, card.y + 5, on ? 1.0F : 0.0F);
+        Glyphs.draw("gear", card.x + card.width - 13, card.y + 6,
                 card.gearContains(mouseX, mouseY) ? Colors.accentSoft() : Colors.DIM);
     }
 
@@ -891,15 +898,15 @@ public final class ClickGuiScreen extends UiScreen {
             return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height;
         }
 
-        /** The switch, at the top right: the only place a click toggles a module. */
+        /** The switch, beside the gear on the top row: the only place a click toggles a module. */
         boolean switchContains(int mouseX, int mouseY) {
-            return mouseX >= x + width - 30 && mouseX <= x + width - 6
-                    && mouseY >= y + 4 && mouseY <= y + 18;
+            return mouseX >= x + width - 44 && mouseX <= x + width - 18
+                    && mouseY >= y + 3 && mouseY <= y + 17;
         }
 
         boolean gearContains(int mouseX, int mouseY) {
-            return mouseX >= x + width - 30 && mouseX <= x + width - 18
-                    && mouseY >= y + height - 19 && mouseY <= y + height - 7;
+            return mouseX >= x + width - 16 && mouseX <= x + width - 4
+                    && mouseY >= y + 3 && mouseY <= y + 15;
         }
     }
 
