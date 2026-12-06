@@ -499,7 +499,7 @@ public final class HudEditorScreen extends GuiScreen {
                 return;
             }
             float elementWidth = Math.max(1.0F, selected.getWidth());
-            selected.setScale(((mouseX / hud) - selected.getX()) / elementWidth);
+            selected.setScale((HudPlacement.toHud(mouseX, hud) - selected.getX()) / elementWidth);
             Client.get().hud().clamp(selected);
             return;
         }
