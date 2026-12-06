@@ -40,8 +40,11 @@ public final class ModuleManager {
     };
 
     private final List<Module> modules = new ArrayList<Module>();
+    private final List<Module> readOnlyModules = Collections.unmodifiableList(modules);
     private final Map<String, Module> byId = new HashMap<String, Module>();
     private final Map<Category, List<Module>> byCategory =
+            new EnumMap<Category, List<Module>>(Category.class);
+    private final Map<Category, List<Module>> readOnlyByCategory =
             new EnumMap<Category, List<Module>>(Category.class);
     private final Set<Integer> heldKeys = new HashSet<Integer>();
 
@@ -49,7 +52,9 @@ public final class ModuleManager {
 
     public ModuleManager() {
         for (Category category : Category.values()) {
-            byCategory.put(category, new ArrayList<Module>());
+            List<Module> categoryModules = new ArrayList<Module>();
+            byCategory.put(category, categoryModules);
+            readOnlyByCategory.put(category, Collections.unmodifiableList(categoryModules));
         }
 
         register(new WatermarkModule());
@@ -97,11 +102,20 @@ public final class ModuleManager {
     }
 
     public List<Module> all() {
-        return Collections.unmodifiableList(modules);
+        return readOnlyModules;
     }
 
     public List<Module> in(Category category) {
-        return Collections.unmodifiableList(byCategory.get(category));
+        return readOnlyByCategory.get(category);
+    }
+
+    public int size() {
+        return modules.size();
+    }
+
+    public int count(Category category) {
+        List<Module> found = byCategory.get(category);
+        return found == null ? 0 : found.size();
     }
 
     public Module byId(String id) {
