@@ -24,13 +24,14 @@ import net.minecraft.client.renderer.GlStateManager;
 public final class Fonts {
 
     /** The line height, in scaled GUI pixels; both faces share it. */
-    public static final int HEIGHT = 9;
+    public static final int HEIGHT = NebulaSansFont.HEIGHT;
 
     /** The two faces, in the order Client settings offers them. */
     public static final String[] NAMES = {"Nebula font", "Minecraft font"};
 
     /** Above this many measured strings the tables are dropped; a HUD is far smaller. */
     private static final int CACHE_LIMIT = 512;
+    private static final float GAME_FONT_SCALE = 1.8F;
 
     private static final Map<String, Integer> widths = new HashMap<String, Integer>();
     private static final Map<String, String> truncated = new HashMap<String, String>();
@@ -63,7 +64,7 @@ public final class Fonts {
             return 0;
         }
         FontRenderer font = renderer();
-        return font == null ? 0 : font.getStringWidth(text);
+        return font == null ? 0 : Math.round(font.getStringWidth(text) * GAME_FONT_SCALE);
     }
 
     public static int width(String text) {
@@ -90,7 +91,7 @@ public final class Fonts {
 
     /** One character's advance in the Nebula face, with the game's as fallback. */
     private static int advance(char character) {
-        int advance = NebulaFont.advance(character);
+        int advance = NebulaSansFont.advance(character);
         if (advance >= 0) {
             return advance;
         }
@@ -110,10 +111,14 @@ public final class Fonts {
             if (font == null) {
                 return;
             }
+            GlStateManager.pushMatrix();
+            GlStateManager.translate((float) x, (float) y, 0.0F);
+            GlStateManager.scale(GAME_FONT_SCALE, GAME_FONT_SCALE, 1.0F);
             if (shadow) {
-                font.drawString(text, x + 1, y + 1, shadowOf(color));
+                font.drawString(text, 1, 1, shadowOf(color));
             }
-            font.drawString(text, x, y, color);
+            font.drawString(text, 0, 0, color);
+            GlStateManager.popMatrix();
             return;
         }
         if (shadow) {
@@ -126,21 +131,21 @@ public final class Fonts {
         int run = -1;
         for (int i = 0; i < text.length(); i++) {
             char character = text.charAt(i);
-            if (NebulaFont.advance(character) >= 0) {
+            if (NebulaSansFont.advance(character) >= 0) {
                 if (run < 0) {
                     run = i;
                 }
                 continue;
             }
             if (run >= 0) {
-                NebulaFont.draw(text, run, i, cursor, y, color);
-                cursor += NebulaFont.width(text, run, i);
+                NebulaSansFont.draw(text.substring(run, i), cursor, y, color);
+                cursor += NebulaSansFont.width(text.substring(run, i));
                 run = -1;
             }
             cursor += gameChar(character, cursor, y, color);
         }
         if (run >= 0) {
-            NebulaFont.draw(text, run, text.length(), cursor, y, color);
+            NebulaSansFont.draw(text.substring(run), cursor, y, color);
         }
     }
 
@@ -151,8 +156,12 @@ public final class Fonts {
             return 0;
         }
         String letter = String.valueOf(character);
-        font.drawString(letter, x, y, color);
-        return font.getStringWidth(letter) + 1;
+        GlStateManager.pushMatrix();
+        GlStateManager.translate((float) x, (float) y, 0.0F);
+        GlStateManager.scale(GAME_FONT_SCALE, GAME_FONT_SCALE, 1.0F);
+        font.drawString(letter, 0, 0, color);
+        GlStateManager.popMatrix();
+        return Math.round(font.getStringWidth(letter) * GAME_FONT_SCALE) + 1;
     }
 
     public static void centered(String text, int centerX, int y, int color, boolean shadow) {
