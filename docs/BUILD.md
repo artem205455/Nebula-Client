@@ -89,24 +89,35 @@ these:
    of cards, the search field top right. A card's switch toggles FPS; a right
    click, the card itself or its gear opens that module's settings; a right click
    never toggles it.
-4. Back out, then the menu's pencil (or `RCONTROL`) opens the HUD editor: the
+4. Open a HUD module's settings: real settings, and no Key row unless the module
+   needs one or has a bound key. The watermark's `Extra text` row opens a field;
+   typing into it and pressing Enter keeps the text.
+5. Back out, then the menu's pencil (or `RCONTROL`) opens the HUD editor: the
    rail lists every element with its own switch on the right of the screen;
    clicking one selects it, dragging moves it, the bottom-right handle resizes it,
-   `RESET` restores it, Esc saves.
-5. The HUD elements are plain text: no plate behind an element, no overlap, and
+   the bottom-left position panel shows and sets X, Y and the scale by number,
+   `RESET` restores the position, `SCALE` the size, `DEFAULTS` every element's,
+   Esc saves. No frame is drawn while the editor is closed.
+6. The HUD elements are plain text: no plate behind an element, no overlap, and
    the watermark 8 units from the corner. Client settings → `HUD background`
    puts one surface behind all of them at once, and only then.
-6. Keystrokes shows WASD, LMB and RMB, the click rate under it, and eases a key
-   as it is pressed; its size setting changes the cells.
-7. Client settings → `Font` switches between the Nebula face and the game's, and
+7. In a world, hold the mouse button down and watch the CPS element count one,
+   then click ten times as fast as you can and watch it count ten within the
+   second; open the ClickGUI and click there — the count drops instead of rising.
+   The keystrokes element shows the same number the CPS element shows.
+8. Keystrokes shows WASD, LMB and RMB, the click rate under it, and eases a key
+   as it is pressed; its size and spacing settings change the cells, and each of
+   its rows can be switched off.
+9. Client settings → `Font` switches between the Nebula face and the game's, and
    Cyrillic text (a profile named `Новый`) draws in both, falling back for a
    glyph the Nebula face lacks.
-8. `config/nebula/settings.json` exists after a few seconds, and holds the module
-   you toggled, the element's `scale` and the interface's `font`.
-9. Quit, relaunch: the toggles, the positions, the scales, the font and the
-   accent are as you left them.
-10. Enter a world: the HUD draws over the game, coordinates and ping update.
-11. Options → Controls → Nebula shows the two key binds and lets you rebind them.
+10. `config/nebula/settings.json` exists after a few seconds, and holds the module
+    you toggled, the element's `scale`, the watermark's `extra` and the
+    interface's `font`.
+11. Quit, relaunch: the toggles, the positions, the scales, the font and the
+    accent are as you left them.
+12. Enter a world: the HUD draws over the game, coordinates and ping update.
+13. Options → Controls → Nebula shows the two key binds and lets you rebind them.
 
 If the main menu is vanilla, `ForgeBridge` did not load — check step 1 first.
 
