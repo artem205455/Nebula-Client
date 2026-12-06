@@ -28,6 +28,7 @@ import java.util.Locale;
 import java.util.Map;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
+import org.lwjgl.opengl.GL11;
 import net.minecraft.client.renderer.GlStateManager;
 
 /**
@@ -473,30 +474,42 @@ public final class ClickGuiScreen extends UiScreen {
             layoutCards();
         }
 
-        Render2D.rect(0, 0, width, height,
-                Colors.alpha(Colors.BG, Math.round(0xC8 * openProgress)));
-        Render2D.panel(panelX, panelY, panelW, panelH, RADIUS,
-                Colors.alpha(Colors.PANEL, Math.round(0xFA * openProgress)),
-                Colors.alpha(Colors.LINE, Math.round(0xFF * openProgress)));
+        // The GUI combines vanilla Gui.drawRect calls, custom textured glyphs,
+        // the AWT font atlas and a vector logo. Restore the fixed-function state
+        // once around the whole frame so none of those primitives can leak
+        // blending, texture, depth, scissor or current-colour changes into HUD
+        // and vanilla overlay rendering.
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT | GL11.GL_SCISSOR_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_LIGHTING_BIT | GL11.GL_LINE_BIT);
+        try {
+            Render2D.rect(0, 0, width, height,
+                    Colors.alpha(Colors.BG, Math.round(0xC8 * openProgress)));
+            Render2D.panel(panelX, panelY, panelW, panelH, RADIUS,
+                    Colors.alpha(Colors.PANEL, Math.round(0xFA * openProgress)),
+                    Colors.alpha(Colors.LINE, Math.round(0xFF * openProgress)));
 
-        drawHeader(mouseX, mouseY);
-        drawRail(mouseX, mouseY);
-        if (settingsFor != null) {
-            drawSettings(mouseX, mouseY, dt);
-        } else {
-            drawCards(mouseX, mouseY, dt);
-        }
-        drawScrollbar();
-        drawFooter();
+            drawHeader(mouseX, mouseY);
+            drawRail(mouseX, mouseY);
+            if (settingsFor != null) {
+                drawSettings(mouseX, mouseY, dt);
+            } else {
+                drawCards(mouseX, mouseY, dt);
+            }
+            drawScrollbar();
+            drawFooter();
 
-        if (captureKeyFor != null) {
-            Render2D.rounded(panelX + PAD, panelY + HEADER, panelW - PAD * 2,
-                    panelH - HEADER, RADIUS, Colors.alpha(Colors.BG, 0xE8));
-            Fonts.centeredScaled("PRESS A KEY FOR " + Fonts.uppercase(captureKeyFor.getName()),
-                    panelX + (panelW / 2), panelY + (panelH / 2) - 12,
-                    Colors.TEXT, false, fontScale);
-            Fonts.centeredScaled("Esc clears it", panelX + (panelW / 2),
-                    panelY + (panelH / 2) + 12, Colors.DIM, false, fontScale);
+            if (captureKeyFor != null) {
+                Render2D.rounded(panelX + PAD, panelY + HEADER, panelW - PAD * 2,
+                        panelH - HEADER, RADIUS, Colors.alpha(Colors.BG, 0xE8));
+                Fonts.centeredScaled("PRESS A KEY FOR " + Fonts.uppercase(captureKeyFor.getName()),
+                        panelX + (panelW / 2), panelY + (panelH / 2) - 12,
+                        Colors.TEXT, false, fontScale);
+                Fonts.centeredScaled("Esc clears it", panelX + (panelW / 2),
+                        panelY + (panelH / 2) + 12, Colors.DIM, false, fontScale);
+            }
+        } finally {
+            GL11.glPopAttrib();
         }
     }
 
