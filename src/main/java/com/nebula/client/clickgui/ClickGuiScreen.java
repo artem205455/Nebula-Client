@@ -86,6 +86,7 @@ public final class ClickGuiScreen extends UiScreen {
     private int cardLayoutColumns = -1;
     private int cardLayoutRows = -1;
     private int cardLayoutPage = -1;
+    private float cardLayoutFontScale = -1.0F;
 
     /**
      * The filtered module list. It is rebuilt only when search or category
@@ -157,7 +158,10 @@ public final class ClickGuiScreen extends UiScreen {
 
         scaleX = panelW / (float) DESIGN_WIDTH;
         scaleY = panelH / (float) DESIGN_HEIGHT;
-        fontScale = Math.max(1.05F, Math.min(1.35F, Math.min(scaleX, scaleY) * 1.10F));
+        // Keep the type proportional to the actual GUI-space viewport. A fixed
+        // 1.05x minimum made the labels overpower cards at high GUI Scale.
+        fontScale = Math.max(0.72F, Math.min(1.18F,
+                Math.min(scaleX, scaleY) * 1.08F));
 
         HEADER = Math.round(100.0F * scaleY);
         FOOTER = Math.round(68.0F * scaleY);
@@ -165,7 +169,7 @@ public final class ClickGuiScreen extends UiScreen {
         RAIL_WIDTH = Math.max(126, Math.round(280.0F * scaleX));
         NAV_ROW = Math.max(28, Math.round(46.0F * scaleY));
         CARD_GAP = Math.max(6, Math.round(14.0F * scaleX));
-        CARD_HEIGHT = Math.max(90, Math.round(116.0F * scaleY));
+        CARD_HEIGHT = Math.max(76, Math.round(116.0F * scaleY));
         RADIUS = Math.max(4, Math.round(9.0F * Math.min(scaleX, scaleY)));
         settingRowHeight = Math.round(SettingsList.ROW_HEIGHT * fontScale);
 
@@ -267,7 +271,7 @@ public final class ClickGuiScreen extends UiScreen {
     }
 
     private int columns() {
-        if (contentW() >= Math.max(480, Math.round(850.0F * scaleX))) {
+        if (contentW() >= Math.max(700, Math.round(850.0F * scaleX))) {
             return 3;
         }
         return contentW() >= 320 ? 2 : 1;
@@ -300,7 +304,8 @@ public final class ClickGuiScreen extends UiScreen {
         if (cardLayoutModules == matching && cardLayoutX == currentX
                 && cardLayoutY == currentY && cardLayoutWidth == currentWidth
                 && cardLayoutHeight == currentHeight && cardLayoutColumns == currentColumns
-                && cardLayoutRows == currentRows && cardLayoutPage == page) {
+                && cardLayoutRows == currentRows && cardLayoutPage == page
+                && Math.abs(cardLayoutFontScale - fontScale) < 0.001F) {
             return;
         }
 
@@ -328,6 +333,7 @@ public final class ClickGuiScreen extends UiScreen {
         cardLayoutColumns = currentColumns;
         cardLayoutRows = currentRows;
         cardLayoutPage = page;
+        cardLayoutFontScale = fontScale;
     }
 
     /** Two lines of a description, wrapped to the scaled face and card width. */
