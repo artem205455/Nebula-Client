@@ -179,6 +179,17 @@ task nebulaFrameClockCheck(type: JavaExec, dependsOn: "testClasses") {
 build.dependsOn nebulaAnimationCheck
 build.dependsOn nebulaFrameClockCheck
 
+
+task nebulaFontCheck(type: JavaExec, dependsOn: "testClasses") {
+    description = "Check the Nebula bitmap font covers Russian, Latin and common symbols."
+    group = "nebula"
+
+    classpath = sourceSets.test.runtimeClasspath
+    main = "com.nebula.client.rendering.NebulaFontCheck"
+}
+
+build.dependsOn nebulaFontCheck
+
 repositories {
     mavenCentral()
 }
