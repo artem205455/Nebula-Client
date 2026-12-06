@@ -12,13 +12,13 @@ public final class FrameClockCheck {
         TestClock clock = new TestClock();
         FrameClock frames = new FrameClock(clock);
         for (int i = 0; i < 60; i++) {
-            clock.advance(10000000L);
+            clock.advance(16666667L);
             frames.frame();
         }
         check("sixty frames in one second report 60 FPS", frames.fps() == 60);
 
         for (int i = 0; i < 30; i++) {
-            clock.advance(20000000L);
+            clock.advance(33333334L);
             frames.frame();
         }
         check("thirty frames in one second report 30 FPS", frames.fps() == 30);
