@@ -88,7 +88,8 @@ public final class HudEditorScreen extends GuiScreen {
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-        float dt = Client.get().config().interfaceSettings().isAnimating() ? Animations.delta() : 1.0F;
+        float dt = Client.get().config().interfaceSettings().isAnimating()
+                ? Animations.frameDelta() : 1.0F;
         fade = Animations.approach(fade, 1.0F, 1.0F / Animations.FADE, dt);
 
         Render2D.rect(0, 0, width, height, Colors.scaleAlpha(Colors.SCRIM, fade));
@@ -465,7 +466,9 @@ public final class HudEditorScreen extends GuiScreen {
         if (mouseX >= defaultsX && mouseX <= defaultsX + BUTTON_WIDTH) {
             List<HudModule> elements = Client.get().modules().hud();
             for (int i = 0; i < elements.size(); i++) {
-                elements.get(i).resetPlacement();
+                HudModule element = elements.get(i);
+                element.resetPlacement();
+                element.resetSettings();
             }
             save();
             return true;
