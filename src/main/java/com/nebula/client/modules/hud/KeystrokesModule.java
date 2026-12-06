@@ -9,8 +9,7 @@ import com.nebula.client.rendering.Fonts;
 import com.nebula.client.rendering.Render2D;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
-import org.lwjgl.input.Keyboard;
-import org.lwjgl.input.Mouse;
+import com.nebula.client.core.KeyNames;
 
 /**
  * WASD, the mouse buttons and the click rate, as one block of keys.
@@ -91,10 +90,15 @@ public final class KeystrokesModule extends HudModule {
         int cursorY = y;
 
         if (wasd.getValue()) {
-            box(x + row, cursorY, cell, "W", 0, isDown(mc.gameSettings.keyBindForward));
-            box(x, cursorY + row, cell, "A", 1, isDown(mc.gameSettings.keyBindLeft));
-            box(x + row, cursorY + row, cell, "S", 2, isDown(mc.gameSettings.keyBindBack));
-            box(x + (row * 2), cursorY + row, cell, "D", 3, isDown(mc.gameSettings.keyBindRight));
+            box(x + row, cursorY, cell, KeyNames.label(mc.gameSettings.keyBindForward.getKeyCode()), 0,
+                    isDown(mc, mc.gameSettings.keyBindForward));
+            box(x, cursorY + row, cell, KeyNames.label(mc.gameSettings.keyBindLeft.getKeyCode()), 1,
+                    isDown(mc, mc.gameSettings.keyBindLeft));
+            box(x + row, cursorY + row, cell, KeyNames.label(mc.gameSettings.keyBindBack.getKeyCode()), 2,
+                    isDown(mc, mc.gameSettings.keyBindBack));
+            box(x + (row * 2), cursorY + row, cell,
+                    KeyNames.label(mc.gameSettings.keyBindRight.getKeyCode()), 3,
+                    isDown(mc, mc.gameSettings.keyBindRight));
             cursorY += row * 2;
         }
 
@@ -127,11 +131,9 @@ public final class KeystrokesModule extends HudModule {
                 Colors.mix(Colors.DIM, 0xFFFFFFFF, amount), false);
     }
 
-    private boolean isDown(KeyBinding binding) {
-        int code = binding.getKeyCode();
-        if (code < 0) {
-            return Mouse.isButtonDown(code + 100);
-        }
-        return Keyboard.isKeyDown(code);
+    private boolean isDown(Minecraft mc, KeyBinding binding) {
+        // A menu owns keyboard focus. Never show a movement key as held merely
+        // because it was pressed while the player opened or typed in a GUI.
+        return mc.currentScreen == null && binding.isKeyDown();
     }
 }
