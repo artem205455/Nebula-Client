@@ -159,6 +159,26 @@ task nebulaKeystrokesCheck(type: JavaExec, dependsOn: "testClasses") {
 
 build.dependsOn nebulaKeystrokesCheck
 
+
+task nebulaAnimationCheck(type: JavaExec, dependsOn: "testClasses") {
+    description = "Check monotonic animation time and bounded frame deltas."
+    group = "nebula"
+
+    classpath = sourceSets.test.runtimeClasspath
+    main = "com.nebula.client.rendering.AnimationsCheck"
+}
+
+task nebulaFrameClockCheck(type: JavaExec, dependsOn: "testClasses") {
+    description = "Check FPS sampling with a deterministic monotonic clock."
+    group = "nebula"
+
+    classpath = sourceSets.test.runtimeClasspath
+    main = "com.nebula.client.optimization.FrameClockCheck"
+}
+
+build.dependsOn nebulaAnimationCheck
+build.dependsOn nebulaFrameClockCheck
+
 repositories {
     mavenCentral()
 }
