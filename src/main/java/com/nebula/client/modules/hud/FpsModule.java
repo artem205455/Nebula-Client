@@ -23,7 +23,7 @@ public final class FpsModule extends HudModule {
     private String text = "";
 
     public FpsModule() {
-        super("fps", "FPS", "Frames per second, measured by the client.", 8, 26);
+        super("fps", "FPS", "Frames per second, measured by the client.", 16, 42);
     }
 
     @Override
@@ -40,16 +40,16 @@ public final class FpsModule extends HudModule {
 
     @Override
     public int getWidth() {
-        return textWidth(text);
+        return HudText.width("FPS", text);
     }
 
     @Override
     public int getHeight() {
-        return textHeight();
+        return 14;
     }
 
     @Override
     public void renderHud(int x, int y) {
-        Fonts.text(text, x, y, Colors.TEXT, shadow());
+        HudText.draw("FPS", text, x, y, shadow());
     }
 }

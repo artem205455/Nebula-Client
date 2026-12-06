@@ -28,31 +28,31 @@ public final class WatermarkModule extends HudModule {
             add(new Setting.Text("extra", "Extra text", ""));
 
     public WatermarkModule() {
-        super("watermark", "Watermark", "The Nebula lockup in the corner of the screen.", 8, 8);
+        super("watermark", "Watermark", "The Nebula lockup in the corner of the screen.", 16, 16);
     }
 
     @Override
     public int getWidth() {
         int mark = markWidth();
-        return mark + textWidth(label());
+        return mark + Math.round(textWidth(label()) * 1.35F);
     }
 
     @Override
     public int getHeight() {
-        return 12;
+        return 20;
     }
 
     @Override
     public void renderHud(int x, int y) {
         int cursor = x;
         if (mark.getValue()) {
-            BrandMark.draw(cursor, y, 12.0F);
-            cursor += 16;
+            BrandMark.draw(cursor, y, 18.0F);
+            cursor += 24;
         }
         String label = label();
-        Fonts.text(label, cursor, y, Colors.TEXT, shadow());
+        Fonts.textScaled(label, cursor, y + 2, Colors.TEXT, shadow(), 1.35F);
         if (underline.getValue()) {
-            Render2D.rect(cursor, y + 10, textWidth(label), 1, Colors.accent());
+            Render2D.rounded(cursor, y + 17, Math.max(2, Math.round(textWidth(label) * 1.35F)), 2, 1, Colors.accent());
         }
     }
 
