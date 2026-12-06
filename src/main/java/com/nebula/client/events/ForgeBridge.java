@@ -1,6 +1,7 @@
 package com.nebula.client.events;
 
 import com.nebula.client.ui.NebulaMainMenu;
+import com.nebula.client.rendering.Animations;
 import com.nebula.client.rendering.Render2D;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiMainMenu;
@@ -45,6 +46,9 @@ public final class ForgeBridge {
         // The scaled size comes from Render2D's own cache: a fresh
         // ScaledResolution every frame was an object per frame for a number
         // that only changes when the window does.
+        // Sample exactly once for every rendered overlay frame, even when F1
+        // hides the HUD or the HUD renderer elects to skip drawing.
+        Animations.frame();
         bus.post(new Render2DEvent(Render2D.scaledWidth(), Render2D.scaledHeight()));
     }
 

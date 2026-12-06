@@ -36,8 +36,6 @@ public final class HudManager {
         if (mc.gameSettings.hideGUI) {
             return;
         }
-        // One clock for the frame: every element animates on the same step.
-        Animations.frame();
         if (mc.currentScreen instanceof HudEditorScreen) {
             // The editor draws the elements itself, at their real positions.
             return;
