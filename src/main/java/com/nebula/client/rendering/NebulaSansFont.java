@@ -57,12 +57,16 @@ public final class NebulaSansFont {
     }
 
     public static int width(String text) {
-        if (text == null || text.isEmpty()) {
+        return width(text, 0, text == null ? 0 : text.length());
+    }
+
+    public static int width(String text, int from, int to) {
+        if (text == null || to <= from) {
             return 0;
         }
         buildMetrics();
         int width = 0;
-        for (int i = 0; i < text.length(); i++) {
+        for (int i = from; i < to; i++) {
             int index = index(text.charAt(i));
             width += index < 0 ? 7 : GLYPHS[index].advance;
         }
@@ -70,7 +74,11 @@ public final class NebulaSansFont {
     }
 
     public static void draw(String text, int x, int y, int colour) {
-        if (text == null || text.isEmpty()) {
+        draw(text, 0, text == null ? 0 : text.length(), x, y, colour);
+    }
+
+    public static void draw(String text, int from, int to, int x, int y, int colour) {
+        if (text == null || to <= from) {
             return;
         }
         buildMetrics();
@@ -89,7 +97,7 @@ public final class NebulaSansFont {
 
         int cursor = x;
         GL11.glBegin(GL11.GL_QUADS);
-        for (int i = 0; i < text.length(); i++) {
+        for (int i = from; i < to; i++) {
             char character = text.charAt(i);
             int index = index(character);
             if (index < 0) {
