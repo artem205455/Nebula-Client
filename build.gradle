@@ -201,6 +201,17 @@ task nebulaHudPlacementCheck(type: JavaExec, dependsOn: "testClasses") {
 
 build.dependsOn nebulaHudPlacementCheck
 
+
+task nebulaHudStateCheck(type: JavaExec, dependsOn: "testClasses") {
+    description = "Check HUD positions, scale, toggles and settings round-trip through module config."
+    group = "nebula"
+
+    classpath = sourceSets.test.runtimeClasspath
+    main = "com.nebula.client.config.HudStateCheck"
+}
+
+build.dependsOn nebulaHudStateCheck
+
 repositories {
     mavenCentral()
 }
