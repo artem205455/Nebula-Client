@@ -34,16 +34,22 @@ public final class Animations {
 
     /** Seconds since the previous call, clamped so a stall does not jump an animation. */
     public static float delta() {
-        // A monotonic clock, not the wall clock: a system time adjustment
-        // during a session would otherwise run every animation backwards or
-        // freeze it for the length of the jump, which reads as 1 FPS motion.
+        // Only the frame owner samples the clock. Screens and HUD widgets read
+        // frameDelta(), so a second consumer cannot reduce this frame to a few
+        // microseconds and make transitions appear to run at roughly 1 FPS.
         long now = System.nanoTime();
-        float dt = (now - lastSample) / 1000000000.0F;
+        float dt = secondsBetween(now, lastSample);
         lastSample = now;
-        if (dt < 0.0F) {
+        return dt;
+    }
+
+    /** Pure, bounded conversion used by the clock and its headless checks. */
+    static float secondsBetween(long now, long previous) {
+        long elapsed = now - previous;
+        if (elapsed <= 0L) {
             return 0.0F;
         }
-        return Math.min(dt, 0.1F);
+        return Math.min(elapsed / 1000000000.0F, 0.1F);
     }
 
     /** Moves a value towards a target at a fixed speed, without overshooting. */
