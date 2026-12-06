@@ -321,59 +321,6 @@ public final class ClickGuiScreen extends UiScreen {
         return lines;
     }
 
-    /** Two lines of a description, at the width the card draws them, kept by width. */
-    private String[] describe(Module module, int width) {
-        String key = module.getId() + '\u0000' + width;
-        String[] cached = wrapped.get(key);
-        if (cached != null) {
-            return cached;
-        }
-        String[] lines = wrap(module.getDescription(), width);
-        if (wrapped.size() >= 128) {
-            wrapped.clear();
-        }
-        wrapped.put(key, lines);
-        return lines;
-    }
-
-    /**
-     * A sentence broken into two lines of at most {@code width} pixels.
-     *
-     * <p>Broken at a space where there is one, so a card reads "Reduces
-     * knockback / from attacks." rather than "Reduces knockb…".</p>
-     */
-    private static String[] wrap(String text, int width) {
-        String[] lines = new String[]{"", ""};
-        String rest = text == null ? "" : text.trim();
-        for (int line = 0; line < lines.length; line++) {
-            if (rest.isEmpty()) {
-                break;
-            }
-            if (Fonts.width(rest) <= width) {
-                lines[line] = rest;
-                rest = "";
-                break;
-            }
-            int cut = rest.length();
-            while (cut > 0 && Fonts.width(rest.substring(0, cut)) > width) {
-                cut--;
-            }
-            int space = cut > 0 ? rest.lastIndexOf(' ', cut) : -1;
-            if (space > 0) {
-                cut = space;
-            }
-            if (cut <= 0) {
-                break;
-            }
-            lines[line] = rest.substring(0, cut).trim();
-            rest = rest.substring(cut).trim();
-        }
-        if (!rest.isEmpty()) {
-            lines[1] = Fonts.truncate((lines[1] + " " + rest).trim(), width);
-        }
-        return lines;
-    }
-
     private void layoutRail() {
         int y = contentY();
         if (railLayoutY == y && rail.size() == CATEGORIES.length + 1) {
