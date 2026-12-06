@@ -782,17 +782,21 @@ public final class ClickGuiScreen extends UiScreen {
         }
 
         Render2D.scissorStart(contentX(), contentY(), contentW(), contentH());
-        int offset = (int) settingsScroll;
-        for (int i = 0; i < settingRows.size(); i++) {
-            Row row = settingRows.get(i);
-            int y = row.y - offset;
-            if (row.setting instanceof Setting.Text) {
-                drawTextRow((Setting.Text) row.setting, y, mouseX, mouseY, dt);
-                continue;
+        try {
+            int offset = (int) settingsScroll;
+            for (int i = 0; i < settingRows.size(); i++) {
+                Row row = settingRows.get(i);
+                int y = row.y - offset;
+                if (row.setting instanceof Setting.Text) {
+                    drawTextRow((Setting.Text) row.setting, y, mouseX, mouseY, dt);
+                    continue;
+                }
+                SettingsList.drawScaled(row.setting, contentX(), y, contentW(),
+                        mouseX, mouseY, dt, fontScale);
             }
-            SettingsList.drawScaled(row.setting, contentX(), y, contentW(), mouseX, mouseY, dt, fontScale);
+        } finally {
+            Render2D.scissorEnd();
         }
-        Render2D.scissorEnd();
     }
 
     /**
