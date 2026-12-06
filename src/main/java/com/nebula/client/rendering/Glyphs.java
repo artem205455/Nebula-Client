@@ -162,13 +162,23 @@ public final class Glyphs {
         }
     }
 
-    /** Draws the same icon at an arbitrary size, as whole pixel blocks. */
+    /**
+     * Draws an 8x8 icon into the exact requested bounds using nearest-neighbour
+     * pixel coverage. Integer-only scaling used to silently turn 12px and 18px
+     * icons into 8px and 16px icons, making controls look misaligned.
+     */
     public static void draw(String id, int x, int y, int size, int colour) {
-        int scale = Math.max(1, size / SIZE);
+        if (size <= 0) {
+            return;
+        }
         int[] pixels = icon(id);
         for (int i = 0; i < pixels.length; i += 2) {
-            Render2D.rect(x + (pixels[i] * scale), y + (pixels[i + 1] * scale),
-                    scale, scale, colour);
+            int left = (pixels[i] * size) / SIZE;
+            int top = (pixels[i + 1] * size) / SIZE;
+            int right = ((pixels[i] + 1) * size) / SIZE;
+            int bottom = ((pixels[i + 1] + 1) * size) / SIZE;
+            Render2D.rect(x + left, y + top,
+                    Math.max(1, right - left), Math.max(1, bottom - top), colour);
         }
     }
 
