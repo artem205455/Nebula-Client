@@ -55,7 +55,7 @@ public final class ServerModule extends HudModule {
 
     @Override
     public int getHeight() {
-        return 14;
+        return 18;
     }
 
     @Override

@@ -43,7 +43,7 @@ public final class MemoryModule extends HudModule {
 
     @Override
     public int getHeight() {
-        return 14;
+        return 18;
     }
 
     @Override
