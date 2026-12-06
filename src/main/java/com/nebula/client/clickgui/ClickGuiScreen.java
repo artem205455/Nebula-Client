@@ -161,7 +161,7 @@ public final class ClickGuiScreen extends UiScreen {
         RAIL_WIDTH = Math.max(126, Math.round(280.0F * scaleX));
         NAV_ROW = Math.max(28, Math.round(46.0F * scaleY));
         CARD_GAP = Math.max(6, Math.round(14.0F * scaleX));
-        CARD_HEIGHT = Math.max(72, Math.round(104.0F * scaleY));
+        CARD_HEIGHT = Math.max(90, Math.round(116.0F * scaleY));
         RADIUS = Math.max(4, Math.round(9.0F * Math.min(scaleX, scaleY)));
         settingRowHeight = Math.round(SettingsList.ROW_HEIGHT * fontScale);
 
@@ -519,7 +519,7 @@ public final class ClickGuiScreen extends UiScreen {
                     nav.y + Math.round(9 * scaleY), active ? Colors.TEXT : Colors.DIM,
                     false, fontScale);
         }
-        Render2D.hairline(x + RAIL_WIDTH + PAD / 2, contentY(), 1);
+        Render2D.rect(x + RAIL_WIDTH + PAD / 2, contentY(), 1, contentH(), Colors.LINE);
         int brandY = panelY + panelH - FOOTER - Math.round(62 * scaleY);
         BrandMark.draw(x + Math.round(20 * scaleX), brandY, Math.round(54 * scaleY));
         Fonts.textScaled("NEBULA CLIENT", x + Math.round(20 * scaleX),
@@ -567,10 +567,10 @@ public final class ClickGuiScreen extends UiScreen {
         int textReach = card.width - Math.round(166 * scaleX);
         Fonts.textScaled(Fonts.truncateScaled(card.module.getName(), textReach, fontScale),
                 textX, titleY, Colors.TEXT, false, fontScale);
-        Fonts.textScaled(card.line1, textX, card.y + Math.round(54 * scaleY),
+        Fonts.textScaled(card.line1, textX, card.y + Math.round((card.height < 108 ? 42 : 50) * scaleY),
                 Colors.DIM, false, Math.max(1.0F, fontScale * 0.88F));
-        if (!card.line2.isEmpty()) {
-            Fonts.textScaled(card.line2, textX, card.y + Math.round(74 * scaleY),
+        if (!card.line2.isEmpty() && card.height >= 108) {
+            Fonts.textScaled(card.line2, textX, card.y + Math.round(70 * scaleY),
                     Colors.DIM, false, Math.max(1.0F, fontScale * 0.88F));
         }
 
@@ -581,13 +581,13 @@ public final class ClickGuiScreen extends UiScreen {
         drawSwitch(switchX, switchY, switchWidth, switchHeight, card.enabled);
 
         int gearSize = Math.max(15, Math.round(20 * scaleX));
-        int actionY = card.y + card.height - Math.round(30 * scaleY);
+        int actionY = card.y + card.height - Math.round(24 * scaleY);
         int gearX = card.x + card.width - Math.round(54 * scaleX);
         int starX = card.x + card.width - Math.round(28 * scaleX);
         Glyphs.draw("gear", gearX, actionY, gearSize,
                 card.gearContains(mouseX, mouseY) ? Colors.accentSoft() : Colors.DIM);
         Glyphs.draw("star", starX, actionY, gearSize,
-                card.module.isFavorite() ? Colors.accentSoft() : Colors.DIM);
+                Colors.mix(Colors.DIM, Colors.accentSoft(), card.favorite));
     }
 
     private void drawSwitch(int x, int y, int width, int height, float value) {
