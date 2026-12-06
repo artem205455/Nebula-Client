@@ -340,9 +340,7 @@ public final class HudEditorScreen extends GuiScreen {
         return -1;
     }
 
-    private int rowY(int index) {
-        return RAIL_Y + 38 + (index * RAIL_ROW);
-    }
+
 
     private HudModule hit(int mouseX, int mouseY) {
         List<HudModule> elements = Client.get().modules().hud();
