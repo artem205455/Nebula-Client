@@ -71,19 +71,19 @@ public final class HudEditorScreen extends GuiScreen {
     }
 
     private int screenX(HudModule module) {
-        return Math.round(module.getX() * hudScale());
+        return HudPlacement.toScreen(module.getX(), hudScale());
     }
 
     private int screenY(HudModule module) {
-        return Math.round(module.getY() * hudScale());
+        return HudPlacement.toScreen(module.getY(), hudScale());
     }
 
     private int screenWidth(HudModule module) {
-        return Math.round(module.getScaledWidth() * hudScale());
+        return HudPlacement.toScreen(module.getScaledWidth(), hudScale());
     }
 
     private int screenHeight(HudModule module) {
-        return Math.round(module.getScaledHeight() * hudScale());
+        return HudPlacement.toScreen(module.getScaledHeight(), hudScale());
     }
 
     @Override
@@ -419,8 +419,8 @@ public final class HudEditorScreen extends GuiScreen {
         resizing = false;
         dragging = under;
         float hud = hudScale();
-        grabX = (mouseX / hud) - under.getX();
-        grabY = (mouseY / hud) - under.getY();
+        grabX = HudPlacement.toHud(mouseX, hud) - under.getX();
+        grabY = HudPlacement.toHud(mouseY, hud) - under.getY();
     }
 
     /** The 0..1 position of a click on a position panel row's track. */
@@ -503,8 +503,8 @@ public final class HudEditorScreen extends GuiScreen {
             Client.get().hud().clamp(selected);
             return;
         }
-        dragging.setX(Math.round((mouseX / hud) - grabX));
-        dragging.setY(Math.round((mouseY / hud) - grabY));
+        dragging.setX(Math.round(HudPlacement.toHud(mouseX, hud) - grabX));
+        dragging.setY(Math.round(HudPlacement.toHud(mouseY, hud) - grabY));
         Client.get().hud().clamp(dragging);
     }
 
