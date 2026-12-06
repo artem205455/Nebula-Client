@@ -62,6 +62,7 @@ public final class ClickGuiScreen extends UiScreen {
     private float fontScale = 1.5F;
 
     private static final String[] TABS = {"MODULES", "VISUALS", "PROFILES", "SETTINGS"};
+    private static final String[] TAB_ICONS = {"modules", "visual", "bookmark", "gear"};
     private static final Category[] CATEGORIES = Category.values();
 
     private final TextField search = new TextField().placeholder("Search modules...");
@@ -266,7 +267,9 @@ public final class ClickGuiScreen extends UiScreen {
             int row = slot / currentColumns;
             int x = currentX + (column * (cardW + CARD_GAP));
             int y = currentY + (row * (CARD_HEIGHT + CARD_GAP));
-            cards.add(new Card(matching.get(index), describe(matching.get(index), reach),
+            String title = Fonts.truncateScaled(matching.get(index).getName(),
+                    cardW - Math.round(166.0F * scaleX), fontScale);
+            cards.add(new Card(matching.get(index), title, describe(matching.get(index), reach),
                     x, y, cardW, CARD_HEIGHT));
         }
         cardLayoutModules = matching;
@@ -435,7 +438,6 @@ public final class ClickGuiScreen extends UiScreen {
         Fonts.textScaled("CLIENT", brandX, panelY + (HEADER / 2) + 7,
                 Colors.accentSoft(), false, Math.max(1.0F, fontScale * 0.78F));
 
-        String[] icons = {"modules", "visual", "bookmark", "gear"};
         for (int i = 0; i < TABS.length; i++) {
             int x = tabX[i];
             int y = tabY;
@@ -453,7 +455,7 @@ public final class ClickGuiScreen extends UiScreen {
             }
             int colour = active ? 0xFFFFFFFF : (over ? Colors.accentSoft() : Colors.DIM);
             int iconSize = Math.max(12, Math.round(18.0F * scaleX));
-            Glyphs.draw(icons[i], x + Math.round(12.0F * scaleX),
+            Glyphs.draw(TAB_ICONS[i], x + Math.round(12.0F * scaleX),
                     y + Math.round(1.0F * scaleY), iconSize, colour);
             Fonts.textScaled(TABS[i], x + Math.round(40.0F * scaleX), y + 1,
                     colour, false, fontScale);
@@ -501,14 +503,13 @@ public final class ClickGuiScreen extends UiScreen {
                         Math.round(7 * scaleX), Colors.SURFACE_HOVER);
             }
             String label = nav.category == null ? "All Modules" : nav.category.getLabel();
-            int count = nav.category == null ? Client.get().modules().all().size()
-                    : Client.get().modules().in(nav.category).size();
+            int count = nav.category == null ? Client.get().modules().size()
+                    : Client.get().modules().count(nav.category);
             int colour = active ? 0xFFFFFFFF : (over ? Colors.accentSoft() : Colors.DIM);
             Glyphs.draw(nav.category == null ? "all" : glyph(nav.category),
                     x + Math.round(18 * scaleX), nav.y + Math.round(9 * scaleY),
                     Math.max(14, Math.round(20 * scaleX)), colour);
-            Fonts.textScaled(Fonts.truncateScaled(label, RAIL_WIDTH - Math.round(74 * scaleX), fontScale),
-                    x + Math.round(52 * scaleX), nav.y + Math.round(7 * scaleY),
+            Fonts.textScaled(label, x + Math.round(52 * scaleX), nav.y + Math.round(7 * scaleY),
                     colour, false, fontScale);
             int badgeWidth = Math.max(Math.round(30 * scaleX),
                     Fonts.widthScaled(Integer.toString(count), fontScale) + Math.round(14 * scaleX));
@@ -564,9 +565,7 @@ public final class ClickGuiScreen extends UiScreen {
                 Colors.mix(Colors.DIM, Colors.accentSoft(), card.enabled));
         int textX = card.x + Math.round(72 * scaleX);
         int titleY = card.y + Math.round(20 * scaleY);
-        int textReach = card.width - Math.round(166 * scaleX);
-        Fonts.textScaled(Fonts.truncateScaled(card.module.getName(), textReach, fontScale),
-                textX, titleY, Colors.TEXT, false, fontScale);
+        Fonts.textScaled(card.title, textX, titleY, Colors.TEXT, false, fontScale);
         Fonts.textScaled(card.line1, textX, card.y + Math.round((card.height < 108 ? 42 : 50) * scaleY),
                 Colors.DIM, false, Math.max(1.0F, fontScale * 0.88F));
         if (!card.line2.isEmpty() && card.height >= 108) {
@@ -1127,6 +1126,7 @@ public final class ClickGuiScreen extends UiScreen {
     private static final class Card {
 
         private final Module module;
+        private final String title;
         private final String line1;
         private final String line2;
         private final int x;
@@ -1137,8 +1137,9 @@ public final class ClickGuiScreen extends UiScreen {
         private float enabled;
         private float favorite;
 
-        Card(Module module, String[] lines, int x, int y, int width, int height) {
+        Card(Module module, String title, String[] lines, int x, int y, int width, int height) {
             this.module = module;
+            this.title = title;
             this.line1 = lines[0];
             this.line2 = lines[1];
             this.x = x;
