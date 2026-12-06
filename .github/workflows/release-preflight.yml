@@ -9,8 +9,9 @@ name: Release preflight
 # this run only, so a pull request proves the release can be built, signed and
 # read back before a tag exists.
 #
-# It cannot publish: read-only permissions, no `gh release`, no upload, and the
-# production signing key (`CLIENT_SIGNING_KEY`) is never read here. The last
+# It cannot publish a release: read-only permissions, no `gh release`, and the
+# production signing key (`CLIENT_SIGNING_KEY`) is never read here. It does upload
+# a short-lived Actions artifact for manual client testing, not a release asset. The last
 # step says what it skipped.
 
 on:
@@ -301,11 +302,33 @@ jobs:
           fi
           echo "a client release with an entrypoint is refused"
 
+      # A test build is useful only if the player can retrieve the exact bytes
+      # that passed the build. This is an Actions artifact, not a release asset.
+      - name: Write test JAR SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum dist/1.8.9.jar > dist/1.8.9.jar.sha256
+          cat dist/1.8.9.jar.sha256
+
+      - name: Upload manual test build
+        uses: actions/upload-artifact@v4
+        with:
+          name: nebula-client-clickgui-test-${{ github.sha }}
+          path: |
+            dist/1.8.9.jar
+            dist/1.8.9.jar.sha256
+            dist/nebula-client-*.zip
+            dist/client-manifest.json
+          if-no-files-found: error
+          retention-days: 7
+
       # Says what this run did not do, so a reader of it is never left thinking
       # a release happened.
       - name: What this preflight did not do
         shell: bash
         run: |
-          echo "no release was created, no tag was moved, no asset was uploaded,"
+          echo "no release was created, no tag was moved, no GitHub release asset was published,"
           echo "and no production signing key was read: release.yml is the only"
-          echo "workflow that publishes the client."
+          echo "workflow that publishes the client. The short-lived Actions test artifact"
+          echo "is only for manual verification and expires after seven days."
