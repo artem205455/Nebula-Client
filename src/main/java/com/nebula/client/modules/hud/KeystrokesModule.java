@@ -106,8 +106,8 @@ public final class KeystrokesModule extends HudModule {
         }
 
         if (mouse.getValue()) {
-            box(x, cursorY, wide, "LMB", 4, isDown(mc.gameSettings.keyBindAttack));
-            box(x + wide + gap, cursorY, wide, "RMB", 5, isDown(mc.gameSettings.keyBindUseItem));
+            box(x, cursorY, wide, "LMB", 4, isDown(mc, mc.gameSettings.keyBindAttack));
+            box(x + wide + gap, cursorY, wide, "RMB", 5, isDown(mc, mc.gameSettings.keyBindUseItem));
         }
 
         if (cps.getValue()) {
