@@ -21,6 +21,7 @@ public final class Render2D extends Gui {
     private static ScaledResolution resolution;
     private static int resolutionWidth = -1;
     private static int resolutionHeight = -1;
+    private static int scissorDepth;
 
     private Render2D() {
     }
@@ -158,11 +159,19 @@ public final class Render2D extends Gui {
         int clippedHeight = Math.max(0, y1 - y0);
         int glY = mc.displayHeight - ((y0 + clippedHeight) * factor);
 
+        // Keep the caller's clip rectangle and enable state intact. A plain
+        // glDisable here used to erase a scissor owned by a parent screen.
+        GL11.glPushAttrib(GL11.GL_SCISSOR_BIT);
+        scissorDepth++;
         GL11.glEnable(GL11.GL_SCISSOR_TEST);
         GL11.glScissor(x0 * factor, glY, clippedWidth * factor, clippedHeight * factor);
     }
 
     public static void scissorEnd() {
-        GL11.glDisable(GL11.GL_SCISSOR_TEST);
+        if (scissorDepth <= 0) {
+            return;
+        }
+        scissorDepth--;
+        GL11.glPopAttrib();
     }
 }
