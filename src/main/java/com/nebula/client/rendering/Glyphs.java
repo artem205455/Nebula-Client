@@ -2,6 +2,7 @@ package com.nebula.client.rendering;
 
 import java.util.HashMap;
 import java.util.Map;
+import org.lwjgl.opengl.GL11;
 
 /**
  * The marks the client draws: the ClickGUI's categories and cards, the small
@@ -154,31 +155,54 @@ public final class Glyphs {
         ICONS.put(id, pixels);
     }
 
-    /** Draws the icon for an id at (x, y), {@link #SIZE} pixels square. */
+    /** Draws an 8x8 icon in one OpenGL batch, preserving the caller's state. */
     public static void draw(String id, int x, int y, int colour) {
-        int[] pixels = icon(id);
-        for (int i = 0; i < pixels.length; i += 2) {
-            Render2D.rect(x + pixels[i], y + pixels[i + 1], 1, 1, colour);
-        }
+        draw(id, x, y, SIZE, colour);
     }
 
     /**
-     * Draws an 8x8 icon into the exact requested bounds using nearest-neighbour
-     * pixel coverage. Integer-only scaling used to silently turn 12px and 18px
-     * icons into 8px and 16px icons, making controls look misaligned.
+     * Draws an 8x8 icon into exact bounds. Every source pixel is mapped with
+     * integer edge coverage, so 7px, 12px and 18px requests retain their bounds
+     * without stretching the whole icon to a rounded integer scale.
      */
     public static void draw(String id, int x, int y, int size, int colour) {
         if (size <= 0) {
             return;
         }
         int[] pixels = icon(id);
-        for (int i = 0; i < pixels.length; i += 2) {
-            int left = (pixels[i] * size) / SIZE;
-            int top = (pixels[i + 1] * size) / SIZE;
-            int right = ((pixels[i] + 1) * size) / SIZE;
-            int bottom = ((pixels[i + 1] + 1) * size) / SIZE;
-            Render2D.rect(x + left, y + top,
-                    Math.max(1, right - left), Math.max(1, bottom - top), colour);
+        float alpha = ((colour >>> 24) & 0xFF) / 255.0F;
+        float red = ((colour >>> 16) & 0xFF) / 255.0F;
+        float green = ((colour >>> 8) & 0xFF) / 255.0F;
+        float blue = (colour & 0xFF) / 255.0F;
+
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT);
+        try {
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GL11.glColor4f(red, green, blue, alpha);
+            GL11.glBegin(GL11.GL_QUADS);
+            for (int i = 0; i < pixels.length; i += 2) {
+                int left = (pixels[i] * size) / SIZE;
+                int top = (pixels[i + 1] * size) / SIZE;
+                int right = ((pixels[i] + 1) * size) / SIZE;
+                int bottom = ((pixels[i + 1] + 1) * size) / SIZE;
+                if (right <= left || bottom <= top) {
+                    continue;
+                }
+                float x0 = x + left;
+                float y0 = y + top;
+                float x1 = x + right;
+                float y1 = y + bottom;
+                GL11.glVertex2f(x0, y0);
+                GL11.glVertex2f(x0, y1);
+                GL11.glVertex2f(x1, y1);
+                GL11.glVertex2f(x1, y0);
+            }
+            GL11.glEnd();
+        } finally {
+            GL11.glPopAttrib();
         }
     }
 
