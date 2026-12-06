@@ -25,7 +25,7 @@ public final class TimeModule extends HudModule {
     private String text = "";
 
     public TimeModule() {
-        super("time", "Clock", "The local time.", 8, 54);
+        super("time", "Clock", "The local time.", 16, 130);
     }
 
     @Override
@@ -41,16 +41,16 @@ public final class TimeModule extends HudModule {
 
     @Override
     public int getWidth() {
-        return textWidth(text);
+        return HudText.width("TIME", text);
     }
 
     @Override
     public int getHeight() {
-        return textHeight();
+        return 14;
     }
 
     @Override
     public void renderHud(int x, int y) {
-        Fonts.text(text, x, y, Colors.TEXT, shadow());
+        HudText.draw("TIME", text, x, y, shadow());
     }
 }

@@ -18,7 +18,7 @@ public final class MemoryModule extends HudModule {
     private String text = "";
 
     public MemoryModule() {
-        super("memory", "Memory", "Java heap in use.", 8, 96);
+        super("memory", "Memory", "Java heap in use.", 16, 152);
     }
 
     @Override
@@ -38,16 +38,16 @@ public final class MemoryModule extends HudModule {
 
     @Override
     public int getWidth() {
-        return textWidth(text);
+        return HudText.width("RAM", text);
     }
 
     @Override
     public int getHeight() {
-        return textHeight();
+        return 14;
     }
 
     @Override
     public void renderHud(int x, int y) {
-        Fonts.text(text, x, y, Colors.DIM, shadow());
+        HudText.draw("RAM", text, x, y, shadow());
     }
 }
