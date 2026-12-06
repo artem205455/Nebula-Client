@@ -78,6 +78,7 @@ public final class ClickGuiScreen extends UiScreen {
     private Module settingsLayoutModule;
     private int settingsLayoutY = Integer.MIN_VALUE;
     private int settingsLayoutCount = -1;
+    private int settingsLayoutRowHeight = -1;
     private boolean settingsLayoutShowsKey;
     private List<Module> cardLayoutModules;
     private int cardLayoutX = Integer.MIN_VALUE;
@@ -419,6 +420,7 @@ public final class ClickGuiScreen extends UiScreen {
             settingsLayoutModule = null;
             settingsLayoutY = Integer.MIN_VALUE;
             settingsLayoutCount = -1;
+            settingsLayoutRowHeight = -1;
             settingsLayoutShowsKey = false;
             return;
         }
@@ -427,6 +429,7 @@ public final class ClickGuiScreen extends UiScreen {
         boolean showsKey = settingsFor.showsKeyInSettings();
         if (settingsLayoutModule == settingsFor && settingsLayoutY == y
                 && settingsLayoutCount == settings.size()
+                && settingsLayoutRowHeight == settingRowHeight
                 && settingsLayoutShowsKey == showsKey) {
             return;
         }
@@ -440,11 +443,12 @@ public final class ClickGuiScreen extends UiScreen {
         // once a key is actually bound to it, so a bind can be rebound but a
         // module that never needed one never carried an empty Key row.
         if (showsKey) {
-            settingRows.add(new Row(settingsFor.keyRow(), y + 4));
+            settingRows.add(new Row(settingsFor.keyRow(), y + Math.max(1, Math.round(4.0F * uiScale))));
         }
         settingsLayoutModule = settingsFor;
         settingsLayoutY = contentY() + 12;
         settingsLayoutCount = settings.size();
+        settingsLayoutRowHeight = settingRowHeight;
         settingsLayoutShowsKey = showsKey;
     }
 
@@ -636,7 +640,8 @@ public final class ClickGuiScreen extends UiScreen {
                     Fonts.widthScaled(Integer.toString(count), fontScale) + Math.round(14 * uiScale));
             int badgeX = x + RAIL_WIDTH - badgeWidth - Math.round(14 * uiScale);
             Render2D.rounded(badgeX, nav.y + Math.round(5 * uiScale), badgeWidth,
-                    Math.round(26 * uiScale), 7, active ? Colors.alpha(0xFFFFFFFF, 0x22) : Colors.SURFACE);
+                    Math.round(26 * uiScale), Math.max(1, Math.round(7.0F * uiScale)),
+                    active ? Colors.alpha(0xFFFFFFFF, 0x22) : Colors.SURFACE);
             Fonts.centeredScaled(Integer.toString(count), badgeX + badgeWidth / 2,
                     nav.y + Math.round(9 * uiScale), active ? Colors.TEXT : Colors.DIM,
                     false, fontScale);
@@ -744,8 +749,10 @@ public final class ClickGuiScreen extends UiScreen {
     }
 
     private void drawSettingsContent(int mouseX, int mouseY, float dt) {
-        boolean overBack = mouseX >= panelX + PAD && mouseX <= panelX + PAD + 12
-                && mouseY >= panelY + HEADER + 2 && mouseY <= panelY + HEADER + 14;
+        int backSize = Math.max(6, Math.round(12.0F * uiScale));
+        boolean overBack = mouseX >= panelX + PAD && mouseX <= panelX + PAD + backSize
+                && mouseY >= panelY + HEADER + Math.round(2.0F * uiScale)
+                && mouseY <= panelY + HEADER + Math.round(14.0F * uiScale);
         int arrowX = panelX + PAD;
         int arrowY = panelY + HEADER + 4;
         int arrow = overBack ? Colors.accentSoft() : Colors.DIM;
@@ -756,9 +763,12 @@ public final class ClickGuiScreen extends UiScreen {
         Render2D.rect(arrowX + 2, arrowY + 4, 1, 1, arrow);
         Render2D.rect(arrowX + 3, arrowY + 5, 1, 1, arrow);
 
-        Fonts.textScaled(Fonts.truncateScaled(settingsFor.getName(), contentW() - 24, fontScale),
-                panelX + PAD + 16, panelY + HEADER + 2, Colors.TEXT, false, fontScale);
-        Render2D.hairline(panelX + PAD, panelY + HEADER + 13, panelW - (PAD * 2) - 20);
+        Fonts.textScaled(Fonts.truncateScaled(settingsFor.getName(),
+                contentW() - Math.round(24.0F * uiScale), fontScale),
+                panelX + PAD + Math.round(16.0F * uiScale),
+                panelY + HEADER + Math.round(2.0F * uiScale), Colors.TEXT, false, fontScale);
+        Render2D.hairline(panelX + PAD, panelY + HEADER + Math.round(13.0F * uiScale),
+                panelW - (PAD * 2) - Math.round(20.0F * uiScale));
 
         if (settingRows.isEmpty()) {
             // A module with nothing to configure says so once, rather than
@@ -808,7 +818,8 @@ public final class ClickGuiScreen extends UiScreen {
                 && mouseY >= y && mouseY <= y + settingRowHeight;
         Render2D.rounded(fieldX, y + 1, fieldWidth, Math.max(5, Math.round(18 * fontScale)),
                 4, over ? Colors.SURFACE_HOVER : Colors.SURFACE);
-        Fonts.textScaled(setting.displayValue(), fieldX + 6, y + 5,
+        Fonts.textScaled(Fonts.truncateScaled(setting.displayValue(), fieldWidth - 12, fontScale),
+                fieldX + Math.round(6.0F * uiScale), y + Math.round(5.0F * uiScale),
                 setting.isEmpty() ? Colors.DIM : Colors.TEXT, false, fontScale);
     }
 
@@ -1096,8 +1107,9 @@ public final class ClickGuiScreen extends UiScreen {
         }
         int slide = Math.round((1.0F - settingsProgress) * 16.0F * uiScale);
         int adjustedMouseX = mouseX - slide;
-        if (adjustedMouseX >= panelX + PAD && adjustedMouseX <= panelX + PAD + 12
-                && mouseY >= panelY + HEADER + 2 && mouseY <= panelY + HEADER + 14) {
+        if (adjustedMouseX >= panelX + PAD && adjustedMouseX <= panelX + PAD + Math.max(6, Math.round(12.0F * uiScale))
+                && mouseY >= panelY + HEADER + Math.round(2.0F * uiScale)
+                && mouseY <= panelY + HEADER + Math.round(14.0F * uiScale)) {
             settingsClosing = true;
             settingsScroll = 0.0F;
             return true;
