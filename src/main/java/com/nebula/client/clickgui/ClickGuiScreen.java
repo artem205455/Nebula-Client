@@ -219,11 +219,11 @@ public final class ClickGuiScreen extends UiScreen {
         }
         if (total > available) {
             tabsIconsOnly = true;
-            int iconTabWidth = Math.max(28, Math.round(38.0F * scaleX));
+            int iconTabWidth = Math.max(14, Math.round(38.0F * scaleX));
             total = iconTabWidth * TABS.length + gap * (TABS.length - 1);
             if (total > available) {
                 gap = 2;
-                iconTabWidth = Math.max(22, available / TABS.length - gap);
+                iconTabWidth = Math.max(11, available / TABS.length - gap);
             }
             for (int i = 0; i < TABS.length; i++) {
                 tabWidth[i] = iconTabWidth;
@@ -497,7 +497,7 @@ public final class ClickGuiScreen extends UiScreen {
     }
 
     private void drawHeader(int mouseX, int mouseY) {
-        int logoSize = Math.max(28, Math.round(52.0F * scaleY));
+        int logoSize = Math.max(14, Math.round(52.0F * scaleY));
         BrandMark.draw(panelX + PAD, panelY + (HEADER - logoSize) / 2, logoSize);
         int brandX = panelX + PAD + logoSize + Math.round(16.0F * scaleX);
         Fonts.textScaled("Nebula", brandX, panelY + (HEADER / 2) - 15,
@@ -920,7 +920,7 @@ public final class ClickGuiScreen extends UiScreen {
     }
 
     private boolean clickHeader(int mouseX, int mouseY) {
-        int closeSize = Math.max(24, Math.round(34.0F * scaleX));
+        int closeSize = Math.max(12, Math.round(34.0F * scaleX));
         int closeX = panelX + panelW - PAD - closeSize;
         int closeY = panelY + (HEADER - closeSize) / 2;
         if (mouseX >= closeX && mouseX <= closeX + closeSize
