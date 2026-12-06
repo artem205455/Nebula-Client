@@ -102,7 +102,7 @@ public final class SettingsList {
         if (Float.isNaN(scale) || Float.isInfinite(scale)) {
             return 1.0F;
         }
-        return Math.max(0.75F, Math.min(2.25F, scale));
+        return Math.max(0.25F, Math.min(2.25F, scale));
     }
 
     public static boolean click(Setting setting, int x, int y, int width, int mouseX, int mouseY) {
