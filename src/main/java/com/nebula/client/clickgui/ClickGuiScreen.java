@@ -754,14 +754,15 @@ public final class ClickGuiScreen extends UiScreen {
                 && mouseY >= panelY + HEADER + Math.round(2.0F * uiScale)
                 && mouseY <= panelY + HEADER + Math.round(14.0F * uiScale);
         int arrowX = panelX + PAD;
-        int arrowY = panelY + HEADER + 4;
+        int arrowUnit = Math.max(1, Math.round(uiScale));
+        int arrowY = panelY + HEADER + Math.round(4.0F * uiScale);
         int arrow = overBack ? Colors.accentSoft() : Colors.DIM;
-        Render2D.rect(arrowX + 4, arrowY, 5, 1, arrow);
-        Render2D.rect(arrowX + 3, arrowY + 1, 1, 1, arrow);
-        Render2D.rect(arrowX + 2, arrowY + 2, 1, 1, arrow);
-        Render2D.rect(arrowX + 1, arrowY + 3, 1, 1, arrow);
-        Render2D.rect(arrowX + 2, arrowY + 4, 1, 1, arrow);
-        Render2D.rect(arrowX + 3, arrowY + 5, 1, 1, arrow);
+        Render2D.rect(arrowX + 4 * arrowUnit, arrowY, 5 * arrowUnit, arrowUnit, arrow);
+        Render2D.rect(arrowX + 3 * arrowUnit, arrowY + arrowUnit, arrowUnit, arrowUnit, arrow);
+        Render2D.rect(arrowX + 2 * arrowUnit, arrowY + 2 * arrowUnit, arrowUnit, arrowUnit, arrow);
+        Render2D.rect(arrowX + arrowUnit, arrowY + 3 * arrowUnit, arrowUnit, arrowUnit, arrow);
+        Render2D.rect(arrowX + 2 * arrowUnit, arrowY + 4 * arrowUnit, arrowUnit, arrowUnit, arrow);
+        Render2D.rect(arrowX + 3 * arrowUnit, arrowY + 5 * arrowUnit, arrowUnit, arrowUnit, arrow);
 
         Fonts.textScaled(Fonts.truncateScaled(settingsFor.getName(),
                 contentW() - Math.round(24.0F * uiScale), fontScale),
