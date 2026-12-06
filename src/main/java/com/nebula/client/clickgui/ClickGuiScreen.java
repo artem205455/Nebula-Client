@@ -56,6 +56,7 @@ public final class ClickGuiScreen extends UiScreen {
     private static final int SETTING_ROW = SettingsList.ROW_HEIGHT;
 
     private static final String[] TABS = {"MODULES", "SETTINGS", "PROFILES"};
+    private static final Category[] CATEGORIES = Category.values();
 
     private final TextField search = new TextField().placeholder("Search modules...");
     private final List<Card> cards = new ArrayList<Card>();
@@ -69,6 +70,7 @@ public final class ClickGuiScreen extends UiScreen {
     private Module settingsLayoutModule;
     private int settingsLayoutY = Integer.MIN_VALUE;
     private int settingsLayoutCount = -1;
+    private boolean settingsLayoutShowsKey;
     private List<Module> cardLayoutModules;
     private int cardLayoutX = Integer.MIN_VALUE;
     private int cardLayoutY = Integer.MIN_VALUE;
@@ -79,12 +81,8 @@ public final class ClickGuiScreen extends UiScreen {
     private int cardLayoutPage = -1;
 
     /**
-     * The modules the current rail and search select, rebuilt once per frame.
-     *
-     * <p>Drawing the grid, counting pages and reading the wheel each asked for
-     * the same filtered list, which is a fresh list and a string comparison per
-     * module, six times per frame. The list is rebuilt when the grid is laid
-     * out and dropped when anything that filters it changes.</p>
+     * The filtered module list. It is rebuilt only when search or category
+     * changes, not once per render consumer.
      */
     private List<Module> visible;
 
@@ -315,13 +313,13 @@ public final class ClickGuiScreen extends UiScreen {
 
     private void layoutRail() {
         int y = contentY();
-        if (railLayoutY == y && rail.size() == Category.values().length + 1) {
+        if (railLayoutY == y && rail.size() == CATEGORIES.length + 1) {
             return;
         }
         rail.clear();
         rail.add(new Nav(null, y));
         y += NAV_ROW + 4;
-        for (Category category : Category.values()) {
+        for (Category category : CATEGORIES) {
             rail.add(new Nav(category, y));
             y += NAV_ROW;
         }
@@ -336,12 +334,15 @@ public final class ClickGuiScreen extends UiScreen {
             settingsLayoutModule = null;
             settingsLayoutY = Integer.MIN_VALUE;
             settingsLayoutCount = -1;
+            settingsLayoutShowsKey = false;
             return;
         }
         int y = contentY() + 12;
         List<Setting> settings = settingsFor.getSettings();
+        boolean showsKey = settingsFor.showsKeyInSettings();
         if (settingsLayoutModule == settingsFor && settingsLayoutY == y
-                && settingsLayoutCount == settings.size()) {
+                && settingsLayoutCount == settings.size()
+                && settingsLayoutShowsKey == showsKey) {
             return;
         }
         settingRows.clear();
@@ -353,12 +354,13 @@ public final class ClickGuiScreen extends UiScreen {
         // — the held zoom — always shows it; any other module shows it only
         // once a key is actually bound to it, so a bind can be rebound but a
         // module that never needed one never carried an empty Key row.
-        if (settingsFor.showsKeyInSettings()) {
+        if (showsKey) {
             settingRows.add(new Row(settingsFor.keyRow(), y + 4));
         }
         settingsLayoutModule = settingsFor;
-        settingsLayoutY = y;
+        settingsLayoutY = contentY() + 12;
         settingsLayoutCount = settings.size();
+        settingsLayoutShowsKey = showsKey;
     }
 
     /* ------------------------------------------------------------------ */
