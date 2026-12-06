@@ -457,7 +457,7 @@ public final class HudEditorScreen extends GuiScreen {
         int doneX = x + ((BUTTON_WIDTH + BUTTON_GAP) * 3);
         if (mouseX >= doneX && mouseX <= doneX + BUTTON_WIDTH) {
             save();
-            mc.displayGuiScreen(null);
+            closing = true;
             return true;
         }
         return false;
