@@ -190,6 +190,17 @@ task nebulaFontCheck(type: JavaExec, dependsOn: "testClasses") {
 
 build.dependsOn nebulaFontCheck
 
+
+task nebulaHudPlacementCheck(type: JavaExec, dependsOn: "testClasses") {
+    description = "Check HUD coordinate conversion and screen-bound clamping."
+    group = "nebula"
+
+    classpath = sourceSets.test.runtimeClasspath
+    main = "com.nebula.client.hud.HudPlacementCheck"
+}
+
+build.dependsOn nebulaHudPlacementCheck
+
 repositories {
     mavenCentral()
 }
