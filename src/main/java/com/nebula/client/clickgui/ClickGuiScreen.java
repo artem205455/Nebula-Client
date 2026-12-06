@@ -348,6 +348,8 @@ public final class ClickGuiScreen extends UiScreen {
     private void drawHeader(int mouseX, int mouseY) {
         BrandMark.draw(panelX + PAD, panelY + 7, 16);
         Fonts.text("Nebula", panelX + PAD + 21, panelY + 9, Colors.TEXT, false);
+        // The one accent underline under the wordmark, the installer's own lockup.
+        Render2D.rect(panelX + PAD + 21, panelY + 20, Fonts.width("Nebula"), 1, Colors.accent());
 
         for (int i = 0; i < TABS.length; i++) {
             boolean over = mouseX >= tabX[i] && mouseX <= tabX[i] + tabWidth[i]
