@@ -117,6 +117,7 @@ public abstract class Module {
     protected Setting.Key addKeyBinding(int defaultKey) {
         keySetting = keyRow();
         keyInSettings = true;
+        keySetting.setDefaultKey(defaultKey);
         keySetting.setKey(defaultKey);
         return keySetting;
     }
