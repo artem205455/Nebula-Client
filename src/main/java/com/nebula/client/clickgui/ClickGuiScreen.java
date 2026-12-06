@@ -334,7 +334,7 @@ public final class ClickGuiScreen extends UiScreen {
             int x = currentX + (column * (cardW + CARD_GAP));
             int y = currentY + (row * (CARD_HEIGHT + CARD_GAP));
             String title = Fonts.truncateScaled(matching.get(index).getName(),
-                    cardW - Math.round(166.0F * uiScale), fontScale);
+                    cardW - Math.round(172.0F * uiScale), fontScale);
             cards.add(new Card(matching.get(index), title, describe(matching.get(index), reach),
                     x, y, cardW, CARD_HEIGHT, uiScale));
         }
