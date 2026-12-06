@@ -37,6 +37,8 @@ public final class KeystrokesModule extends HudModule {
             add(new Setting.Bool("mouse", "Mouse buttons", true));
     private final Setting.Bool cps =
             add(new Setting.Bool("cps", "Clicks per second", true));
+    private final Setting.Option cpsMode =
+            add(new Setting.Option("cpsMode", "CPS display", new String[]{"Separate", "Total"}));
 
     private final float[] pressed = new float[KEYS];
 
@@ -64,7 +66,8 @@ public final class KeystrokesModule extends HudModule {
 
     @Override
     public int getWidth() {
-        return (cell() * 3) + (gap() * 2);
+        int keysWidth = (cell() * 3) + (gap() * 2);
+        return cps.getValue() ? Math.max(keysWidth, Fonts.width(cpsText())) : keysWidth;
     }
 
     @Override
@@ -108,9 +111,16 @@ public final class KeystrokesModule extends HudModule {
         }
 
         if (cps.getValue()) {
-            int value = Client.get().clicks().total();
-            Fonts.text("CPS " + value, x, y + getHeight() - 9, Colors.DIM, shadow());
+            Fonts.text(cpsText(), x, y + getHeight() - 9, Colors.DIM, shadow());
         }
+    }
+
+    private String cpsText() {
+        if (cpsMode.getIndex() == 1) {
+            return "CPS " + Client.get().clicks().total();
+        }
+        return "LMB " + Client.get().clicks().count(com.nebula.client.core.MouseClicks.LEFT)
+                + "  RMB " + Client.get().clicks().count(com.nebula.client.core.MouseClicks.RIGHT);
     }
 
     private void box(int x, int y, int width, String label, int index, boolean down) {
