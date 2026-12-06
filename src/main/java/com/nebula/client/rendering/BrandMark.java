@@ -1,6 +1,5 @@
 package com.nebula.client.rendering;
 
-import net.minecraft.client.renderer.GlStateManager;
 import org.lwjgl.opengl.GL11;
 
 /**
@@ -58,19 +57,19 @@ public final class BrandMark {
     }
 
     private static void begin() {
-        GlStateManager.disableTexture2D();
-        GlStateManager.enableBlend();
-        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
-        GlStateManager.shadeModel(7425);
+        // BrandMark is also used by the main menu and HUD editor. Preserve the
+        // caller's exact fixed-function state instead of assuming texture and
+        // blending were enabled before we entered.
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT | GL11.GL_LIGHTING_BIT);
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glShadeModel(GL11.GL_SMOOTH);
     }
 
     private static void end() {
-        // Back to the state every vanilla screen expects: smooth shading and the
-        // font texture available.
-        GlStateManager.shadeModel(7425);
-        GlStateManager.enableTexture2D();
-        GlStateManager.enableBlend();
-        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GL11.glPopAttrib();
     }
 
     private static void quad(float originX, float originY, float unit,
