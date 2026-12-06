@@ -35,6 +35,7 @@ public final class SettingsCheck {
         checkATextIsTrimmedAndBounded();
         checkATextLoadsAndSurvivesAnEmptyValue();
         checkEveryTypeShowsAValue();
+        checkEveryTypeResetsToItsDeclaredDefault();
 
         if (checks == 0) {
             System.err.println("nebula-settings: no checks ran");
@@ -145,6 +146,33 @@ public final class SettingsCheck {
         check("a text round-trips", "Nebula".equals(loaded.getValue()));
         loaded.load(json("42"));
         check("a number loads as its text", "42".equals(loaded.getValue()));
+    }
+
+    private static void checkEveryTypeResetsToItsDeclaredDefault() {
+        Setting.Bool bool = new Setting.Bool("b", "B", true);
+        bool.setValue(false);
+        bool.reset();
+        check("boolean reset restores its constructor value", bool.getValue());
+
+        Setting.Num number = new Setting.Num("n", "N", 1.5D, 0.0D, 3.0D, 0.5D);
+        number.setValue(2.5D);
+        number.reset();
+        check("number reset restores its constructor value", number.getValue() == 1.5D);
+
+        Setting.Option option = new Setting.Option("o", "O", new String[]{"a", "b"}, 1);
+        option.setIndex(0);
+        option.reset();
+        check("option reset restores its constructor value", "b".equals(option.getValue()));
+
+        Setting.Text text = new Setting.Text("t", "T", "default");
+        text.setValue("changed");
+        text.reset();
+        check("text reset restores its constructor value", "default".equals(text.getValue()));
+
+        Setting.Key key = new Setting.Key("k", "K", 30);
+        key.setKey(31);
+        key.reset();
+        check("key reset restores its constructor value", key.getKey() == 30);
     }
 
     private static void checkEveryTypeShowsAValue() {
