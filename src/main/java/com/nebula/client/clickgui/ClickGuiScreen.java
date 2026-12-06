@@ -50,8 +50,8 @@ public final class ClickGuiScreen extends UiScreen {
     private static final int PAD = 10;
     private static final int RAIL_WIDTH = 132;
     private static final int NAV_ROW = 25;
-    private static final int CARD_GAP = 10;
-    private static final int CARD_HEIGHT = 68;
+    private static final int CARD_GAP = 8;
+    private static final int CARD_HEIGHT = 58;
     private static final int RADIUS = 5;
     private static final int SETTING_ROW = SettingsList.ROW_HEIGHT;
 
