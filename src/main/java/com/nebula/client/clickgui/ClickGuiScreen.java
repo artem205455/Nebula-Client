@@ -411,7 +411,6 @@ public final class ClickGuiScreen extends UiScreen {
                 Colors.alpha(Colors.PANEL, Math.round(0xFA * openProgress)),
                 Colors.alpha(Colors.LINE, Math.round(0xFF * openProgress)));
 
-        drawSelection();
         drawHeader(mouseX, mouseY);
         drawRail(mouseX, mouseY);
         if (settingsFor != null) {
