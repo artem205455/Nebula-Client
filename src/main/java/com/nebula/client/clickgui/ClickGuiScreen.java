@@ -784,46 +784,69 @@ public final class ClickGuiScreen extends UiScreen {
         textEditor.setText(setting.getValue());
     }
 
+    private int pagerButtonSize() {
+        return Math.max(14, Math.round(28.0F * scaleX));
+    }
+
+    private int pagerGap() {
+        return Math.max(4, Math.round(12.0F * scaleX));
+    }
+
+    private int pagerDotStep() {
+        return Math.max(7, Math.round(14.0F * scaleX));
+    }
+
+    private int pagerButtonY() {
+        return panelY + panelH - FOOTER + Math.round(8.0F * scaleY);
+    }
+
+    private int pagerStart(int visiblePages) {
+        int button = pagerButtonSize();
+        int gap = pagerGap();
+        int dotSize = Math.max(4, Math.round(6.0F * scaleX));
+        int dots = (visiblePages - 1) * pagerDotStep() + dotSize;
+        int total = button * 2 + gap * 2 + dots;
+        return contentX() + (contentW() - total) / 2;
+    }
+
     private void drawFooter() {
-        int y = (panelY + panelH) - FOOTER + Math.round(12 * scaleY);
+        int y = panelY + panelH - FOOTER + Math.round(12.0F * scaleY);
         int pages = pageCount();
         if (settingsFor == null && pages > 1) {
-            int centre = contentX() + (contentW() / 2);
-            int button = Math.round(38 * scaleX);
-            int buttonY = y - Math.round(4 * scaleY);
-            Render2D.rounded(centre - Math.round(190 * scaleX), buttonY, button, button,
-                    8, Colors.SURFACE);
-            Render2D.rounded(centre + Math.round(152 * scaleX), buttonY, button, button,
-                    8, Colors.SURFACE);
-            Fonts.centeredScaled("<", centre - Math.round(171 * scaleX),
-                    buttonY + Math.round(10 * scaleY), Colors.TEXT, false, fontScale);
-            Fonts.centeredScaled(">", centre + Math.round(171 * scaleX),
-                    buttonY + Math.round(10 * scaleY), Colors.TEXT, false, fontScale);
-
             int visiblePages = Math.min(pages, 7);
             int start = Math.max(0, Math.min(page - 3, pages - visiblePages));
-            int itemWidth = Math.round(42 * scaleX);
+            int button = pagerButtonSize();
+            int gap = pagerGap();
+            int step = pagerDotStep();
+            int buttonY = pagerButtonY();
+            int leftX = pagerStart(visiblePages);
+            int dotsX = leftX + button + gap;
+            int dotSize = Math.max(4, Math.round(6.0F * scaleX));
+            int rightX = dotsX + ((visiblePages - 1) * step) + dotSize + gap;
+
+            Render2D.rounded(leftX, buttonY, button, button, button / 3,
+                    page <= 0 ? Colors.SURFACE : Colors.SURFACE_HOVER);
+            Render2D.rounded(rightX, buttonY, button, button, button / 3,
+                    page >= pages - 1 ? Colors.SURFACE : Colors.SURFACE_HOVER);
+            Fonts.centeredScaled("‹", leftX + button / 2, buttonY + Math.round(4 * scaleY),
+                    page <= 0 ? Colors.DIM : Colors.TEXT, false, fontScale);
+            Fonts.centeredScaled("›", rightX + button / 2, buttonY + Math.round(4 * scaleY),
+                    page >= pages - 1 ? Colors.DIM : Colors.TEXT, false, fontScale);
+
             for (int i = 0; i < visiblePages; i++) {
                 int pageIndex = start + i;
-                int px = centre - Math.round((visiblePages * itemWidth) / 2.0F)
-                        + (i * itemWidth) + Math.round(3 * scaleX);
-                if (pageIndex == page) {
-                    Render2D.rounded(px, buttonY, itemWidth - 6, button,
-                            8, Colors.accent());
-                } else {
-                    Render2D.rounded(px, buttonY, itemWidth - 6, button,
-                            8, Colors.SURFACE);
-                }
-                Fonts.centeredScaled(Integer.toString(pageIndex + 1), px + (itemWidth - 6) / 2,
-                        buttonY + Math.round(10 * scaleY),
-                        pageIndex == page ? 0xFFFFFFFF : Colors.DIM, false, fontScale);
+                int size = pageIndex == page ? Math.max(dotSize + 2, Math.round(8 * scaleX)) : dotSize;
+                int dotX = dotsX + (i * step);
+                int dotY = buttonY + (button - size) / 2;
+                Render2D.rounded(dotX, dotY, size, size, size / 2,
+                        pageIndex == page ? Colors.accent() : Colors.DIM);
             }
         }
         Keybinds keybinds = Client.get().keybinds();
         Fonts.rightScaled(keybinds == null ? "RSHIFT  OPEN MENU"
                 : keybinds.clickGuiKeyName() + "  OPEN MENU",
-                (panelX + panelW) - PAD, y + Math.round(10 * scaleY),
-                Colors.DIM, false, Math.max(1.0F, fontScale * 0.82F));
+                (panelX + panelW) - PAD, y + Math.round(10.0F * scaleY),
+                Colors.DIM, false, fontScale * 0.82F);
     }
 
     private static String glyph(Module module) {
@@ -1065,31 +1088,31 @@ public final class ClickGuiScreen extends UiScreen {
         if (settingsFor != null || pages <= 1) {
             return false;
         }
-        int y = (panelY + panelH) - FOOTER + Math.round(8 * scaleY);
-        int centre = contentX() + (contentW() / 2);
-        int button = Math.round(38 * scaleX);
-        int leftX = centre - Math.round(190 * scaleX);
-        int rightX = centre + Math.round(152 * scaleX);
-        if (mouseY >= y - 4 && mouseY <= y + button
-                && mouseX >= leftX && mouseX <= leftX + button) {
+        int visiblePages = Math.min(pages, 7);
+        int start = Math.max(0, Math.min(page - 3, pages - visiblePages));
+        int button = pagerButtonSize();
+        int gap = pagerGap();
+        int step = pagerDotStep();
+        int buttonY = pagerButtonY();
+        int leftX = pagerStart(visiblePages);
+        int dotsX = leftX + button + gap;
+        int dotSize = Math.max(4, Math.round(6.0F * scaleX));
+        int rightX = dotsX + ((visiblePages - 1) * step) + dotSize + gap;
+        if (mouseY < buttonY || mouseY > buttonY + button) {
+            return false;
+        }
+        if (mouseX >= leftX && mouseX <= leftX + button) {
             page = Math.max(0, page - 1);
             return true;
         }
-        if (mouseY >= y - 4 && mouseY <= y + button
-                && mouseX >= rightX && mouseX <= rightX + button) {
+        if (mouseX >= rightX && mouseX <= rightX + button) {
             page = Math.min(pages - 1, page + 1);
             return true;
         }
-        int visiblePages = Math.min(pages, 7);
-        int start = Math.max(0, Math.min(page - 3, pages - visiblePages));
-        int itemWidth = Math.round(42 * scaleX);
         for (int i = 0; i < visiblePages; i++) {
-            int pageIndex = start + i;
-            int px = centre - Math.round((visiblePages * itemWidth) / 2.0F)
-                    + (i * itemWidth) + Math.round(3 * scaleX);
-            if (mouseX >= px && mouseX <= px + itemWidth - 6
-                    && mouseY >= y - 4 && mouseY <= y + button) {
-                page = pageIndex;
+            int dotX = dotsX + (i * step);
+            if (mouseX >= dotX - 3 && mouseX <= dotX + dotSize + 3) {
+                page = start + i;
                 return true;
             }
         }
