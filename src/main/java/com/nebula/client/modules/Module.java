@@ -31,6 +31,19 @@ public abstract class Module {
     private int key;
     private int tickPhase;
 
+    /**
+     * The key row, for a module whose bind belongs in its settings.
+     *
+     * <p>A key is not a universal setting: most modules have no business with
+     * one, and showing a Key row under every module made every settings page
+     * the same page. A module that acts on a key — a held zoom — declares it
+     * here; every other module keeps its bind working (the key poll does not
+     * change) but shows the row only when a key is actually bound, so a player
+     * who does want one is not locked out of rebinding it.</p>
+     */
+    private Setting.Key keySetting;
+    private boolean keyInSettings;
+
     protected Module(String id, String name, Category category, String description) {
         this.id = id;
         this.name = name;
@@ -94,6 +107,45 @@ public abstract class Module {
 
     public String getId() {
         return id;
+    }
+
+    /**
+     * Declares this module's bind as a settings row. Call from the constructor
+     * of a module that acts on a held key; the row is drawn by the ClickGUI in
+     * the same list as every other setting.
+     */
+    protected Setting.Key addKeyBinding(int defaultKey) {
+        keySetting = keyRow();
+        keyInSettings = true;
+        keySetting.setKey(defaultKey);
+        return keySetting;
+    }
+
+    /** True when the ClickGUI should show the key row for this module. */
+    public boolean showsKeyInSettings() {
+        return keyInSettings || key > 0;
+    }
+
+    /**
+     * The key row, a view over this module's key: the poll, the config and the
+     * row all read and write one number, so they cannot disagree.
+     */
+    public Setting.Key keyRow() {
+        if (keySetting == null) {
+            keySetting = new Setting.Key("key", "Key", key) {
+
+                @Override
+                public int getKey() {
+                    return Module.this.key;
+                }
+
+                @Override
+                public void setKey(int next) {
+                    Module.this.setKey(next);
+                }
+            };
+        }
+        return keySetting;
     }
 
     public String getName() {

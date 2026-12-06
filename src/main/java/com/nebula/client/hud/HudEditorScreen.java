@@ -22,10 +22,12 @@ import org.lwjgl.input.Mouse;
  * keeps a frame and a name, because an editor whose selection cannot be seen is
  * an editor in which you cannot tell what you are moving.</p>
  *
- * <p>Three things can be changed and three things are how they are saved: a body
- * drag moves, the bottom-right handle resizes, the rail switches an element on
- * or off, and the arrow keys move it a pixel at a time for a layout that has to
- * be exact. Positions, scales and toggles are saved on release and on close.</p>
+ * <p>Four things can be changed and each is saved as it is changed: a body drag
+ * moves, the bottom-right handle resizes, the position panel sets X, Y and the
+ * scale by number, and the arrow keys nudge a pixel at a time for a layout that
+ * has to be exact. The rail switches an element on or off, RESET puts the
+ * position back, SCALE the size, and DEFAULTS every element's. Positions,
+ * scales and toggles are saved on release and on close.</p>
  */
 public final class HudEditorScreen extends GuiScreen {
 
@@ -33,12 +35,21 @@ public final class HudEditorScreen extends GuiScreen {
     private static final int RAIL_ROW = 13;
     private static final int RAIL_MARGIN = 8;
     private static final int HANDLE = 8;
-    private static final int BUTTON_WIDTH = 78;
+    private static final int BUTTON_WIDTH = 66;
     private static final int BUTTON_HEIGHT = 18;
     private static final int BUTTON_GAP = 6;
 
+    /** The position panel: three rows — X, Y and the element's own scale. */
+    private static final int PANEL_WIDTH = 148;
+    private static final int PANEL_ROW = 22;
+    private static final int PANEL_HEADER = 14;
+    private static final String[] PANEL_LABELS = {"X", "Y", "SCALE"};
+
     private HudModule selected;
     private HudModule dragging;
+
+    /** Which row of the position panel is being dragged, or none. */
+    private String draggingRow;
 
     private float grabX;
     private float grabY;
@@ -85,6 +96,7 @@ public final class HudEditorScreen extends GuiScreen {
 
         drawRail();
         drawSelection();
+        drawPosition(mouseX, mouseY);
         drawHint();
         drawButtons(mouseX, mouseY);
     }
@@ -155,7 +167,8 @@ public final class HudEditorScreen extends GuiScreen {
         if (selected != null && selected.isEnabled()) {
             int x = screenX(selected);
             int y = screenY(selected);
-            String label = selected.getName() + "  " + Math.round(selected.getScale() * 100.0F) + "%";
+            String label = selected.getName() + "  X " + selected.getX() + "  Y "
+                    + selected.getY() + "  " + Math.round(selected.getScale() * 100.0F) + "%";
             int labelWidth = Fonts.width(label) + 8;
             int labelY = Math.max(1, y - 13);
             Render2D.rounded(x, labelY, labelWidth, 11, 2, Colors.PANEL);
@@ -172,13 +185,129 @@ public final class HudEditorScreen extends GuiScreen {
         }
     }
 
+    /**
+     * The position panel, bottom left above the buttons: X, Y and the scale of
+     * the selected element, each a row that can be dragged or nudged with the
+     * arrows, with the live value at the right.
+     *
+     * <p>It sits above the button row rather than beside it, so the two never
+     * collide on a narrow screen; the rail holds the element list on the right,
+     * where the HUD itself is not.</p>
+     */
+    private void drawPosition(int mouseX, int mouseY) {
+        if (selected == null) {
+            return;
+        }
+        int x = 10;
+        int y = height - BUTTON_HEIGHT - 10 - (PANEL_HEADER + (PANEL_LABELS.length * PANEL_ROW)) - 8;
+        int width = PANEL_WIDTH;
+        int height = PANEL_HEADER + (PANEL_LABELS.length * PANEL_ROW);
+        Render2D.panel(x, y, width, height, 4, Colors.PANEL, Colors.LINE);
+        Fonts.label(selected.getName(), x + 7, y + 4, Colors.DIM);
+        for (int i = 0; i < PANEL_LABELS.length; i++) {
+            drawPositionRow(i, x + 7, y + PANEL_HEADER + (i * PANEL_ROW), width - 14,
+                    mouseX, mouseY);
+        }
+    }
+
+    private void drawPositionRow(int index, int x, int y, int width, int mouseX, int mouseY) {
+        float fraction = fraction(index);
+        String value = label(index);
+        Fonts.label(PANEL_LABELS[index], x, y + 3, Colors.DIM);
+        int trackX = x + 24;
+        int trackWidth = width - 24 - (Fonts.width(value) + 8);
+        boolean over = mouseX >= trackX && mouseX <= trackX + trackWidth
+                && mouseY >= y && mouseY <= y + PANEL_ROW;
+        Render2D.rect(trackX, y + 10, trackWidth, 3, Colors.LINE);
+        int filled = Math.max(1, (int) (trackWidth * fraction));
+        Render2D.horizontalGradient(trackX, y + 10, filled, 3,
+                Colors.accentStrong(), Colors.accent());
+        if (over || PANEL_LABELS[index].equals(draggingRow)) {
+            Render2D.rect(trackX + filled - 1, y + 8, 3, 7,
+                    PANEL_LABELS[index].equals(draggingRow) ? Colors.accent() : Colors.DIM);
+        }
+        Fonts.right(value, x + width, y + 3, Colors.TEXT, false);
+    }
+
+    /** 0..1 of the selected element's value on the row. */
+    private float fraction(int index) {
+        if (selected == null) {
+            return 0.0F;
+        }
+        if (index == 0) {
+            return (float) selected.getX() / maxX();
+        }
+        if (index == 1) {
+            return (float) selected.getY() / maxY();
+        }
+        return (selected.getScale() - HudModule.MIN_SCALE)
+                / (HudModule.MAX_SCALE - HudModule.MIN_SCALE);
+    }
+
+    /** The row's value, as it is shown at the right of the track. */
+    private String label(int index) {
+        if (selected == null) {
+            return "";
+        }
+        if (index == 0) {
+            return Integer.toString(selected.getX());
+        }
+        if (index == 1) {
+            return Integer.toString(selected.getY());
+        }
+        return Math.round(selected.getScale() * 100.0F) + "%";
+    }
+
+    /** The far edge an element may be dragged to, in HUD units. */
+    private float maxX() {
+        return Math.max(24.0F, (Render2D.scaledWidth() / hudScale()) - 24.0F);
+    }
+
+    private float maxY() {
+        return Math.max(24.0F, (Render2D.scaledHeight() / hudScale()) - 24.0F);
+    }
+
+    /** Sets the selected element's value from a row and a 0..1 fraction. */
+    private void applyRow(int index, float fraction) {
+        if (selected == null || index < 0) {
+            return;
+        }
+        float bounded = Math.max(0.0F, Math.min(1.0F, fraction));
+        if (index == 0) {
+            selected.setX(Math.round(bounded * maxX()));
+        } else if (index == 1) {
+            selected.setY(Math.round(bounded * maxY()));
+        } else {
+            selected.setScale(HudModule.MIN_SCALE
+                    + ((HudModule.MAX_SCALE - HudModule.MIN_SCALE) * bounded));
+        }
+        Client.get().hud().clamp(selected);
+    }
+
+    /** Which panel row the mouse is on, or -1. */
+    private int positionRow(int mouseX, int mouseY) {
+        if (selected == null) {
+            return -1;
+        }
+        int x = 10;
+        int y = height - BUTTON_HEIGHT - 10 - (PANEL_HEADER + (PANEL_LABELS.length * PANEL_ROW)) - 8;
+        if (mouseX < x || mouseX > x + PANEL_WIDTH) {
+            return -1;
+        }
+        if (mouseY < y + PANEL_HEADER || mouseY > y + PANEL_HEADER + (PANEL_LABELS.length * PANEL_ROW)) {
+            return -1;
+        }
+        return (mouseY - y - PANEL_HEADER) / PANEL_ROW;
+    }
+
     private void drawButtons(int mouseX, int mouseY) {
-        int total = (BUTTON_WIDTH * 3) + (BUTTON_GAP * 2);
+        int total = (BUTTON_WIDTH * 4) + (BUTTON_GAP * 3);
         int x = (width - total) / 2;
         int y = height - BUTTON_HEIGHT - 10;
         button("RESET", x, y, mouseX, mouseY, false);
-        button("DEFAULTS", x + BUTTON_WIDTH + BUTTON_GAP, y, mouseX, mouseY, false);
-        button("DONE", x + ((BUTTON_WIDTH + BUTTON_GAP) * 2), y, mouseX, mouseY, true);
+        button("SCALE", x + BUTTON_WIDTH + BUTTON_GAP, y, mouseX, mouseY, false);
+        button("DEFAULTS", x + ((BUTTON_WIDTH + BUTTON_GAP) * 2), y, mouseX, mouseY, false);
+        button("DONE", x + ((BUTTON_WIDTH + BUTTON_GAP) * 3), y, mouseX, mouseY, true);
     }
 
     private void button(String label, int x, int y, int mouseX, int mouseY, boolean primary) {
@@ -254,9 +383,17 @@ public final class HudEditorScreen extends GuiScreen {
         if (clickButtons(mouseX, mouseY)) {
             return;
         }
-        int row = railRow(mouseX, mouseY);
+        int row = positionRow(mouseX, mouseY);
         if (row >= 0) {
-            HudModule module = Client.get().modules().hud().get(row);
+            // The panel's track: a click jumps, a drag slides.
+            draggingRow = PANEL_LABELS[row];
+            applyRow(row, panelFraction(row, mouseX));
+            save();
+            return;
+        }
+        int rail = railRow(mouseX, mouseY);
+        if (rail >= 0) {
+            HudModule module = Client.get().modules().hud().get(rail);
             if (mouseX >= railX() + RAIL_WIDTH - 27) {
                 // The pill is the element's own switch, so an element the
                 // player does not want is switched off where it is listed.
@@ -285,22 +422,46 @@ public final class HudEditorScreen extends GuiScreen {
         grabY = (mouseY / hud) - under.getY();
     }
 
+    /** The 0..1 position of a click on a position panel row's track. */
+    private float panelFraction(int row, int mouseX) {
+        int x = 10 + 7 + 24;
+        int width = PANEL_WIDTH - 14 - 24 - (Fonts.width(label(row)) + 8);
+        if (width <= 0) {
+            return 0.0F;
+        }
+        return (float) (mouseX - x) / width;
+    }
+
     private boolean clickButtons(int mouseX, int mouseY) {
-        int total = (BUTTON_WIDTH * 3) + (BUTTON_GAP * 2);
+        int total = (BUTTON_WIDTH * 4) + (BUTTON_GAP * 3);
         int x = (width - total) / 2;
         int y = height - BUTTON_HEIGHT - 10;
         if (mouseY < y || mouseY > y + BUTTON_HEIGHT) {
             return false;
         }
         if (mouseX >= x && mouseX <= x + BUTTON_WIDTH) {
+            // RESET: the position, and only the position.
             if (selected != null) {
-                selected.resetPlacement();
+                selected.setX(selected.getDefaultX());
+                selected.setY(selected.getDefaultY());
                 Client.get().hud().clamp(selected);
-                save();
+                Dirty.mark();
             }
+            save();
             return true;
         }
-        int defaultsX = x + BUTTON_WIDTH + BUTTON_GAP;
+        int scaleX = x + BUTTON_WIDTH + BUTTON_GAP;
+        if (mouseX >= scaleX && mouseX <= scaleX + BUTTON_WIDTH) {
+            // SCALE: back to the size the element was drawn at.
+            if (selected != null) {
+                selected.setScale(1.0F);
+                Client.get().hud().clamp(selected);
+                Dirty.mark();
+            }
+            save();
+            return true;
+        }
+        int defaultsX = x + ((BUTTON_WIDTH + BUTTON_GAP) * 2);
         if (mouseX >= defaultsX && mouseX <= defaultsX + BUTTON_WIDTH) {
             List<HudModule> elements = Client.get().modules().hud();
             for (int i = 0; i < elements.size(); i++) {
@@ -309,7 +470,7 @@ public final class HudEditorScreen extends GuiScreen {
             save();
             return true;
         }
-        int doneX = x + ((BUTTON_WIDTH + BUTTON_GAP) * 2);
+        int doneX = x + ((BUTTON_WIDTH + BUTTON_GAP) * 3);
         if (mouseX >= doneX && mouseX <= doneX + BUTTON_WIDTH) {
             save();
             mc.displayGuiScreen(null);
@@ -321,6 +482,10 @@ public final class HudEditorScreen extends GuiScreen {
     @Override
     protected void mouseClickMove(int mouseX, int mouseY, int clickedMouseButton,
             long timeSinceLastClick) {
+        if (draggingRow != null) {
+            applyRow(rowIndexOf(draggingRow), panelFraction(rowIndexOf(draggingRow), mouseX));
+            return;
+        }
         if (dragging == null && !resizing) {
             return;
         }
@@ -340,8 +505,23 @@ public final class HudEditorScreen extends GuiScreen {
         Client.get().hud().clamp(dragging);
     }
 
+    /** The index of a position panel row by its label. */
+    private static int rowIndexOf(String name) {
+        for (int i = 0; i < PANEL_LABELS.length; i++) {
+            if (PANEL_LABELS[i].equals(name)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     @Override
     protected void mouseReleased(int mouseX, int mouseY, int state) {
+        if (draggingRow != null) {
+            draggingRow = null;
+            save();
+            return;
+        }
         if (dragging == null && !resizing) {
             return;
         }

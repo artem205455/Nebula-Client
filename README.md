@@ -47,8 +47,10 @@ than re-inventing them.
 | ClickGUI: one panel, tabs, search, category rail, card grid, pages | `clickgui/ClickGuiScreen` |
 | Module system with typed settings | `modules/`, `modules/setting` |
 | Configurable HUD, nine elements, each with its own position and scale | `modules/hud/`, `hud/HudManager` |
-| HUD editor: move, resize, switch on or off, reset, saved | `hud/HudEditorScreen` |
-| Keystrokes with WASD, LMB/RMB, click rate, size setting | `modules/hud/KeystrokesModule` |
+| HUD of plain text by default; one HUD background switch for the whole HUD | `config/InterfaceSettings`, `hud/HudManager` |
+| HUD editor: move, resize, X/Y and scale rows, switch on or off, reset, saved | `hud/HudEditorScreen` |
+| Keystrokes with WASD, LMB/RMB, the shared click rate, size and spacing | `modules/hud/KeystrokesModule` |
+| One clicks-per-second counter, shared by the CPS element and keystrokes | `core/MouseClicks` |
 | Two faces: the Nebula font with Cyrillic, and the game's own | `rendering/Fonts`, `rendering/NebulaFont` |
 | Profiles: save, load, delete the whole module set | `config/ProfileManager`, `ui/ProfilesScreen` |
 | Settings that survive a restart | `config/ConfigManager` |
@@ -73,7 +75,10 @@ entry that opens nothing, and no "coming soon" panel.
 | Open a module's settings | — | ClickGUI → the card, its gear, or a right click |
 
 Module keys are stored per module, in the client's own config, so a profile can
-carry a different set.
+carry a different set. A module's key row appears in its settings only for a
+module that acts on a key, or for one a key has actually been bound to — a key
+is not a setting every module was born with. A module with no settings at all
+says so once instead of showing an empty panel.
 
 ## What it deliberately does not have
 
@@ -210,6 +215,9 @@ as its `test` check:
 `build`, so the `test` job covers them too: the three network modes, the hosts
 that never go through the proxy, a real SOCKS5 handshake against a proxy the check
 starts, and the skin widening and the batch limit of the cosmetics logic.
+`gradle nebulaClicksCheck` drives the clicks-per-second window against a clock
+and a mouse the check controls, and `gradle nebulaSettingsCheck` writes every
+setting type to JSON and reads it back — including the values it must refuse.
 [docs/NETWORK.md](docs/NETWORK.md) says what each one proves and what it cannot.
 
 `checkBrandVersion` (part of `build`, and its own step in CI) keeps

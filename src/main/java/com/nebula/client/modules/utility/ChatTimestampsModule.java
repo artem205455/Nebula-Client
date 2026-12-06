@@ -20,9 +20,13 @@ public final class ChatTimestampsModule extends Module {
 
     private final Setting.Option format =
             add(new Setting.Option("format", "Format", new String[]{"24h", "12h"}));
+    private final Setting.Bool seconds =
+            add(new Setting.Bool("seconds", "Seconds", false));
 
     private final SimpleDateFormat clock24 = new SimpleDateFormat("HH:mm", Locale.ROOT);
+    private final SimpleDateFormat clock24s = new SimpleDateFormat("HH:mm:ss", Locale.ROOT);
     private final SimpleDateFormat clock12 = new SimpleDateFormat("h:mm", Locale.ROOT);
+    private final SimpleDateFormat clock12s = new SimpleDateFormat("h:mm:ss", Locale.ROOT);
     private final Date sample = new Date();
 
     public ChatTimestampsModule() {
@@ -36,7 +40,10 @@ public final class ChatTimestampsModule extends Module {
             return;
         }
         sample.setTime(System.currentTimeMillis());
-        String stamp = "[" + (format.getIndex() == 1 ? clock12 : clock24).format(sample) + "] ";
+        boolean meridian = format.getIndex() == 1;
+        String stamp = "[" + (seconds.getValue()
+                ? (meridian ? clock12s : clock24s).format(sample)
+                : (meridian ? clock12 : clock24).format(sample)) + "] ";
         ChatComponentText prefix = new ChatComponentText(stamp);
         prefix.getChatStyle().setColor(EnumChatFormatting.GRAY);
         event.setMessage(prefix.appendSibling(event.getMessage()));

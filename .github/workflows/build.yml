@@ -125,3 +125,14 @@ jobs:
       # most the contract's 64 UUIDs.
       - name: Cosmetics checks
         run: gradle nebulaCosmeticsCheck --no-daemon --console=plain
+
+      # The clicks-per-second counter, driven by a clock and a mouse the check
+      # controls: the sliding window, the edges, the two buttons apart and the
+      # window a screen clears.
+      - name: Clicks checks
+        run: gradle nebulaClicksCheck --no-daemon --console=plain
+
+      # Every setting type written and read back, and a damaged value proved to
+      # fall back to its default rather than throwing.
+      - name: Settings checks
+        run: gradle nebulaSettingsCheck --no-daemon --console=plain

@@ -1,10 +1,10 @@
 package com.nebula.client.events;
 
 import com.nebula.client.ui.NebulaMainMenu;
+import com.nebula.client.rendering.Render2D;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.gui.ScaledResolution;
 import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
@@ -42,8 +42,10 @@ public final class ForgeBridge {
         if (event.type != RenderGameOverlayEvent.ElementType.ALL) {
             return;
         }
-        ScaledResolution resolution = new ScaledResolution(mc);
-        bus.post(new Render2DEvent(resolution.getScaledWidth(), resolution.getScaledHeight()));
+        // The scaled size comes from Render2D's own cache: a fresh
+        // ScaledResolution every frame was an object per frame for a number
+        // that only changes when the window does.
+        bus.post(new Render2DEvent(Render2D.scaledWidth(), Render2D.scaledHeight()));
     }
 
     @SubscribeEvent

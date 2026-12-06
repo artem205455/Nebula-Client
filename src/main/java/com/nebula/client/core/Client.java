@@ -42,6 +42,18 @@ public final class Client {
     private Keybinds keybinds;
     private CosmeticsManager cosmetics;
 
+    /**
+     * The one click counter, read by the CPS element, by keystrokes and by
+     * anything else that asks how fast the player clicks.
+     *
+     * <p>It lives here, and not on a module, because a module's tick only runs
+     * while that module is enabled: two modules each with their own counter
+     * disagree about the same clicks, and a disabled one stops learning. The
+     * counter is sampled from the frame and the tick, so a press is an edge of
+     * the real mouse rather than a state any module happens to observe.</p>
+     */
+    private final MouseClicks clicks = new MouseClicks();
+
     private boolean bootstrapped;
 
     private Client() {
@@ -64,6 +76,11 @@ public final class Client {
         cosmetics = new CosmeticsManager();
 
         events.subscribe(Render2DEvent.class, event -> frames.frame());
+        // One sample per frame and one per tick: an edge of the real button
+        // state, so sampling twice counts nothing twice and a press that lasts
+        // longer than one tick is still one press.
+        events.subscribe(Render2DEvent.class, event -> clicks.sample());
+        events.subscribe(GameTickEvent.class, event -> clicks.sample());
         events.subscribe(GameTickEvent.class, this::onTick);
 
         keybinds.register();
@@ -127,6 +144,11 @@ public final class Client {
 
     public Keybinds keybinds() {
         return keybinds;
+    }
+
+    /** The shared clicks-per-second counter. */
+    public MouseClicks clicks() {
+        return clicks;
     }
 
     public CosmeticsManager cosmetics() {

@@ -42,7 +42,8 @@ public final class HudManager {
             // The editor draws the elements itself, at their real positions.
             return;
         }
-        if (Client.get().optimizations().isHudCaching() && mc.gameSettings.showDebugInfo) {
+        if (Client.get().optimizations().isHudCaching() && Client.get().optimizations().isDebugSkip()
+                && mc.gameSettings.showDebugInfo) {
             return;
         }
         drawAll();
@@ -71,9 +72,12 @@ public final class HudManager {
                 GlStateManager.scale(elementScale, elementScale, 1.0F);
             }
             if (settings.isHudBackground()) {
-                Render2D.rect(-PADDING, -PADDING,
+                // One surface per element, on a screen where the HUD is plain
+                // text by default: the switch in Client settings turns all of
+                // them on at once, in the same graphite as every other panel.
+                Render2D.rounded(-PADDING, -PADDING,
                         module.getWidth() + (PADDING * 2),
-                        module.getHeight() + (PADDING * 2), Colors.SURFACE);
+                        module.getHeight() + (PADDING * 2), 3, Colors.SURFACE);
             }
             module.renderHud(0, 0);
             GlStateManager.popMatrix();
