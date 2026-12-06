@@ -26,7 +26,7 @@ public final class PingModule extends HudModule {
     private String text = "";
 
     public PingModule() {
-        super("ping", "Ping", "Round-trip time to the server.", 8, 68);
+        super("ping", "Ping", "Round-trip time to the server.", 16, 86);
     }
 
     @Override
@@ -51,16 +51,16 @@ public final class PingModule extends HudModule {
 
     @Override
     public int getWidth() {
-        return textWidth(text);
+        return HudText.width("PING", text);
     }
 
     @Override
     public int getHeight() {
-        return textHeight();
+        return 18;
     }
 
     @Override
     public void renderHud(int x, int y) {
-        Fonts.text(text, x, y, Colors.TEXT, shadow());
+        HudText.draw("PING", text, x, y, shadow());
     }
 }

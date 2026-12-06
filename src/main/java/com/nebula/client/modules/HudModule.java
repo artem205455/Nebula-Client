@@ -128,11 +128,11 @@ public abstract class HudModule extends Module {
     }
 
     protected int textHeight() {
-        return 9;
+        return 18;
     }
 
     protected int lineHeight() {
-        return 10;
+        return 20;
     }
 
     /** The interface setting for text shadows, applied by every element alike. */

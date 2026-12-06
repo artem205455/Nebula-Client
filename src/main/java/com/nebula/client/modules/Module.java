@@ -29,6 +29,7 @@ public abstract class Module {
     protected final EventBus events;
 
     private boolean enabled;
+    private boolean favorite;
     private int key;
     private int tickPhase;
 
@@ -168,6 +169,18 @@ public abstract class Module {
 
     public boolean isEnabled() {
         return enabled;
+    }
+
+    public boolean isFavorite() {
+        return favorite;
+    }
+
+    public void setFavorite(boolean favorite) {
+        if (this.favorite == favorite) {
+            return;
+        }
+        this.favorite = favorite;
+        Dirty.mark();
     }
 
     public int getKey() {

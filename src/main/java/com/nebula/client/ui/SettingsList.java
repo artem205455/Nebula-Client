@@ -5,6 +5,7 @@ import com.nebula.client.rendering.Animations;
 import com.nebula.client.rendering.Colors;
 import com.nebula.client.rendering.Fonts;
 import com.nebula.client.rendering.Render2D;
+import net.minecraft.client.renderer.GlStateManager;
 
 /**
  * One setting, drawn the same way in the ClickGUI and on the client settings
@@ -62,6 +63,46 @@ public final class SettingsList {
         Render2D.outline(x, y, 20, 10, Colors.mix(Colors.LINE, Colors.accentSoft(), value));
         int knobX = x + 1 + Math.round(value * 10.0F);
         Render2D.rect(knobX, y + 1, 8, 8, Colors.mix(Colors.DIM, 0xFFFFFFFF, value));
+    }
+
+
+    /** Draws the shared setting row at the ClickGUI's responsive text scale. */
+    public static void drawScaled(Setting setting, int x, int y, int width,
+            int mouseX, int mouseY, float dt, float scale) {
+        float factor = safeScale(scale);
+        GlStateManager.pushMatrix();
+        GlStateManager.translate((float) x, (float) y, 0.0F);
+        GlStateManager.scale(factor, factor, 1.0F);
+        draw(setting, 0, 0, Math.max(1, Math.round(width / factor)),
+                Math.round((mouseX - x) / factor), Math.round((mouseY - y) / factor), dt);
+        GlStateManager.popMatrix();
+    }
+
+    public static boolean containsScaled(int x, int y, int width,
+            int mouseX, int mouseY, float scale) {
+        float factor = safeScale(scale);
+        return contains(0, 0, Math.max(1, Math.round(width / factor)),
+                Math.round((mouseX - x) / factor), Math.round((mouseY - y) / factor));
+    }
+
+    public static boolean clickScaled(Setting setting, int x, int y, int width,
+            int mouseX, int mouseY, float scale) {
+        float factor = safeScale(scale);
+        return click(setting, 0, 0, Math.max(1, Math.round(width / factor)),
+                Math.round((mouseX - x) / factor), Math.round((mouseY - y) / factor));
+    }
+
+    public static void dragScaled(Setting setting, int x, int width, int mouseX, float scale) {
+        float factor = safeScale(scale);
+        drag(setting, 0, Math.max(1, Math.round(width / factor)),
+                Math.round((mouseX - x) / factor));
+    }
+
+    private static float safeScale(float scale) {
+        if (Float.isNaN(scale) || Float.isInfinite(scale)) {
+            return 1.0F;
+        }
+        return Math.max(0.75F, Math.min(2.25F, scale));
     }
 
     public static boolean click(Setting setting, int x, int y, int width, int mouseX, int mouseY) {

@@ -15,14 +15,17 @@ public final class NebulaFontCheck {
                 + "абвгдеёжзийклмнопрстуфхцчшщъыьэюя");
         checkText("digits", "0123456789");
         checkText("common UI punctuation", ".,:;!?+-_/\\\\()[]{}%#@");
-        check("space has a positive advance", NebulaFont.advance(' ') > 0);
+        check("legacy bitmap face retains space", NebulaFont.advance(' ') > 0);
+        check("sans face retains space", NebulaSansFont.advance(' ') > 0);
+        check("sans face supports bullet", NebulaSansFont.advance('\u2022') > 0);
         System.out.println("nebula-font: " + checks + " checks passed");
     }
 
     private static void checkText(String name, String text) {
         for (int i = 0; i < text.length(); i++) {
             char character = text.charAt(i);
-            check(name + " contains " + character, NebulaFont.advance(character) > 0);
+            check("legacy " + name + " contains " + character, NebulaFont.advance(character) > 0);
+            check("sans " + name + " contains " + character, NebulaSansFont.advance(character) > 0);
         }
     }
 

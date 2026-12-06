@@ -21,7 +21,7 @@ public final class ServerModule extends HudModule {
     private String text = "";
 
     public ServerModule() {
-        super("server", "Server", "The address of the current server.", 8, 82);
+        super("server", "Server", "The address of the current server.", 16, 108);
     }
 
     @Override
@@ -50,16 +50,16 @@ public final class ServerModule extends HudModule {
 
     @Override
     public int getWidth() {
-        return textWidth(text);
+        return HudText.width("SERVER", text);
     }
 
     @Override
     public int getHeight() {
-        return textHeight();
+        return 18;
     }
 
     @Override
     public void renderHud(int x, int y) {
-        Fonts.text(text, x, y, Colors.DIM, shadow());
+        HudText.draw("SERVER", text, x, y, shadow());
     }
 }

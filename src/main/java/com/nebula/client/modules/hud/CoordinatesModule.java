@@ -28,7 +28,7 @@ public final class CoordinatesModule extends HudModule {
     private String text = "";
 
     public CoordinatesModule() {
-        super("coordinates", "Coordinates", "X, Y and Z of the player.", 8, 40);
+        super("coordinates", "Coordinates", "X, Y and Z of the player.", 16, 64);
     }
 
     @Override
@@ -64,16 +64,16 @@ public final class CoordinatesModule extends HudModule {
 
     @Override
     public int getWidth() {
-        return textWidth(text);
+        return HudText.width("XYZ", text);
     }
 
     @Override
     public int getHeight() {
-        return textHeight();
+        return 18;
     }
 
     @Override
     public void renderHud(int x, int y) {
-        Fonts.text(text, x, y, Colors.TEXT, shadow());
+        HudText.draw("XYZ", text, x, y, shadow());
     }
 }

@@ -18,6 +18,7 @@ public final class HudStateCheck {
         hud.setX(123);
         hud.setY(234);
         hud.setScale(1.5F);
+        hud.setFavorite(true);
         hud.enabledSetting.setValue(false);
 
         JsonObject saved = ModuleState.write(hud);
@@ -26,6 +27,7 @@ public final class HudStateCheck {
         hud.setX(10);
         hud.setY(20);
         hud.setScale(0.75F);
+        hud.setFavorite(false);
         hud.enabledSetting.setValue(true);
 
         ModuleState.apply(hud, saved);
@@ -34,6 +36,7 @@ public final class HudStateCheck {
         check("X coordinate round-trips", hud.getX() == 123);
         check("Y coordinate round-trips", hud.getY() == 234);
         check("element scale round-trips", Math.abs(hud.getScale() - 1.5F) < 0.001F);
+        check("favorite state round-trips", hud.isFavorite());
         check("element setting round-trips", !hud.enabledSetting.getValue());
 
         hud.setScale(99.0F);

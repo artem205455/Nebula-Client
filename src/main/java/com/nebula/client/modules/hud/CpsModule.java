@@ -24,22 +24,22 @@ public final class CpsModule extends HudModule {
             add(new Setting.Bool("label", "Label", true));
 
     public CpsModule() {
-        super("cps", "CPS", "Clicks per second.", 8, 110);
+        super("cps", "CPS", "Clicks per second.", 16, 174);
     }
 
     @Override
     public int getWidth() {
-        return textWidth(text());
+        return HudText.width("CPS", text());
     }
 
     @Override
     public int getHeight() {
-        return textHeight();
+        return 18;
     }
 
     @Override
     public void renderHud(int x, int y) {
-        Fonts.text(text(), x, y, Colors.TEXT, shadow());
+        HudText.draw("CPS", text(), x, y, shadow());
     }
 
     private String text() {
