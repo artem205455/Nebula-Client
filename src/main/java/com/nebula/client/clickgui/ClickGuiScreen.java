@@ -107,6 +107,7 @@ public final class ClickGuiScreen extends UiScreen {
     private Module settingsFor;
     private Module captureKeyFor;
     private boolean searchActive;
+    private boolean tabsIconsOnly;
     private boolean closing;
     private float openProgress;
     private int activeTab;
@@ -169,19 +170,61 @@ public final class ClickGuiScreen extends UiScreen {
         settingRowHeight = Math.round(SettingsList.ROW_HEIGHT * fontScale);
 
         tabY = panelY + (HEADER / 2) - Math.round(8.0F * scaleY);
-        int x = panelX + PAD + Math.round(205.0F * scaleX);
-        for (int i = 0; i < TABS.length; i++) {
-            tabX[i] = x;
-            tabWidth[i] = Fonts.widthScaled(TABS[i], fontScale) + Math.round(34.0F * scaleX);
-            x += tabWidth[i] + Math.round(8.0F * scaleX);
-        }
 
         int closeSize = Math.max(24, Math.round(34.0F * scaleX));
         int closeX = panelX + panelW - PAD - closeSize;
+        int searchGap = Math.max(8, Math.round(14.0F * scaleX));
         searchW = Math.min(Math.round(280.0F * scaleX),
                 Math.max(Math.round(104.0F * scaleX), panelW / 4));
-        searchX = closeX - Math.round(14.0F * scaleX) - searchW;
+        searchW = Math.min(searchW, Math.max(1, panelW / 3));
+        searchX = closeX - searchGap - searchW;
         searchY = panelY + (HEADER / 2) - Math.round(18.0F * scaleY);
+
+        // Header layout is measured from its real content bounds. The old
+        // fixed 205-design-pixel tab offset and undersized tab widths let the
+        // labels run into the next tab and the search field at common GUI sizes.
+        int logoSize = Math.max(28, Math.round(52.0F * scaleY));
+        int brandX = panelX + PAD + logoSize + Math.round(16.0F * scaleX);
+        int brandRight = brandX + Math.max(Fonts.widthScaled("Nebula", fontScale),
+                Fonts.widthScaled("CLIENT", Math.max(1.0F, fontScale * 0.78F)));
+        int tabStart = brandRight + Math.max(12, Math.round(20.0F * scaleX));
+        int tabEnd = searchX - Math.max(8, Math.round(12.0F * scaleX));
+        int available = Math.max(0, tabEnd - tabStart);
+        int gap = Math.max(4, Math.round(7.0F * scaleX));
+        int total = 0;
+        for (int i = 0; i < TABS.length; i++) {
+            tabWidth[i] = Fonts.widthScaled(TABS[i], fontScale) + Math.round(48.0F * scaleX);
+            total += tabWidth[i];
+        }
+        total += gap * (TABS.length - 1);
+        tabsIconsOnly = false;
+        if (total > available) {
+            // Keep the tab labels whenever possible; first reclaim search space.
+            int compactSearch = Math.max(Math.round(84.0F * scaleX), panelW / 8);
+            if (searchW > compactSearch) {
+                searchW = compactSearch;
+                searchX = closeX - searchGap - searchW;
+                tabEnd = searchX - Math.max(8, Math.round(12.0F * scaleX));
+                available = Math.max(0, tabEnd - tabStart);
+            }
+        }
+        if (total > available) {
+            tabsIconsOnly = true;
+            int iconTabWidth = Math.max(28, Math.round(38.0F * scaleX));
+            total = iconTabWidth * TABS.length + gap * (TABS.length - 1);
+            if (total > available) {
+                gap = 2;
+                iconTabWidth = Math.max(22, available / TABS.length - gap);
+            }
+            for (int i = 0; i < TABS.length; i++) {
+                tabWidth[i] = iconTabWidth;
+            }
+        }
+        int x = tabStart;
+        for (int i = 0; i < TABS.length; i++) {
+            tabX[i] = x;
+            x += tabWidth[i] + gap;
+        }
     }
 
     private int contentX() {
@@ -467,11 +510,17 @@ public final class ClickGuiScreen extends UiScreen {
                         Colors.SURFACE_HOVER);
             }
             int colour = active ? 0xFFFFFFFF : (over ? Colors.accentSoft() : Colors.DIM);
-            int iconSize = Math.max(12, Math.round(18.0F * scaleX));
-            Glyphs.draw(TAB_ICONS[i], x + Math.round(12.0F * scaleX),
-                    y + Math.round(1.0F * scaleY), iconSize, colour);
-            Fonts.textScaled(TABS[i], x + Math.round(40.0F * scaleX), y + 1,
-                    colour, false, fontScale);
+            int iconSize = Math.max(12, Math.round(16.0F * scaleX));
+            if (tabsIconsOnly) {
+                int iconX = x + (tabWidth[i] - iconSize) / 2;
+                Glyphs.draw(TAB_ICONS[i], iconX, y + Math.round(1.0F * scaleY),
+                        iconSize, colour);
+            } else {
+                Glyphs.draw(TAB_ICONS[i], x + Math.round(10.0F * scaleX),
+                        y + Math.round(1.0F * scaleY), iconSize, colour);
+                Fonts.textScaled(TABS[i], x + Math.round(34.0F * scaleX), y + 1,
+                        colour, false, fontScale);
+            }
         }
 
         int closeSize = Math.max(24, Math.round(34.0F * scaleX));
