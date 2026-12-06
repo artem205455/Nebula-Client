@@ -1,5 +1,6 @@
 package com.nebula.client.clickgui;
 
+import com.nebula.client.core.Brand;
 import com.nebula.client.core.Client;
 import com.nebula.client.core.Dirty;
 import com.nebula.client.core.Keybinds;
@@ -61,6 +62,7 @@ public final class ClickGuiScreen extends UiScreen {
     private float fontScale = 1.5F;
 
     private static final String[] TABS = {"MODULES", "VISUALS", "PROFILES", "SETTINGS"};
+    private static final Category[] CATEGORIES = Category.values();
 
     private final TextField search = new TextField().placeholder("Search modules...");
     private final List<Card> cards = new ArrayList<Card>();
