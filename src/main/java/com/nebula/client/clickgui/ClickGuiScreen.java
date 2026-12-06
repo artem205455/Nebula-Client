@@ -399,7 +399,7 @@ public final class ClickGuiScreen extends UiScreen {
         }
         rail.clear();
         rail.add(new Nav(null, y));
-        y += NAV_ROW + 4;
+        y += NAV_ROW + Math.max(1, Math.round(4.0F * uiScale));
         for (Category category : CATEGORIES) {
             rail.add(new Nav(category, y));
             y += NAV_ROW;
@@ -517,24 +517,27 @@ public final class ClickGuiScreen extends UiScreen {
         int logoSize = Math.max(14, Math.round(52.0F * uiScale));
         BrandMark.draw(panelX + PAD, panelY + (HEADER - logoSize) / 2, logoSize);
         int brandX = panelX + PAD + logoSize + Math.round(16.0F * uiScale);
-        Fonts.textScaled("Nebula", brandX, panelY + (HEADER / 2) - 15,
+        Fonts.textScaled("Nebula", brandX, panelY + (HEADER / 2) - Math.round(15.0F * uiScale),
                 Colors.TEXT, false, fontScale);
-        Fonts.textScaled("CLIENT", brandX, panelY + (HEADER / 2) + 7,
+        Fonts.textScaled("CLIENT", brandX, panelY + (HEADER / 2) + Math.round(7.0F * uiScale),
                 Colors.accentSoft(), false, fontScale * 0.78F);
 
         for (int i = 0; i < TABS.length; i++) {
             int x = tabX[i];
             int y = tabY;
             boolean over = mouseX >= x && mouseX <= x + tabWidth[i]
-                    && mouseY >= y - 8 && mouseY <= y + Math.round(24.0F * uiScale);
+                    && mouseY >= y - Math.round(10.0F * uiScale)
+                    && mouseY <= y + Math.round(32.0F * uiScale);
             boolean active = activeTab == i;
             int tabHeight = Math.round(42.0F * uiScale);
             if (active) {
-                Render2D.rounded(x, y - 10, tabWidth[i], tabHeight, Math.round(9 * uiScale),
+                Render2D.rounded(x, y - Math.round(10.0F * uiScale), tabWidth[i], tabHeight, Math.round(9 * uiScale),
                         Colors.alpha(Colors.accent(), 0xE8));
-                Render2D.glow(x + 2, y + tabHeight - 3, tabWidth[i] - 4, 2, Colors.GLOW);
+                Render2D.glow(x + Math.round(2.0F * uiScale), y + tabHeight - Math.max(1, Math.round(3.0F * uiScale)),
+                        Math.max(1, tabWidth[i] - Math.round(4.0F * uiScale)),
+                        Math.max(1, Math.round(2.0F * uiScale)), Colors.GLOW);
             } else if (over) {
-                Render2D.rounded(x, y - 10, tabWidth[i], tabHeight, Math.round(9 * uiScale),
+                Render2D.rounded(x, y - Math.round(10.0F * uiScale), tabWidth[i], tabHeight, Math.round(9 * uiScale),
                         Colors.SURFACE_HOVER);
             }
             int colour = active ? 0xFFFFFFFF : (over ? Colors.accentSoft() : Colors.DIM);
@@ -546,7 +549,7 @@ public final class ClickGuiScreen extends UiScreen {
             } else {
                 Glyphs.draw(TAB_ICONS[i], x + Math.round(10.0F * uiScale),
                         y + Math.round(1.0F * uiScale), iconSize, colour);
-                Fonts.textScaled(TABS[i], x + Math.round(34.0F * uiScale), y + 1,
+                Fonts.textScaled(TABS[i], x + Math.round(34.0F * uiScale), y + Math.round(1.0F * uiScale),
                         colour, false, fontScale);
             }
         }
@@ -594,6 +597,7 @@ public final class ClickGuiScreen extends UiScreen {
     private void drawRail(int mouseX, int mouseY) {
         int x = panelX + PAD;
         int y = contentY();
+        int navInset = Math.max(2, Math.round(7.0F * uiScale));
         Render2D.panel(x, y, RAIL_WIDTH, contentH(), RADIUS,
                 Colors.alpha(Colors.SURFACE, 0x66), Colors.LINE);
         for (int i = 0; i < rail.size(); i++) {
@@ -602,9 +606,13 @@ public final class ClickGuiScreen extends UiScreen {
                     && mouseY >= nav.y && mouseY <= nav.y + NAV_ROW - 2;
             boolean active = nav.category == selected;
             if (active) {
-                Render2D.rounded(x + 7, nav.y, RAIL_WIDTH - 14, NAV_ROW - 3,
+                Render2D.rounded(x + navInset, nav.y, Math.max(1, RAIL_WIDTH - navInset * 2),
+                        Math.max(1, NAV_ROW - Math.max(1, Math.round(3.0F * uiScale))),
                         Math.round(7 * uiScale), Colors.alpha(Colors.accent(), 0xE8));
-                Render2D.glow(x + 9, nav.y + NAV_ROW - 5, RAIL_WIDTH - 18, 2, Colors.GLOW);
+                Render2D.glow(x + navInset + Math.max(1, Math.round(2.0F * uiScale)),
+                        nav.y + NAV_ROW - Math.max(2, Math.round(5.0F * uiScale)),
+                        Math.max(1, RAIL_WIDTH - (navInset + Math.max(1, Math.round(2.0F * uiScale))) * 2),
+                        Math.max(1, Math.round(2.0F * uiScale)), Colors.GLOW);
             } else if (over) {
                 Render2D.rounded(x + 7, nav.y, RAIL_WIDTH - 14, NAV_ROW - 3,
                         Math.round(7 * uiScale), Colors.SURFACE_HOVER);
@@ -615,7 +623,7 @@ public final class ClickGuiScreen extends UiScreen {
             int colour = active ? 0xFFFFFFFF : (over ? Colors.accentSoft() : Colors.DIM);
             Glyphs.draw(nav.category == null ? "all" : glyph(nav.category),
                     x + Math.round(18 * uiScale), nav.y + Math.round(9 * uiScale),
-                    Math.max(14, Math.round(20 * uiScale)), colour);
+                    Math.max(5, Math.round(20 * uiScale)), colour);
             Fonts.textScaled(label, x + Math.round(52 * uiScale), nav.y + Math.round(7 * uiScale),
                     colour, false, fontScale);
             int badgeWidth = Math.max(Math.round(30 * uiScale),
@@ -656,7 +664,7 @@ public final class ClickGuiScreen extends UiScreen {
         card.appear = Animations.approach(card.appear, 1.0F, 9.0F, dt);
         int opacity = Math.max(0, Math.min(255, Math.round(255.0F * card.appear)));
 
-        int radius = Math.max(6, Math.round(11 * uiScale));
+        int radius = Math.max(2, Math.round(11 * uiScale));
         int fill = Colors.alpha(Colors.mix(Colors.SURFACE, Colors.SURFACE_HOVER, card.hover), opacity);
         int border = Colors.alpha(Colors.mix(Colors.LINE, Colors.accent(),
                 card.enabled * 0.9F + card.hover * 0.1F), opacity);
@@ -815,7 +823,7 @@ public final class ClickGuiScreen extends UiScreen {
     }
 
     private int pagerButtonSize() {
-        return Math.max(14, Math.round(28.0F * uiScale));
+        return Math.max(8, Math.round(28.0F * uiScale));
     }
 
     private int pagerGap() {
