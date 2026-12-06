@@ -57,8 +57,7 @@ public final class ClickGuiScreen extends UiScreen {
     private int CARD_GAP;
     private int CARD_HEIGHT;
     private int RADIUS;
-    private float scaleX = 1.0F;
-    private float scaleY = 1.0F;
+    private float uiScale = 1.0F;
     private float fontScale = 1.5F;
 
     private static final String[] TABS = {"MODULES", "VISUALS", "PROFILES", "SETTINGS"};
@@ -152,13 +151,17 @@ public final class ClickGuiScreen extends UiScreen {
     /* ------------------------------------------------------------------ */
 
     private void measure() {
-        panelW = Math.max(1, Math.min(width - 32, Math.round(width * 0.88F)));
-        panelH = Math.max(1, Math.min(height - 32, Math.round(height * 0.87F)));
+        // One uniform reference transform. The panel keeps the reference's
+        // 1450:715 aspect ratio; independent X/Y factors stretched cards,
+        // fonts and controls differently in the game's 16:9 GUI viewport.
+        float maxPanelWidth = Math.max(1.0F, width * 0.88F);
+        float maxPanelHeight = Math.max(1.0F, height * 0.87F);
+        uiScale = Math.max(0.12F, Math.min(maxPanelWidth / DESIGN_WIDTH,
+                maxPanelHeight / DESIGN_HEIGHT));
+        panelW = Math.max(1, Math.round(DESIGN_WIDTH * uiScale));
+        panelH = Math.max(1, Math.round(DESIGN_HEIGHT * uiScale));
         panelX = (width - panelW) / 2;
         panelY = (height - panelH) / 2;
-
-        scaleX = panelW / (float) DESIGN_WIDTH;
-        scaleY = panelH / (float) DESIGN_HEIGHT;
         // Keep the type proportional to the actual GUI-space viewport. A fixed
         // 1.05x minimum made the labels overpower cards at high GUI Scale.
         // All geometry is authored in reference-screen pixels and then mapped
@@ -166,12 +169,11 @@ public final class ClickGuiScreen extends UiScreen {
         // GUI units, so it must follow that same transform instead of keeping a
         // 1x minimum. That old floor was the source of oversized, overlapping
         // labels when Minecraft GUI Scale was 2 or higher.
-        fontScale = Math.max(0.28F, Math.min(1.18F,
-                Math.min(scaleX, scaleY) * 1.08F));
+        fontScale = Math.max(0.25F, Math.min(1.18F, uiScale * 1.08F));
 
-        HEADER = Math.round(100.0F * scaleY);
+        HEADER = Math.round(100.0F * uiScale);
         FOOTER = Math.round(68.0F * scaleY);
-        PAD = Math.max(5, Math.round(18.0F * scaleX));
+        PAD = Math.max(5, Math.round(18.0F * uiScale));
         RAIL_WIDTH = Math.max(70, Math.round(280.0F * scaleX));
         NAV_ROW = Math.max(14, Math.round(46.0F * scaleY));
         CARD_GAP = Math.max(3, Math.round(14.0F * scaleX));
