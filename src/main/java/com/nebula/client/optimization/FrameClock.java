@@ -30,7 +30,7 @@ public final class FrameClock {
         long elapsed = now - lastSample;
         if (elapsed >= SECOND_NANOS) {
             fps = (int) Math.min(Integer.MAX_VALUE,
-                    ((long) frames * SECOND_NANOS) / elapsed);
+                    Math.round(((double) frames * SECOND_NANOS) / elapsed));
             frames = 0;
             lastSample = now;
         }
