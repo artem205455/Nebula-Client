@@ -74,6 +74,7 @@ public final class ClickGuiScreen extends UiScreen {
 
     // Layout objects are reused until an actual input or geometry change.
     private int railLayoutY = Integer.MIN_VALUE;
+    private int railLayoutRow = -1;
     private Module settingsLayoutModule;
     private int settingsLayoutY = Integer.MIN_VALUE;
     private int settingsLayoutCount = -1;
@@ -195,7 +196,7 @@ public final class ClickGuiScreen extends UiScreen {
         int logoSize = Math.max(14, Math.round(52.0F * scaleY));
         int brandX = panelX + PAD + logoSize + Math.round(16.0F * scaleX);
         int brandRight = brandX + Math.max(Fonts.widthScaled("Nebula", fontScale),
-                Fonts.widthScaled("CLIENT", Math.max(1.0F, fontScale * 0.78F)));
+                Fonts.widthScaled("CLIENT", fontScale * 0.78F));
         int tabStart = brandRight + Math.max(12, Math.round(20.0F * scaleX));
         int tabEnd = searchX - Math.max(8, Math.round(12.0F * scaleX));
         int available = Math.max(0, tabEnd - tabStart);
@@ -283,7 +284,7 @@ public final class ClickGuiScreen extends UiScreen {
     }
 
     private int rows() {
-        return Math.max(1, Math.min(4, contentH() / (CARD_HEIGHT + CARD_GAP)));
+        return Math.max(1, Math.min(4, (contentH() + CARD_GAP) / (CARD_HEIGHT + CARD_GAP)));
     }
 
     private int perPage() {
@@ -318,7 +319,7 @@ public final class ClickGuiScreen extends UiScreen {
         int per = currentColumns * currentRows;
         int start = page * per;
         int cardW = (currentWidth - ((currentColumns - 1) * CARD_GAP)) / currentColumns;
-        int reach = Math.max(24, cardW - Math.round(120.0F * scaleX));
+        int reach = Math.max(18, cardW - Math.round(172.0F * scaleX));
         for (int index = start; index < matching.size() && index < start + per; index++) {
             int slot = index - start;
             int column = slot % currentColumns;
@@ -328,7 +329,7 @@ public final class ClickGuiScreen extends UiScreen {
             String title = Fonts.truncateScaled(matching.get(index).getName(),
                     cardW - Math.round(166.0F * scaleX), fontScale);
             cards.add(new Card(matching.get(index), title, describe(matching.get(index), reach),
-                    x, y, cardW, CARD_HEIGHT));
+                    x, y, cardW, CARD_HEIGHT, scaleX, scaleY));
         }
         cardLayoutModules = matching;
         cardLayoutX = currentX;
@@ -390,7 +391,7 @@ public final class ClickGuiScreen extends UiScreen {
 
     private void layoutRail() {
         int y = contentY();
-        if (railLayoutY == y && rail.size() == CATEGORIES.length + 1) {
+        if (railLayoutY == y && railLayoutRow == NAV_ROW && rail.size() == CATEGORIES.length + 1) {
             return;
         }
         rail.clear();
@@ -401,6 +402,7 @@ public final class ClickGuiScreen extends UiScreen {
             y += NAV_ROW;
         }
         railLayoutY = contentY();
+        railLayoutRow = NAV_ROW;
     }
 
     private void layoutSettings() {
@@ -600,7 +602,7 @@ public final class ClickGuiScreen extends UiScreen {
                 brandY + Math.round(60 * scaleY), Colors.TEXT, false, fontScale);
         Fonts.textScaled(Brand.VERSION, x + Math.round(20 * scaleX),
                 brandY + Math.round(82 * scaleY), Colors.DIM, false,
-                Math.max(1.0F, fontScale * 0.82F));
+                fontScale * 0.82F);
     }
 
     private void drawCards(int mouseX, int mouseY, float dt) {
@@ -646,25 +648,19 @@ public final class ClickGuiScreen extends UiScreen {
         Fonts.textScaled(card.line1, textX,
                 card.y + Math.round((card.height < 108 ? 40 : 44) * fontScale),
                 Colors.alpha(Colors.DIM, opacity), false, descriptionScale);
-        if (!card.line2.isEmpty() && card.height >= 108) {
+        if (!card.line2.isEmpty() && card.height >= Math.round(78.0F * scaleY)) {
             Fonts.textScaled(card.line2, textX, card.y + Math.round(64 * fontScale),
                     Colors.alpha(Colors.DIM, opacity), false, descriptionScale);
         }
 
-        int switchWidth = Math.round(50 * scaleX);
-        int switchHeight = Math.round(26 * scaleY);
-        int switchX = card.x + card.width - switchWidth - Math.round(18 * scaleX);
-        int switchY = card.y + Math.round(16 * scaleY);
-        drawSwitch(switchX, switchY, switchWidth, switchHeight, card.enabled, opacity);
+        drawSwitch(card.switchX, card.switchY, card.switchWidth, card.switchHeight,
+                card.enabled, opacity);
 
-        int gearSize = Math.max(8, Math.round(20 * scaleX));
-        int actionY = card.y + card.height - gearSize - Math.round(6 * scaleY);
-        int gearX = card.x + card.width - Math.round(54 * scaleX);
-        int starX = card.x + card.width - Math.round(28 * scaleX);
-        Glyphs.draw("gear", gearX, actionY, gearSize,
-                Colors.alpha(card.gearContains(mouseX, mouseY) ? Colors.accentSoft() : Colors.DIM, opacity));
-        Glyphs.draw("star", starX, actionY, gearSize,
-                Colors.alpha(Colors.mix(Colors.DIM, Colors.accentSoft(), card.favorite), opacity));
+        // Keep the settings action beside the switch, matching the reference
+        // card header and leaving the description area free of controls.
+        Glyphs.draw("gear", card.gearX, card.gearY, card.gearSize,
+                Colors.alpha(card.gearContains(mouseX, mouseY)
+                        ? Colors.accentSoft() : Colors.DIM, opacity));
     }
 
     private void drawSwitch(int x, int y, int width, int height, float value, int opacity) {
@@ -995,10 +991,6 @@ public final class ClickGuiScreen extends UiScreen {
             if (button != 0) {
                 return true;
             }
-            if (card.favoriteContains(mouseX, mouseY)) {
-                card.module.setFavorite(!card.module.isFavorite());
-                return true;
-            }
             if (card.switchContains(mouseX, mouseY)) {
                 card.module.toggle();
                 return true;
@@ -1235,9 +1227,16 @@ public final class ClickGuiScreen extends UiScreen {
         private float hover;
         private float enabled;
         private float appear;
-        private float favorite;
+        private final int switchX;
+        private final int switchY;
+        private final int switchWidth;
+        private final int switchHeight;
+        private final int gearX;
+        private final int gearY;
+        private final int gearSize;
 
-        Card(Module module, String title, String[] lines, int x, int y, int width, int height) {
+        Card(Module module, String title, String[] lines, int x, int y, int width, int height,
+                float scaleX, float scaleY) {
             this.module = module;
             this.title = title;
             this.line1 = lines[0];
@@ -1247,7 +1246,13 @@ public final class ClickGuiScreen extends UiScreen {
             this.width = width;
             this.height = height;
             this.enabled = module.isEnabled() ? 1.0F : 0.0F;
-            this.favorite = module.isFavorite() ? 1.0F : 0.0F;
+            this.switchWidth = Math.max(12, Math.round(50.0F * scaleX));
+            this.switchHeight = Math.max(8, Math.round(26.0F * scaleY));
+            this.gearSize = Math.max(7, Math.round(20.0F * scaleX));
+            this.gearX = x + width - Math.round(18.0F * scaleX) - gearSize;
+            this.switchX = gearX - Math.round(12.0F * scaleX) - switchWidth;
+            this.switchY = y + Math.round(16.0F * scaleY);
+            this.gearY = switchY + (switchHeight - gearSize) / 2;
         }
 
         boolean contains(int mouseX, int mouseY) {
@@ -1255,18 +1260,16 @@ public final class ClickGuiScreen extends UiScreen {
         }
 
         boolean switchContains(int mouseX, int mouseY) {
-            return mouseX >= x + width - 70 && mouseX <= x + width - 16
-                    && mouseY >= y + 12 && mouseY <= y + 48;
+            int insetX = Math.max(2, switchWidth / 10);
+            int insetY = Math.max(2, switchHeight / 5);
+            return mouseX >= switchX - insetX && mouseX <= switchX + switchWidth + insetX
+                    && mouseY >= switchY - insetY && mouseY <= switchY + switchHeight + insetY;
         }
 
         boolean gearContains(int mouseX, int mouseY) {
-            return mouseX >= x + width - 62 && mouseX <= x + width - 34
-                    && mouseY >= y + height - 38 && mouseY <= y + height - 6;
-        }
-
-        boolean favoriteContains(int mouseX, int mouseY) {
-            return mouseX >= x + width - 34 && mouseX <= x + width - 6
-                    && mouseY >= y + height - 38 && mouseY <= y + height - 6;
+            int inset = Math.max(2, gearSize / 5);
+            return mouseX >= gearX - inset && mouseX <= gearX + gearSize + inset
+                    && mouseY >= gearY - inset && mouseY <= gearY + gearSize + inset;
         }
     }
 
