@@ -556,8 +556,25 @@ public final class ClickGuiScreen extends UiScreen {
         GlStateManager.pushMatrix();
         GlStateManager.translate((float) searchX, (float) searchY, 0.0F);
         GlStateManager.scale(fontScale, fontScale, 1.0F);
-        search.draw(0, 0, Math.max(1, Math.round(searchW / fontScale)), searchActive);
+        int searchLogicalWidth = Math.max(1, Math.round(searchW / fontScale));
+        int searchLogicalHeight = Math.max(8, Math.round(26.0F * uiScale / fontScale));
+        int clearReserve = search.isEmpty() ? 0 : Math.round(22.0F * uiScale / fontScale);
+        search.draw(0, 0, searchLogicalWidth, searchActive,
+                searchLogicalHeight, clearReserve);
         GlStateManager.popMatrix();
+
+        if (!search.isEmpty()) {
+            int clearSize = Math.max(5, Math.round(10.0F * uiScale));
+            int clearX = searchX + searchW - Math.round(17.0F * uiScale);
+            int clearY = searchY + Math.round(13.0F * uiScale);
+            boolean clearOver = mouseX >= clearX - 3 && mouseX <= clearX + clearSize + 3
+                    && mouseY >= clearY - 3 && mouseY <= clearY + clearSize + 3;
+            int clearColour = clearOver ? Colors.accentSoft() : Colors.DIM;
+            for (int i = 0; i < clearSize; i++) {
+                Render2D.rect(clearX + i, clearY + i, 1, 1, clearColour);
+                Render2D.rect(clearX + i, clearY + clearSize - i, 1, 1, clearColour);
+            }
+        }
         Render2D.hairline(panelX, panelY + HEADER - 1, panelW);
     }
 
@@ -970,8 +987,15 @@ public final class ClickGuiScreen extends UiScreen {
 
         if (mouseX >= searchX && mouseX <= searchX + searchW
                 && mouseY >= searchY && mouseY <= searchY + Math.round(36 * uiScale)) {
+            if (!search.isEmpty()) {
+                int clearX = searchX + searchW - Math.round(22.0F * uiScale);
+                if (mouseX >= clearX) {
+                    search.clear();
+                    visible = null;
+                    page = 0;
+                }
+            }
             searchActive = true;
-            page = 0;
             return true;
         }
         searchActive = false;
