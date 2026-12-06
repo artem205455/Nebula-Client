@@ -619,10 +619,8 @@ public final class ClickGuiScreen extends UiScreen {
     private void drawCard(Card card, int mouseX, int mouseY, float dt) {
         boolean over = card.contains(mouseX, mouseY);
         float targetEnabled = card.module.isEnabled() ? 1.0F : 0.0F;
-        float targetFavorite = card.module.isFavorite() ? 1.0F : 0.0F;
         card.hover = Animations.approach(card.hover, over ? 1.0F : 0.0F, 8.0F, dt);
         card.enabled = Animations.approach(card.enabled, targetEnabled, 10.0F, dt);
-        card.favorite = Animations.approach(card.favorite, targetFavorite, 10.0F, dt);
         card.appear = Animations.approach(card.appear, 1.0F, 9.0F, dt);
         int opacity = Math.max(0, Math.min(255, Math.round(255.0F * card.appear)));
 
@@ -644,9 +642,9 @@ public final class ClickGuiScreen extends UiScreen {
         int textX = card.x + Math.round(72 * scaleX);
         int titleY = card.y + Math.round(16 * fontScale);
         Fonts.textScaled(card.title, textX, titleY, Colors.alpha(Colors.TEXT, opacity), false, fontScale);
-        float descriptionScale = Math.max(1.0F, fontScale * 0.90F);
+        float descriptionScale = fontScale * 0.90F;
         Fonts.textScaled(card.line1, textX,
-                card.y + Math.round((card.height < 108 ? 40 : 44) * fontScale),
+                card.y + Math.round((card.height < Math.round(108.0F * scaleY) ? 40 : 44) * fontScale),
                 Colors.alpha(Colors.DIM, opacity), false, descriptionScale);
         if (!card.line2.isEmpty() && card.height >= Math.round(78.0F * scaleY)) {
             Fonts.textScaled(card.line2, textX, card.y + Math.round(64 * fontScale),
@@ -828,9 +826,9 @@ public final class ClickGuiScreen extends UiScreen {
                     page <= 0 ? Colors.SURFACE : Colors.SURFACE_HOVER);
             Render2D.rounded(rightX, buttonY, button, button, button / 3,
                     page >= pages - 1 ? Colors.SURFACE : Colors.SURFACE_HOVER);
-            Fonts.centeredScaled("‹", leftX + button / 2, buttonY + Math.round(4 * scaleY),
+            Fonts.centeredScaled("<", leftX + button / 2, buttonY + Math.round(4 * scaleY),
                     page <= 0 ? Colors.DIM : Colors.TEXT, false, fontScale);
-            Fonts.centeredScaled("›", rightX + button / 2, buttonY + Math.round(4 * scaleY),
+            Fonts.centeredScaled(">", rightX + button / 2, buttonY + Math.round(4 * scaleY),
                     page >= pages - 1 ? Colors.DIM : Colors.TEXT, false, fontScale);
 
             for (int i = 0; i < visiblePages; i++) {
