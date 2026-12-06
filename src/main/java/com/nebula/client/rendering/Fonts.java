@@ -138,14 +138,14 @@ public final class Fonts {
                 continue;
             }
             if (run >= 0) {
-                NebulaSansFont.draw(text.substring(run, i), cursor, y, color);
-                cursor += NebulaSansFont.width(text.substring(run, i));
+                NebulaSansFont.draw(text, run, i, cursor, y, color);
+                cursor += NebulaSansFont.width(text, run, i);
                 run = -1;
             }
             cursor += gameChar(character, cursor, y, color);
         }
         if (run >= 0) {
-            NebulaSansFont.draw(text.substring(run), cursor, y, color);
+            NebulaSansFont.draw(text, run, text.length(), cursor, y, color);
         }
     }
 
