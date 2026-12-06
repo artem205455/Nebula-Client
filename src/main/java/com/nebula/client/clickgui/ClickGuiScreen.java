@@ -43,16 +43,16 @@ import org.lwjgl.input.Mouse;
  */
 public final class ClickGuiScreen extends UiScreen {
 
-    private static final int PANEL_WIDTH = 430;
-    private static final int PANEL_HEIGHT = 286;
-    private static final int HEADER = 32;
-    private static final int FOOTER = 18;
-    private static final int PAD = 8;
-    private static final int RAIL_WIDTH = 104;
-    private static final int NAV_ROW = 17;
-    private static final int CARD_GAP = 4;
-    private static final int CARD_HEIGHT = 52;
-    private static final int RADIUS = 4;
+    private static final int PANEL_WIDTH = 560;
+    private static final int PANEL_HEIGHT = 312;
+    private static final int HEADER = 36;
+    private static final int FOOTER = 22;
+    private static final int PAD = 10;
+    private static final int RAIL_WIDTH = 116;
+    private static final int NAV_ROW = 20;
+    private static final int CARD_GAP = 8;
+    private static final int CARD_HEIGHT = 54;
+    private static final int RADIUS = 5;
     private static final int SETTING_ROW = SettingsList.ROW_HEIGHT;
 
     private static final String[] TABS = {"MODULES", "SETTINGS", "PROFILES"};
@@ -123,37 +123,40 @@ public final class ClickGuiScreen extends UiScreen {
     /* ------------------------------------------------------------------ */
 
     private void measure() {
+        // The reference proportions: the panel the nav fits inside, a compact
+        // header, and two card columns whose width depends on the panel, not
+        // on what happened to fit on a previous machine.
         panelW = Math.min(PANEL_WIDTH, width - 16);
         panelH = Math.min(PANEL_HEIGHT, height - 16);
         panelX = (width - panelW) / 2;
         panelY = (height - panelH) / 2;
 
         tabY = panelY + 9;
-        int x = panelX + 86;
+        int x = panelX + 70;
         for (int i = 0; i < TABS.length; i++) {
             tabX[i] = x;
-            tabWidth[i] = Fonts.width(TABS[i]) + 14;
+            tabWidth[i] = Fonts.width(TABS[i]) + 12;
             x += tabWidth[i] + 2;
         }
-        searchW = 104;
+        searchW = 96;
         searchX = (panelX + panelW) - PAD - searchW;
         searchY = panelY + 6;
     }
 
     private int contentX() {
-        return panelX + (PAD * 2) + RAIL_WIDTH;
+        return panelX + PAD + RAIL_WIDTH + PAD;
     }
 
     private int contentY() {
-        return panelY + HEADER + PAD;
+        return panelY + HEADER + 6;
     }
 
     private int contentW() {
-        return panelW - (PAD * 3) - RAIL_WIDTH;
+        return panelW - (RAIL_WIDTH + (PAD * 2) + PAD);
     }
 
     private int contentH() {
-        return panelH - HEADER - FOOTER - (PAD * 2);
+        return panelH - HEADER - FOOTER - 6;
     }
 
     private List<Module> matching() {
@@ -180,10 +183,10 @@ public final class ClickGuiScreen extends UiScreen {
     }
 
     private int columns() {
-        // Three columns only where a card is still wide enough to hold a name and
-        // a description; a narrow panel takes two, which is what keeps "Coordi…"
-        // from becoming the whole name.
-        return contentW() >= 420 ? 3 : 2;
+        // Three columns on a wide panel, two on a compact one, and always two
+        // at the reference's 400 px: a card that cannot hold its whole name and
+        // description should not be split into three slivers.
+        return contentW() >= 460 ? 3 : 2;
     }
 
     private int rows() {
@@ -344,29 +347,38 @@ public final class ClickGuiScreen extends UiScreen {
 
     private void drawHeader(int mouseX, int mouseY) {
         BrandMark.draw(panelX + PAD, panelY + 7, 16);
-        Fonts.text("NEBULA", panelX + PAD + 22, panelY + 9, Colors.TEXT, false);
-        Render2D.rect(panelX + PAD + 22, panelY + 20, 22, 1, Colors.accent());
+        Fonts.text("Nebula", panelX + PAD + 21, panelY + 9, Colors.TEXT, false);
+        // The one accent underline under the wordmark, the installer's own lockup.
+        Render2D.rect(panelX + PAD + 21, panelY + 20, Fonts.width("Nebula"), 1, Colors.accent());
 
         for (int i = 0; i < TABS.length; i++) {
             boolean over = mouseX >= tabX[i] && mouseX <= tabX[i] + tabWidth[i]
                     && mouseY >= tabY - 3 && mouseY <= tabY + 12;
             boolean active = settingsFor == null && i == 0;
+            String glyph;
+            if (i == 0) {
+                glyph = "modules";
+            } else if (i == 1) {
+                glyph = "gear";
+            } else {
+                glyph = "bookmark";
+            }
             if (active) {
-                // The active tab is a filled chip, the way the reference
-                // marks the page you are on; a hovered one earns the surface
-                // under it, so the navigation reads before it is clicked.
                 Render2D.rounded(tabX[i], tabY - 3, tabWidth[i], 14, 3, Colors.accent());
-                Fonts.centered(TABS[i], tabX[i] + (tabWidth[i] / 2), tabY, 0xFFFFFFFF, false);
+                Glyphs.draw(glyph, tabX[i] + 4, tabY, 0xFFFFFFFF);
+                Fonts.text(TABS[i], tabX[i] + 14, tabY, 0xFFFFFFFF, false);
                 continue;
             }
             if (over) {
                 Render2D.rounded(tabX[i], tabY - 3, tabWidth[i], 14, 3, Colors.SURFACE);
             }
             int colour = over ? Colors.accentSoft() : Colors.DIM;
-            Fonts.centered(TABS[i], tabX[i] + (tabWidth[i] / 2), tabY, colour, false);
+            Glyphs.draw(glyph, tabX[i] + 4, tabY, colour);
+            Fonts.text(TABS[i], tabX[i] + 14, tabY, colour, false);
         }
 
         search.draw(searchX, searchY, searchW, searchActive);
+        Render2D.hairline(panelX, panelY + HEADER - 1, panelW);
     }
 
     private void drawRail(int mouseX, int mouseY) {
@@ -377,8 +389,6 @@ public final class ClickGuiScreen extends UiScreen {
                     && mouseY >= nav.y && mouseY <= nav.y + NAV_ROW - 2;
             boolean active = nav.category == selected;
             if (active) {
-                // The selected category is the filled chip — the one row the
-                // eye should find first, the way the reference draws it.
                 Render2D.rounded(x, nav.y, RAIL_WIDTH, NAV_ROW - 2, 3, Colors.accent());
             } else if (over) {
                 Render2D.rounded(x, nav.y, RAIL_WIDTH, NAV_ROW - 2, 3, Colors.SURFACE);
@@ -388,9 +398,9 @@ public final class ClickGuiScreen extends UiScreen {
                     : Client.get().modules().in(nav.category).size();
             int colour = active ? 0xFFFFFFFF : (over ? Colors.accentSoft() : Colors.DIM);
             Glyphs.draw(nav.category == null ? "all" : glyph(nav.category),
-                    x + 6, nav.y + 5, colour);
-            Fonts.text(Fonts.truncate(label, RAIL_WIDTH - 34), x + 18, nav.y + 4, colour, false);
-            Fonts.right(Integer.toString(count), x + RAIL_WIDTH - 5, nav.y + 4,
+                    x + 6, nav.y + 4, colour);
+            Fonts.text(Fonts.truncate(label, RAIL_WIDTH - 32), x + 18, nav.y + 3, colour, false);
+            Fonts.right(Integer.toString(count), x + RAIL_WIDTH - 5, nav.y + 3,
                     active ? 0xFFFFFFFF : Colors.DIM, false);
         }
     }
@@ -415,17 +425,17 @@ public final class ClickGuiScreen extends UiScreen {
         Glyphs.draw(glyph(card.module), card.x + 7, card.y + 7,
                 on ? Colors.accentSoft() : Colors.DIM);
         int textX = card.x + 21;
-        // The switch and the gear share the top row with the name, the way the
-        // reference puts them, so the title has to stop before them.
-        int reach = Math.max(24, card.width - 21 - 44);
-        Fonts.text(Fonts.truncate(card.module.getName(), reach), textX, card.y + 6,
+        // The switch and the gear share the top row with the name, so the
+        // title has to stop before them rather than being cut by them.
+        int reach = Math.max(24, card.width - 21 - 46);
+        Fonts.text(Fonts.truncate(card.module.getName(), reach), textX, card.y + 7,
                 on ? Colors.TEXT : Colors.DIM, false);
-        Fonts.text(card.line1, textX, card.y + 20, Colors.DIM, false);
+        Fonts.text(card.line1, textX, card.y + 22, Colors.DIM, false);
         if (!card.line2.isEmpty()) {
-            Fonts.text(card.line2, textX, card.y + 31, Colors.DIM, false);
+            Fonts.text(card.line2, textX, card.y + 32, Colors.DIM, false);
         }
-        SettingsList.switchPill(card.x + card.width - 40, card.y + 5, on ? 1.0F : 0.0F);
-        Glyphs.draw("gear", card.x + card.width - 13, card.y + 6,
+        SettingsList.switchPill(card.x + card.width - 40, card.y + 6, on ? 1.0F : 0.0F);
+        Glyphs.draw("gear", card.x + card.width - 13, card.y + 7,
                 card.gearContains(mouseX, mouseY) ? Colors.accentSoft() : Colors.DIM);
     }
 

@@ -12,7 +12,7 @@ public final class Animations {
     /** How long a screen or panel takes to appear, in seconds. */
     public static final float FADE = 0.18F;
 
-    private static long lastSample = System.currentTimeMillis();
+    private static long lastSample = System.nanoTime();
     private static float frame;
 
     private Animations() {
@@ -34,8 +34,11 @@ public final class Animations {
 
     /** Seconds since the previous call, clamped so a stall does not jump an animation. */
     public static float delta() {
-        long now = System.currentTimeMillis();
-        float dt = (now - lastSample) / 1000.0F;
+        // A monotonic clock, not the wall clock: a system time adjustment
+        // during a session would otherwise run every animation backwards or
+        // freeze it for the length of the jump, which reads as 1 FPS motion.
+        long now = System.nanoTime();
+        float dt = (now - lastSample) / 1000000000.0F;
         lastSample = now;
         if (dt < 0.0F) {
             return 0.0F;
