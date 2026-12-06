@@ -83,4 +83,5 @@ public final class TextField {
             int caretX = x + 6 + Fonts.width(value.toString());
             Render2D.rect(caretX + 1, textY + 3, 1, 10, Colors.accent());
         }
-    }}
+    }
+}
