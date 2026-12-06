@@ -112,6 +112,8 @@ public final class ClickGuiScreen extends UiScreen {
     private int activeTab;
     private int page;
     private float settingsScroll;
+    private float settingsProgress;
+    private boolean settingsClosing;
 
     private int panelX;
     private int panelY;
@@ -404,6 +406,14 @@ public final class ClickGuiScreen extends UiScreen {
         } else {
             layoutSettings();
         }
+        settingsProgress = Animations.approach(settingsProgress,
+                settingsFor == null || settingsClosing ? 0.0F : 1.0F, 9.0F, dt);
+        if (settingsClosing && settingsProgress <= 0.01F) {
+            settingsFor = null;
+            settingsClosing = false;
+            visible = null;
+            layoutCards();
+        }
 
         Render2D.rect(0, 0, width, height,
                 Colors.alpha(Colors.BG, Math.round(0xC8 * openProgress)));
@@ -623,6 +633,14 @@ public final class ClickGuiScreen extends UiScreen {
     }
 
     private void drawSettings(int mouseX, int mouseY, float dt) {
+        int slide = Math.round((1.0F - settingsProgress) * 16.0F * scaleX);
+        GlStateManager.pushMatrix();
+        GlStateManager.translate((float) slide, 0.0F, 0.0F);
+        drawSettingsContent(mouseX - slide, mouseY, dt);
+        GlStateManager.popMatrix();
+    }
+
+    private void drawSettingsContent(int mouseX, int mouseY, float dt) {
         boolean overBack = mouseX >= panelX + PAD && mouseX <= panelX + PAD + 12
                 && mouseY >= panelY + HEADER + 2 && mouseY <= panelY + HEADER + 14;
         int arrowX = panelX + PAD;
@@ -938,13 +956,20 @@ public final class ClickGuiScreen extends UiScreen {
     private void open(Module module) {
         commitText();
         settingsFor = module;
+        settingsClosing = false;
+        settingsProgress = 0.0F;
         settingsScroll = 0.0F;
     }
 
     private boolean clickSettings(int mouseX, int mouseY) {
-        if (mouseX >= panelX + PAD && mouseX <= panelX + PAD + 12
+        if (settingsClosing) {
+            return true;
+        }
+        int slide = Math.round((1.0F - settingsProgress) * 16.0F * scaleX);
+        int adjustedMouseX = mouseX - slide;
+        if (adjustedMouseX >= panelX + PAD && adjustedMouseX <= panelX + PAD + 12
                 && mouseY >= panelY + HEADER + 2 && mouseY <= panelY + HEADER + 14) {
-            settingsFor = null;
+            settingsClosing = true;
             settingsScroll = 0.0F;
             return true;
         }
@@ -953,7 +978,7 @@ public final class ClickGuiScreen extends UiScreen {
         for (int i = 0; i < settingRows.size(); i++) {
             Row row = settingRows.get(i);
             int y = row.y - offset;
-            if (!SettingsList.containsScaled(contentX(), y, contentW(), mouseX, mouseY, fontScale)) {
+            if (!SettingsList.containsScaled(contentX(), y, contentW(), adjustedMouseX, mouseY, fontScale)) {
                 continue;
             }
             if (row.setting instanceof Setting.Text) {
@@ -966,7 +991,7 @@ public final class ClickGuiScreen extends UiScreen {
                 captureKeyFor = settingsFor;
                 return true;
             }
-            if (SettingsList.clickScaled(row.setting, contentX(), y, contentW(), mouseX, mouseY, fontScale)) {
+            if (SettingsList.clickScaled(row.setting, contentX(), y, contentW(), adjustedMouseX, mouseY, fontScale)) {
                 if (row.setting instanceof Setting.Num) {
                     draggedSlider = row.setting;
                     draggedSliderX = contentX();
@@ -1018,8 +1043,10 @@ public final class ClickGuiScreen extends UiScreen {
 
     @Override
     protected void mouseClickMove(int mouseX, int mouseY, int clickedMouseButton, long timeSinceLastClick) {
-        if (draggedSlider != null) {
-            SettingsList.dragScaled(draggedSlider, draggedSliderX, draggedSliderWidth, mouseX, draggedSliderScale);
+        if (draggedSlider != null && !settingsClosing) {
+            int slide = Math.round((1.0F - settingsProgress) * 16.0F * scaleX);
+            SettingsList.dragScaled(draggedSlider, draggedSliderX, draggedSliderWidth,
+                    mouseX - slide, draggedSliderScale);
         }
     }
 
@@ -1086,6 +1113,10 @@ public final class ClickGuiScreen extends UiScreen {
             }
         }
         Keybinds keybinds = Client.get().keybinds();
+        if (keyCode == Keyboard.KEY_ESCAPE && settingsFor != null) {
+            settingsClosing = true;
+            return;
+        }
         if (keyCode == Keyboard.KEY_ESCAPE) {
             // Esc closes the panel; the menu's own key steps back to the menu,
             // so Right Shift is one key that walks out through the screen that
