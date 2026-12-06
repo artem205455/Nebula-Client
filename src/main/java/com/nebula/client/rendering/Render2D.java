@@ -147,9 +147,10 @@ public final class Render2D extends Gui {
     public static void scissorStart(int x, int y, int width, int height) {
         Minecraft mc = Minecraft.getMinecraft();
         ScaledResolution resolution = scaled();
-        int factor = Math.max(1, resolution.getScaleFactor());
         int screenWidth = resolution.getScaledWidth();
         int screenHeight = resolution.getScaledHeight();
+        float scaleX = mc.displayWidth / (float) Math.max(1, screenWidth);
+        float scaleY = mc.displayHeight / (float) Math.max(1, screenHeight);
 
         int x0 = Math.max(0, Math.min(screenWidth, x));
         int y0 = Math.max(0, Math.min(screenHeight, y));
@@ -157,14 +158,22 @@ public final class Render2D extends Gui {
         int y1 = Math.max(0, Math.min(screenHeight, y + height));
         int clippedWidth = Math.max(0, x1 - x0);
         int clippedHeight = Math.max(0, y1 - y0);
-        int glY = mc.displayHeight - ((y0 + clippedHeight) * factor);
+        int glX = (int) Math.floor(x0 * scaleX);
+        int glRight = (int) Math.ceil((x0 + clippedWidth) * scaleX);
+        int glTop = (int) Math.floor(y0 * scaleY);
+        int glBottom = (int) Math.ceil((y0 + clippedHeight) * scaleY);
+        int glY = mc.displayHeight - glBottom;
 
         // Keep the caller's clip rectangle and enable state intact. A plain
         // glDisable here used to erase a scissor owned by a parent screen.
+        // Use the actual framebuffer-to-GUI ratio rather than scaleFactor: the
+        // latter can overshoot the framebuffer by a pixel after ScaledResolution
+        // rounds odd display sizes upward.
         GL11.glPushAttrib(GL11.GL_SCISSOR_BIT);
         scissorDepth++;
         GL11.glEnable(GL11.GL_SCISSOR_TEST);
-        GL11.glScissor(x0 * factor, glY, clippedWidth * factor, clippedHeight * factor);
+        GL11.glScissor(glX, glY, Math.max(0, glRight - glX),
+                Math.max(0, glBottom - glTop));
     }
 
     public static void scissorEnd() {
