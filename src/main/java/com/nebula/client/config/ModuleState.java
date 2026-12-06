@@ -36,6 +36,7 @@ final class ModuleState {
         JsonObject entry = new JsonObject();
         entry.addProperty("enabled", Boolean.valueOf(module.isEnabled()));
         entry.addProperty("key", Integer.valueOf(module.getKey()));
+        entry.addProperty("favorite", Boolean.valueOf(module.isFavorite()));
         if (module instanceof HudModule) {
             HudModule hud = (HudModule) module;
             entry.addProperty("x", Integer.valueOf(hud.getX()));
@@ -68,6 +69,9 @@ final class ModuleState {
         }
         if (entry.has("key")) {
             module.setKey(entry.get("key").getAsInt());
+        }
+        if (entry.has("favorite")) {
+            module.setFavorite(entry.get("favorite").getAsBoolean());
         }
         if (module instanceof HudModule) {
             HudModule hud = (HudModule) module;

@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.renderer.GlStateManager;
 
 /**
  * Text, through one of two faces.
@@ -194,6 +195,51 @@ public final class Fonts {
         }
         truncated.put(key, result);
         return result;
+    }
+
+
+    /** Width measured in the same scaled pixel space used by textScaled. */
+    public static int widthScaled(String text, float scale) {
+        return Math.round(width(text) * safeScale(scale));
+    }
+
+    /** Draws one line at a uniform UI scale without changing the caller's matrix. */
+    public static void textScaled(String text, int x, int y, int color,
+            boolean shadow, float scale) {
+        float factor = safeScale(scale);
+        if (factor == 1.0F) {
+            text(text, x, y, color, shadow);
+            return;
+        }
+        GlStateManager.pushMatrix();
+        GlStateManager.translate((float) x, (float) y, 0.0F);
+        GlStateManager.scale(factor, factor, 1.0F);
+        text(text, 0, 0, color, shadow);
+        GlStateManager.popMatrix();
+    }
+
+    public static void centeredScaled(String text, int centerX, int y, int color,
+            boolean shadow, float scale) {
+        textScaled(text, centerX - (widthScaled(text, scale) / 2), y,
+                color, shadow, scale);
+    }
+
+    public static void rightScaled(String text, int rightX, int y, int color,
+            boolean shadow, float scale) {
+        textScaled(text, rightX - widthScaled(text, scale), y,
+                color, shadow, scale);
+    }
+
+    public static String truncateScaled(String text, int maxWidth, float scale) {
+        float factor = safeScale(scale);
+        return truncate(text, Math.max(1, (int) (maxWidth / factor)));
+    }
+
+    private static float safeScale(float scale) {
+        if (Float.isNaN(scale) || Float.isInfinite(scale)) {
+            return 1.0F;
+        }
+        return Math.max(0.75F, Math.min(2.25F, scale));
     }
 
     public static String uppercase(String text) {
