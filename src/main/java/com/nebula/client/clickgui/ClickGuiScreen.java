@@ -280,10 +280,13 @@ public final class ClickGuiScreen extends UiScreen {
     }
 
     private int columns() {
-        if (contentW() >= Math.max(480, Math.round(850.0F * uiScale))) {
+        // A three-column layout is still usable at the game's normal GUI Scale
+        // on 1080p: the scaled viewport is about 640px wide, not 1920px. Keep
+        // each card above a practical minimum, then collapse to two or one.
+        if (contentW() >= Math.max(360, Math.round(850.0F * uiScale))) {
             return 3;
         }
-        return contentW() >= 320 ? 2 : 1;
+        return contentW() >= 240 ? 2 : 1;
     }
 
     private int rows() {
