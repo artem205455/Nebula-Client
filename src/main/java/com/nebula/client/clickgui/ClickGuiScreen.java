@@ -154,7 +154,7 @@ public final class ClickGuiScreen extends UiScreen {
 
         scaleX = panelW / (float) DESIGN_WIDTH;
         scaleY = panelH / (float) DESIGN_HEIGHT;
-        fontScale = Math.max(1.10F, Math.min(2.0F, Math.min(scaleX, scaleY) * 1.65F));
+        fontScale = Math.max(1.05F, Math.min(1.35F, Math.min(scaleX, scaleY) * 1.10F));
 
         HEADER = Math.round(100.0F * scaleY);
         FOOTER = Math.round(68.0F * scaleY);
@@ -222,7 +222,10 @@ public final class ClickGuiScreen extends UiScreen {
     }
 
     private int columns() {
-        return contentW() >= Math.round(850.0F * scaleX) ? 3 : 2;
+        if (contentW() >= Math.max(480, Math.round(850.0F * scaleX))) {
+            return 3;
+        }
+        return contentW() >= 320 ? 2 : 1;
     }
 
     private int rows() {
@@ -408,6 +411,7 @@ public final class ClickGuiScreen extends UiScreen {
                 Colors.alpha(Colors.PANEL, Math.round(0xFA * openProgress)),
                 Colors.alpha(Colors.LINE, Math.round(0xFF * openProgress)));
 
+        drawSelection();
         drawHeader(mouseX, mouseY);
         drawRail(mouseX, mouseY);
         if (settingsFor != null) {
@@ -564,13 +568,15 @@ public final class ClickGuiScreen extends UiScreen {
                 card.y + Math.round(26 * scaleY), iconSize,
                 Colors.mix(Colors.DIM, Colors.accentSoft(), card.enabled));
         int textX = card.x + Math.round(72 * scaleX);
-        int titleY = card.y + Math.round(20 * scaleY);
+        int titleY = card.y + Math.round(16 * fontScale);
         Fonts.textScaled(card.title, textX, titleY, Colors.TEXT, false, fontScale);
-        Fonts.textScaled(card.line1, textX, card.y + Math.round((card.height < 108 ? 42 : 50) * scaleY),
-                Colors.DIM, false, Math.max(1.0F, fontScale * 0.88F));
+        float descriptionScale = Math.max(1.0F, fontScale * 0.90F);
+        Fonts.textScaled(card.line1, textX,
+                card.y + Math.round((card.height < 108 ? 40 : 44) * fontScale),
+                Colors.DIM, false, descriptionScale);
         if (!card.line2.isEmpty() && card.height >= 108) {
-            Fonts.textScaled(card.line2, textX, card.y + Math.round(70 * scaleY),
-                    Colors.DIM, false, Math.max(1.0F, fontScale * 0.88F));
+            Fonts.textScaled(card.line2, textX, card.y + Math.round(64 * fontScale),
+                    Colors.DIM, false, descriptionScale);
         }
 
         int switchWidth = Math.round(50 * scaleX);
@@ -580,7 +586,7 @@ public final class ClickGuiScreen extends UiScreen {
         drawSwitch(switchX, switchY, switchWidth, switchHeight, card.enabled);
 
         int gearSize = Math.max(15, Math.round(20 * scaleX));
-        int actionY = card.y + card.height - Math.round(24 * scaleY);
+        int actionY = card.y + card.height - gearSize - Math.round(6 * scaleY);
         int gearX = card.x + card.width - Math.round(54 * scaleX);
         int starX = card.x + card.width - Math.round(28 * scaleX);
         Glyphs.draw("gear", gearX, actionY, gearSize,
