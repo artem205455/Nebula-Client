@@ -21,6 +21,8 @@ public final class Render2D extends Gui {
     private static ScaledResolution resolution;
     private static int resolutionWidth = -1;
     private static int resolutionHeight = -1;
+    private static int resolutionGuiScale = Integer.MIN_VALUE;
+    private static boolean resolutionUnicodeFont;
     private static int scissorDepth;
 
     private Render2D() {
@@ -36,11 +38,16 @@ public final class Render2D extends Gui {
      */
     private static ScaledResolution scaled() {
         Minecraft mc = Minecraft.getMinecraft();
+        int guiScale = mc.gameSettings == null ? 0 : mc.gameSettings.guiScale;
+        boolean unicodeFont = mc.gameSettings != null && mc.gameSettings.forceUnicodeFont;
         if (resolution == null || resolutionWidth != mc.displayWidth
-                || resolutionHeight != mc.displayHeight) {
+                || resolutionHeight != mc.displayHeight || resolutionGuiScale != guiScale
+                || resolutionUnicodeFont != unicodeFont) {
             resolution = new ScaledResolution(mc);
             resolutionWidth = mc.displayWidth;
             resolutionHeight = mc.displayHeight;
+            resolutionGuiScale = guiScale;
+            resolutionUnicodeFont = unicodeFont;
         }
         return resolution;
     }
