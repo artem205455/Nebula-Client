@@ -28,6 +28,7 @@ import java.util.Map;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.GlStateManager;
 
 /**
  * The module menu: one panel, centred over the game.
@@ -126,6 +127,8 @@ public final class ClickGuiScreen extends UiScreen {
     private Setting draggedSlider;
     private int draggedSliderX;
     private int draggedSliderWidth;
+    private float draggedSliderScale = 1.0F;
+    private int settingRowHeight = SettingsList.ROW_HEIGHT;
 
     public ClickGuiScreen() {
         super(null);
@@ -159,6 +162,7 @@ public final class ClickGuiScreen extends UiScreen {
         CARD_GAP = Math.max(6, Math.round(14.0F * scaleX));
         CARD_HEIGHT = Math.max(72, Math.round(104.0F * scaleY));
         RADIUS = Math.max(4, Math.round(9.0F * Math.min(scaleX, scaleY)));
+        settingRowHeight = Math.round(SettingsList.ROW_HEIGHT * fontScale);
 
         tabY = panelY + (HEADER / 2) - Math.round(8.0F * scaleY);
         int x = panelX + PAD + Math.round(205.0F * scaleX);
@@ -358,7 +362,7 @@ public final class ClickGuiScreen extends UiScreen {
         settingRows.clear();
         for (int i = 0; i < settings.size(); i++) {
             settingRows.add(new Row(settings.get(i), y));
-            y += SETTING_ROW;
+            y += settingRowHeight;
         }
         // The key row is not a universal setting. A module that acts on a key
         // — the held zoom — always shows it; any other module shows it only
@@ -626,17 +630,17 @@ public final class ClickGuiScreen extends UiScreen {
         Render2D.rect(arrowX + 2, arrowY + 4, 1, 1, arrow);
         Render2D.rect(arrowX + 3, arrowY + 5, 1, 1, arrow);
 
-        Fonts.text(Fonts.truncate(settingsFor.getName(), contentW() - 24),
-                panelX + PAD + 16, panelY + HEADER + 2, Colors.TEXT, false);
+        Fonts.textScaled(Fonts.truncateScaled(settingsFor.getName(), contentW() - 24, fontScale),
+                panelX + PAD + 16, panelY + HEADER + 2, Colors.TEXT, false, fontScale);
         Render2D.hairline(panelX + PAD, panelY + HEADER + 13, panelW - (PAD * 2) - 20);
 
         if (settingRows.isEmpty()) {
             // A module with nothing to configure says so once, rather than
             // opening an empty panel or borrowing a universal Key row to fill
             // the space.
-            Fonts.centered("This module has no settings.",
+            Fonts.centeredScaled("This module has no settings.",
                     contentX() + (contentW() / 2), contentY() + (contentH() / 2) - 4,
-                    Colors.DIM, false);
+                    Colors.DIM, false, fontScale);
             return;
         }
 
@@ -649,7 +653,7 @@ public final class ClickGuiScreen extends UiScreen {
                 drawTextRow((Setting.Text) row.setting, y, mouseX, mouseY, dt);
                 continue;
             }
-            SettingsList.draw(row.setting, contentX(), y, contentW(), mouseX, mouseY, dt);
+            SettingsList.drawScaled(row.setting, contentX(), y, contentW(), mouseX, mouseY, dt, fontScale);
         }
         Render2D.scissorEnd();
     }
@@ -661,19 +665,25 @@ public final class ClickGuiScreen extends UiScreen {
      */
     private void drawTextRow(Setting.Text setting, int y, int mouseX, int mouseY, float dt) {
         boolean editing = editingText == setting;
-        Fonts.label(setting.getLabel(), contentX(), y + 3, Colors.DIM);
+        int rowX = contentX();
         int fieldWidth = contentW() / 2;
-        int fieldX = (contentX() + contentW()) - fieldWidth;
+        int fieldX = (rowX + contentW()) - fieldWidth;
         if (editing) {
-            textEditor.draw(fieldX, y - 1, fieldWidth, true);
+            GlStateManager.pushMatrix();
+            GlStateManager.translate((float) fieldX, (float) (y - 1), 0.0F);
+            GlStateManager.scale(fontScale, fontScale, 1.0F);
+            textEditor.draw(0, 0, Math.max(1, Math.round(fieldWidth / fontScale)), true);
+            GlStateManager.popMatrix();
             return;
         }
+        Fonts.textScaled(Fonts.uppercase(setting.getLabel()), rowX, y + 3,
+                Colors.DIM, false, fontScale);
         boolean over = mouseX >= fieldX && mouseX <= fieldX + fieldWidth
-                && mouseY >= y && mouseY <= y + SETTING_ROW;
-        Render2D.rect(fieldX, y + 1, fieldWidth, 15,
-                over ? Colors.SURFACE_HOVER : Colors.SURFACE);
-        Fonts.text(setting.displayValue(), fieldX + 6, y + 5,
-                setting.isEmpty() ? Colors.DIM : Colors.TEXT, false);
+                && mouseY >= y && mouseY <= y + settingRowHeight;
+        Render2D.rounded(fieldX, y + 1, fieldWidth, Math.max(18, Math.round(16 * fontScale)),
+                4, over ? Colors.SURFACE_HOVER : Colors.SURFACE);
+        Fonts.textScaled(setting.displayValue(), fieldX + 6, y + 5,
+                setting.isEmpty() ? Colors.DIM : Colors.TEXT, false, fontScale);
     }
 
     /** Puts the field's text into the setting it was opened for. */
@@ -938,7 +948,7 @@ public final class ClickGuiScreen extends UiScreen {
         for (int i = 0; i < settingRows.size(); i++) {
             Row row = settingRows.get(i);
             int y = row.y - offset;
-            if (!SettingsList.contains(contentX(), y, contentW(), mouseX, mouseY)) {
+            if (!SettingsList.containsScaled(contentX(), y, contentW(), mouseX, mouseY, fontScale)) {
                 continue;
             }
             if (row.setting instanceof Setting.Text) {
@@ -951,11 +961,12 @@ public final class ClickGuiScreen extends UiScreen {
                 captureKeyFor = settingsFor;
                 return true;
             }
-            if (SettingsList.click(row.setting, contentX(), y, contentW(), mouseX, mouseY)) {
+            if (SettingsList.clickScaled(row.setting, contentX(), y, contentW(), mouseX, mouseY, fontScale)) {
                 if (row.setting instanceof Setting.Num) {
                     draggedSlider = row.setting;
                     draggedSliderX = contentX();
                     draggedSliderWidth = contentW();
+                    draggedSliderScale = fontScale;
                 }
                 return true;
             }
@@ -1003,7 +1014,7 @@ public final class ClickGuiScreen extends UiScreen {
     @Override
     protected void mouseClickMove(int mouseX, int mouseY, int clickedMouseButton, long timeSinceLastClick) {
         if (draggedSlider != null) {
-            SettingsList.drag(draggedSlider, draggedSliderX, draggedSliderWidth, mouseX);
+            SettingsList.dragScaled(draggedSlider, draggedSliderX, draggedSliderWidth, mouseX, draggedSliderScale);
         }
     }
 
@@ -1032,7 +1043,7 @@ public final class ClickGuiScreen extends UiScreen {
         }
         int direction = wheel > 0 ? -1 : 1;
         if (settingsFor != null) {
-            int height = (SETTING_ROW * settingRows.size()) + 22;
+            int height = (settingRowHeight * settingRows.size()) + 22;
             float max = Math.max(0.0F, height - contentH());
             settingsScroll = Math.max(0.0F, Math.min(max, settingsScroll + (direction * 18.0F)));
             return;
