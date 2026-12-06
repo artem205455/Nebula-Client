@@ -37,6 +37,7 @@ public final class HudEditorScreen extends GuiScreen {
     private float grabY;
     private boolean resizing;
     private float fade;
+    private boolean closing;
 
     @Override
     public void initGui() {
@@ -80,7 +81,12 @@ public final class HudEditorScreen extends GuiScreen {
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         float dt = Client.get().config().interfaceSettings().isAnimating()
                 ? Animations.frameDelta() : 1.0F;
-        fade = Animations.approach(fade, 1.0F, 1.0F / Animations.FADE, dt);
+        fade = Animations.approach(fade, closing ? 0.0F : 1.0F,
+                1.0F / Animations.FADE, dt);
+        if (closing && fade <= 0.01F) {
+            mc.displayGuiScreen(null);
+            return;
+        }
 
         Render2D.rect(0, 0, width, height, Colors.alpha(Colors.BG,
                 Math.round(0xB8 * fade)));
@@ -533,7 +539,7 @@ public final class HudEditorScreen extends GuiScreen {
         }
         if (keyCode == Keyboard.KEY_ESCAPE) {
             save();
-            mc.displayGuiScreen(null);
+            closing = true;
         }
     }
 
