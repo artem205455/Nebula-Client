@@ -1,29 +1,36 @@
 package com.nebula.client.optimization;
 
+import java.util.function.LongSupplier;
+
 /**
- * Frames per second, measured by the client rather than read from the debug
- * overlay: the number the HUD shows is the number of frames actually handed to
- * the overlay render, which is what the player sees.
- *
- * <p>The clock is the JDK's: a wall-clock millisecond is all this needs, and it
- * keeps the measurement independent of the game's own timers.</p>
+ * Frames per second measured from rendered frames with a monotonic clock.
+ * Wall-clock corrections must never make FPS negative or freeze its update.
  */
 public final class FrameClock {
 
+    private static final long SECOND_NANOS = 1000000000L;
+
+    private final LongSupplier clock;
     private long lastSample;
     private int frames;
     private int fps;
 
     public FrameClock() {
-        this.lastSample = System.currentTimeMillis();
+        this(System::nanoTime);
+    }
+
+    FrameClock(LongSupplier clock) {
+        this.clock = clock;
+        this.lastSample = clock.getAsLong();
     }
 
     public void frame() {
-        long now = System.currentTimeMillis();
+        long now = clock.getAsLong();
         frames++;
         long elapsed = now - lastSample;
-        if (elapsed >= 1000L) {
-            fps = (int) ((frames * 1000L) / Math.max(1L, elapsed));
+        if (elapsed >= SECOND_NANOS) {
+            fps = (int) Math.min(Integer.MAX_VALUE,
+                    Math.round(((double) frames * SECOND_NANOS) / elapsed));
             frames = 0;
             lastSample = now;
         }

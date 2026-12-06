@@ -23,6 +23,7 @@ public abstract class Module {
     private final String description;
     private final Category category;
     private final List<Setting> settings = new ArrayList<Setting>();
+    private final List<Setting> readOnlySettings = Collections.unmodifiableList(settings);
 
     /** The client's bus, so a module can listen without touching Forge. */
     protected final EventBus events;
@@ -117,6 +118,7 @@ public abstract class Module {
     protected Setting.Key addKeyBinding(int defaultKey) {
         keySetting = keyRow();
         keyInSettings = true;
+        keySetting.setDefaultKey(defaultKey);
         keySetting.setKey(defaultKey);
         return keySetting;
     }
@@ -161,7 +163,7 @@ public abstract class Module {
     }
 
     public List<Setting> getSettings() {
-        return Collections.unmodifiableList(settings);
+        return readOnlySettings;
     }
 
     public boolean isEnabled() {

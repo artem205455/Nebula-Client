@@ -90,10 +90,10 @@ public final class HudManager {
         float scale = scale();
         int width = module.getScaledWidth();
         int height = module.getScaledHeight();
-        int maxX = (int) (Render2D.scaledWidth() / scale) - width - PADDING;
-        int maxY = (int) (Render2D.scaledHeight() / scale) - height - PADDING;
-        module.setX(Math.max(PADDING, Math.min(maxX, module.getX())));
-        module.setY(Math.max(PADDING, Math.min(maxY, module.getY())));
+        int viewportWidth = (int) (Render2D.scaledWidth() / scale);
+        int viewportHeight = (int) (Render2D.scaledHeight() / scale);
+        module.setX(HudPlacement.clampOrigin(module.getX(), width, viewportWidth, PADDING));
+        module.setY(HudPlacement.clampOrigin(module.getY(), height, viewportHeight, PADDING));
     }
 
     public float scale() {

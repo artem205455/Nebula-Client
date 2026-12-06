@@ -55,7 +55,11 @@ public abstract class HudModule extends Module {
     }
 
     public void setX(int x) {
+        if (this.x == x) {
+            return;
+        }
         this.x = x;
+        Dirty.mark();
     }
 
     public int getY() {
@@ -63,7 +67,11 @@ public abstract class HudModule extends Module {
     }
 
     public void setY(int y) {
+        if (this.y == y) {
+            return;
+        }
         this.y = y;
+        Dirty.mark();
     }
 
     public int getDefaultX() {
@@ -102,10 +110,16 @@ public abstract class HudModule extends Module {
 
     /** Puts the element back at its default position and scale. */
     public void resetPlacement() {
-        x = defaultX;
-        y = defaultY;
-        scale = 1.0F;
-        Dirty.mark();
+        setX(defaultX);
+        setY(defaultY);
+        setScale(1.0F);
+    }
+
+    /** Restores every element-specific setting to the value declared by its module. */
+    public void resetSettings() {
+        for (com.nebula.client.modules.setting.Setting setting : getSettings()) {
+            setting.reset();
+        }
     }
 
     /** Measure through the optimisation layer: the HUD measures every frame. */

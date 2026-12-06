@@ -71,24 +71,25 @@ public final class HudEditorScreen extends GuiScreen {
     }
 
     private int screenX(HudModule module) {
-        return Math.round(module.getX() * hudScale());
+        return HudPlacement.toScreen(module.getX(), hudScale());
     }
 
     private int screenY(HudModule module) {
-        return Math.round(module.getY() * hudScale());
+        return HudPlacement.toScreen(module.getY(), hudScale());
     }
 
     private int screenWidth(HudModule module) {
-        return Math.round(module.getScaledWidth() * hudScale());
+        return HudPlacement.toScreen(module.getScaledWidth(), hudScale());
     }
 
     private int screenHeight(HudModule module) {
-        return Math.round(module.getScaledHeight() * hudScale());
+        return HudPlacement.toScreen(module.getScaledHeight(), hudScale());
     }
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-        float dt = Client.get().config().interfaceSettings().isAnimating() ? Animations.delta() : 1.0F;
+        float dt = Client.get().config().interfaceSettings().isAnimating()
+                ? Animations.frameDelta() : 1.0F;
         fade = Animations.approach(fade, 1.0F, 1.0F / Animations.FADE, dt);
 
         Render2D.rect(0, 0, width, height, Colors.scaleAlpha(Colors.SCRIM, fade));
@@ -418,8 +419,8 @@ public final class HudEditorScreen extends GuiScreen {
         resizing = false;
         dragging = under;
         float hud = hudScale();
-        grabX = (mouseX / hud) - under.getX();
-        grabY = (mouseY / hud) - under.getY();
+        grabX = HudPlacement.toHud(mouseX, hud) - under.getX();
+        grabY = HudPlacement.toHud(mouseY, hud) - under.getY();
     }
 
     /** The 0..1 position of a click on a position panel row's track. */
@@ -465,7 +466,9 @@ public final class HudEditorScreen extends GuiScreen {
         if (mouseX >= defaultsX && mouseX <= defaultsX + BUTTON_WIDTH) {
             List<HudModule> elements = Client.get().modules().hud();
             for (int i = 0; i < elements.size(); i++) {
-                elements.get(i).resetPlacement();
+                HudModule element = elements.get(i);
+                element.resetPlacement();
+                element.resetSettings();
             }
             save();
             return true;
@@ -496,12 +499,12 @@ public final class HudEditorScreen extends GuiScreen {
                 return;
             }
             float elementWidth = Math.max(1.0F, selected.getWidth());
-            selected.setScale(((mouseX / hud) - selected.getX()) / elementWidth);
+            selected.setScale((HudPlacement.toHud(mouseX, hud) - selected.getX()) / elementWidth);
             Client.get().hud().clamp(selected);
             return;
         }
-        dragging.setX(Math.round((mouseX / hud) - grabX));
-        dragging.setY(Math.round((mouseY / hud) - grabY));
+        dragging.setX(Math.round(HudPlacement.toHud(mouseX, hud) - grabX));
+        dragging.setY(Math.round(HudPlacement.toHud(mouseY, hud) - grabY));
         Client.get().hud().clamp(dragging);
     }
 

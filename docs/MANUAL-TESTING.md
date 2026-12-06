@@ -287,3 +287,73 @@ nothing drawn with attempts — say which one you saw.
 The launcher's own Skins page, the linking flow and the service's API are the
 launcher's and the contract's business: `Nebula-Launcher/docs/MANUAL-TESTING.md`
 is that list. Nothing in this file was run as part of the change that wrote it.
+
+## UI overhaul: ClickGUI, HUD, editor, keys and motion
+
+The following checks need a running Minecraft 1.8.9 Forge client. CI can compile
+and test the pure timing, font, settings, click-counter and coordinate helpers;
+it cannot verify OpenGL output, mouse capture or the final layout at a real GUI
+scale.
+
+### ClickGUI
+
+1. Open the GUI with Right Shift at 1920×1080, 1366×768 and 854×480.
+2. Confirm the panel stays inside the display, shows three columns and four
+   rows when there is room, and falls back to two columns on narrow layouts.
+3. Search for a module, clear the search, switch categories, and move between
+   pages. Confirm the card count and page indicator stay in sync.
+4. Left-click a card switch and confirm only that module toggles. Right-click
+   the card body and click its gear; both must open settings without toggling
+   the module.
+5. Change a boolean, number, option, text and key setting. Close and reopen
+   the GUI, then restart the client and confirm values persist.
+
+### HUD and HUD editor
+
+1. Confirm the default HUD is text-first and has no individual black plates.
+2. Toggle the global HUD Background setting and confirm all enabled HUD
+   elements receive the same graphite surface; disable it and confirm they
+   return to text-only rendering.
+3. Open the HUD editor from the compact Nebula menu. Select an element from the
+   rail, drag it, resize it from the corner, and nudge it with the arrow keys.
+4. Change X, Y and scale from the position panel. Resize the game window and
+   confirm the editor keeps the element reachable and clamps it to the screen.
+5. Toggle an element from the rail. Use RESET for the selected element and
+   DEFAULTS to restore all HUD elements and their settings.
+6. Save, close the editor, restart the client, and confirm positions, scales,
+   enabled states and module settings persist. Confirm editor frames, handles
+   and labels are absent during normal gameplay.
+
+### Keystrokes and CPS
+
+1. Change Minecraft movement bindings to Q/W/S/D in Controls. Confirm the
+   HUD labels show Q, W, S and D in their movement positions.
+2. Change one movement binding while the game is running. Confirm the label
+   updates to the new binding without restarting the client.
+3. Press and release each movement key in-game. Confirm only the matching key
+   highlights, and no movement key remains highlighted while a GUI owns input.
+4. Click left and right mouse buttons at different rates. Confirm Keystrokes
+   shows separate LMB and RMB CPS values, and the CPS HUD module's Left, Right
+   and Both modes agree with those values.
+5. Hold a mouse button, open a GUI, release it, and return to the game. Confirm
+   opening a GUI does not create a phantom click.
+
+### Animation, fonts and performance
+
+1. Open and close ClickGUI repeatedly, switch categories, open settings and
+   hover cards. Confirm transitions progress smoothly at both high and low
+   frame rates and do not freeze after a brief stall.
+2. Open the HUD editor and press movement keys. Confirm Keystrokes press
+   transitions use the same frame cadence as other UI animations.
+3. Switch between Nebula Font and Minecraft Font. Check uppercase and
+   lowercase Latin, Russian including Ё/ё, digits and common punctuation in
+   ClickGUI, settings, HUD and the compact menu.
+4. Repeat at the smallest and largest supported GUI scales. Look for clipped
+   labels, text overlap, cards outside the panel and HUD elements that cannot
+   be reached in the editor.
+5. Leave the client running for several minutes with the HUD visible. Watch
+   frame time and memory use while opening and closing the GUI and editor.
+
+Record the game version, GUI scale, display resolution and latest.log for
+any failure. A screenshot is useful for layout problems; a log alone cannot
+show a clipped label or a misaligned card.

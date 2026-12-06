@@ -143,6 +143,75 @@ task nebulaSettingsCheck(type: JavaExec, dependsOn: "testClasses") {
 
 build.dependsOn nebulaSettingsCheck
 
+
+/*
+ * Keystrokes labels are derived from the configured Minecraft key codes.
+ * This check catches the old hard-coded WASD regression without launching
+ * Minecraft: QWSD must resolve from the same key codes the HUD reads.
+ */
+task nebulaKeystrokesCheck(type: JavaExec, dependsOn: "testClasses") {
+    description = "Check configured keyboard and mouse labels used by Keystrokes."
+    group = "nebula"
+
+    classpath = sourceSets.test.runtimeClasspath
+    main = "com.nebula.client.core.KeyNamesCheck"
+}
+
+build.dependsOn nebulaKeystrokesCheck
+
+
+task nebulaAnimationCheck(type: JavaExec, dependsOn: "testClasses") {
+    description = "Check monotonic animation time and bounded frame deltas."
+    group = "nebula"
+
+    classpath = sourceSets.test.runtimeClasspath
+    main = "com.nebula.client.rendering.AnimationsCheck"
+}
+
+task nebulaFrameClockCheck(type: JavaExec, dependsOn: "testClasses") {
+    description = "Check FPS sampling with a deterministic monotonic clock."
+    group = "nebula"
+
+    classpath = sourceSets.test.runtimeClasspath
+    main = "com.nebula.client.optimization.FrameClockCheck"
+}
+
+build.dependsOn nebulaAnimationCheck
+build.dependsOn nebulaFrameClockCheck
+
+
+task nebulaFontCheck(type: JavaExec, dependsOn: "testClasses") {
+    description = "Check the Nebula bitmap font covers Russian, Latin and common symbols."
+    group = "nebula"
+
+    classpath = sourceSets.test.runtimeClasspath
+    main = "com.nebula.client.rendering.NebulaFontCheck"
+}
+
+build.dependsOn nebulaFontCheck
+
+
+task nebulaHudPlacementCheck(type: JavaExec, dependsOn: "testClasses") {
+    description = "Check HUD coordinate conversion and screen-bound clamping."
+    group = "nebula"
+
+    classpath = sourceSets.test.runtimeClasspath
+    main = "com.nebula.client.hud.HudPlacementCheck"
+}
+
+build.dependsOn nebulaHudPlacementCheck
+
+
+task nebulaHudStateCheck(type: JavaExec, dependsOn: "testClasses") {
+    description = "Check HUD positions, scale, toggles and settings round-trip through module config."
+    group = "nebula"
+
+    classpath = sourceSets.test.runtimeClasspath
+    main = "com.nebula.client.config.HudStateCheck"
+}
+
+build.dependsOn nebulaHudStateCheck
+
 repositories {
     mavenCentral()
 }
