@@ -561,58 +561,61 @@ public final class ClickGuiScreen extends UiScreen {
         card.hover = Animations.approach(card.hover, over ? 1.0F : 0.0F, 8.0F, dt);
         card.enabled = Animations.approach(card.enabled, targetEnabled, 10.0F, dt);
         card.favorite = Animations.approach(card.favorite, targetFavorite, 10.0F, dt);
+        card.appear = Animations.approach(card.appear, 1.0F, 9.0F, dt);
+        int opacity = Math.max(0, Math.min(255, Math.round(255.0F * card.appear)));
 
         int radius = Math.max(6, Math.round(11 * scaleX));
-        int fill = Colors.mix(Colors.SURFACE, Colors.SURFACE_HOVER, card.hover);
-        int border = Colors.mix(Colors.LINE, Colors.accent(), card.enabled * 0.9F + card.hover * 0.1F);
+        int fill = Colors.alpha(Colors.mix(Colors.SURFACE, Colors.SURFACE_HOVER, card.hover), opacity);
+        int border = Colors.alpha(Colors.mix(Colors.LINE, Colors.accent(),
+                card.enabled * 0.9F + card.hover * 0.1F), opacity);
         Render2D.panel(card.x, card.y, card.width, card.height, radius, fill, border);
         if (card.enabled > 0.02F) {
             Render2D.rounded(card.x + 1, card.y + radius, Math.max(2, Math.round(3 * scaleX)),
                     card.height - (radius * 2), 2, Colors.alpha(Colors.accentSoft(),
-                    Math.round(0xC0 * card.enabled)));
+                    Math.round(0xC0 * card.enabled * card.appear)));
         }
 
         int iconSize = Math.max(22, Math.round(34 * scaleX));
         Glyphs.draw(glyph(card.module), card.x + Math.round(20 * scaleX),
                 card.y + Math.round(26 * scaleY), iconSize,
-                Colors.mix(Colors.DIM, Colors.accentSoft(), card.enabled));
+                Colors.alpha(Colors.mix(Colors.DIM, Colors.accentSoft(), card.enabled), opacity));
         int textX = card.x + Math.round(72 * scaleX);
         int titleY = card.y + Math.round(16 * fontScale);
-        Fonts.textScaled(card.title, textX, titleY, Colors.TEXT, false, fontScale);
+        Fonts.textScaled(card.title, textX, titleY, Colors.alpha(Colors.TEXT, opacity), false, fontScale);
         float descriptionScale = Math.max(1.0F, fontScale * 0.90F);
         Fonts.textScaled(card.line1, textX,
                 card.y + Math.round((card.height < 108 ? 40 : 44) * fontScale),
-                Colors.DIM, false, descriptionScale);
+                Colors.alpha(Colors.DIM, opacity), false, descriptionScale);
         if (!card.line2.isEmpty() && card.height >= 108) {
             Fonts.textScaled(card.line2, textX, card.y + Math.round(64 * fontScale),
-                    Colors.DIM, false, descriptionScale);
+                    Colors.alpha(Colors.DIM, opacity), false, descriptionScale);
         }
 
         int switchWidth = Math.round(50 * scaleX);
         int switchHeight = Math.round(26 * scaleY);
         int switchX = card.x + card.width - switchWidth - Math.round(18 * scaleX);
         int switchY = card.y + Math.round(16 * scaleY);
-        drawSwitch(switchX, switchY, switchWidth, switchHeight, card.enabled);
+        drawSwitch(switchX, switchY, switchWidth, switchHeight, card.enabled, opacity);
 
         int gearSize = Math.max(15, Math.round(20 * scaleX));
         int actionY = card.y + card.height - gearSize - Math.round(6 * scaleY);
         int gearX = card.x + card.width - Math.round(54 * scaleX);
         int starX = card.x + card.width - Math.round(28 * scaleX);
         Glyphs.draw("gear", gearX, actionY, gearSize,
-                card.gearContains(mouseX, mouseY) ? Colors.accentSoft() : Colors.DIM);
+                Colors.alpha(card.gearContains(mouseX, mouseY) ? Colors.accentSoft() : Colors.DIM, opacity));
         Glyphs.draw("star", starX, actionY, gearSize,
-                Colors.mix(Colors.DIM, Colors.accentSoft(), card.favorite));
+                Colors.alpha(Colors.mix(Colors.DIM, Colors.accentSoft(), card.favorite), opacity));
     }
 
-    private void drawSwitch(int x, int y, int width, int height, float value) {
+    private void drawSwitch(int x, int y, int width, int height, float value, int opacity) {
         Render2D.rounded(x, y, width, height, height / 2,
-                Colors.mix(Colors.SURFACE_HOVER, Colors.accent(), value));
+                Colors.alpha(Colors.mix(Colors.SURFACE_HOVER, Colors.accent(), value), opacity));
         Render2D.outline(x, y, width, height,
-                Colors.mix(Colors.LINE, Colors.accentSoft(), value));
+                Colors.alpha(Colors.mix(Colors.LINE, Colors.accentSoft(), value), opacity));
         int knob = height - 6;
         int travel = width - knob - 6;
         int knobX = x + 3 + Math.round(travel * value);
-        Render2D.rounded(knobX, y + 3, knob, knob, knob / 2, 0xFFF4F8FF);
+        Render2D.rounded(knobX, y + 3, knob, knob, knob / 2, Colors.alpha(0xFFF4F8FF, opacity));
     }
 
     private void drawScrollbar() {
@@ -1171,6 +1174,7 @@ public final class ClickGuiScreen extends UiScreen {
         private final int height;
         private float hover;
         private float enabled;
+        private float appear;
         private float favorite;
 
         Card(Module module, String title, String[] lines, int x, int y, int width, int height) {
