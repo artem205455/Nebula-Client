@@ -34,12 +34,12 @@ public final class WatermarkModule extends HudModule {
     @Override
     public int getWidth() {
         int mark = markWidth();
-        return mark + Math.round(textWidth(label()) * 1.35F);
+        return mark + Math.round(textWidth(label()) * 1.10F);
     }
 
     @Override
     public int getHeight() {
-        return 20;
+        return 22;
     }
 
     @Override
@@ -50,9 +50,9 @@ public final class WatermarkModule extends HudModule {
             cursor += 24;
         }
         String label = label();
-        Fonts.textScaled(label, cursor, y + 2, Colors.TEXT, shadow(), 1.35F);
+        Fonts.textScaled(label, cursor, y + 2, Colors.TEXT, shadow(), 1.10F);
         if (underline.getValue()) {
-            Render2D.rounded(cursor, y + 17, Math.max(2, Math.round(textWidth(label) * 1.35F)), 2, 1, Colors.accent());
+            Render2D.rounded(cursor, y + 18, Math.max(2, Math.round(textWidth(label) * 1.10F)), 2, 1, Colors.accent());
         }
     }
 

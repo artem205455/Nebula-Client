@@ -7,7 +7,7 @@ import com.nebula.client.rendering.Render2D;
 /** Shared text-only HUD typography: quiet label, blue divider, readable value. */
 public final class HudText {
 
-    private static final float SCALE = 1.25F;
+    private static final float SCALE = 1.0F;
     private static final int GAP = 7;
 
     private HudText() {
