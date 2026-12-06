@@ -30,9 +30,9 @@ public final class KeystrokesModule extends HudModule {
     private final Setting.Bool wasd =
             add(new Setting.Bool("wasd", "Movement keys", true));
     private final Setting.Num size =
-            add(new Setting.Num("size", "Key size", 16.0D, 12.0D, 22.0D, 1.0D));
+            add(new Setting.Num("size", "Key size", 20.0D, 16.0D, 28.0D, 1.0D));
     private final Setting.Num spacing =
-            add(new Setting.Num("spacing", "Spacing", 2.0D, 1.0D, 6.0D, 1.0D));
+            add(new Setting.Num("spacing", "Spacing", 4.0D, 2.0D, 8.0D, 1.0D));
     private final Setting.Bool mouse =
             add(new Setting.Bool("mouse", "Mouse buttons", true));
     private final Setting.Bool cps =
@@ -43,7 +43,7 @@ public final class KeystrokesModule extends HudModule {
     private final float[] pressed = new float[KEYS];
 
     public KeystrokesModule() {
-        super("keystrokes", "Keystrokes", "Movement keys and mouse buttons, live.", 8, 126);
+        super("keystrokes", "Keystrokes", "Movement keys and mouse buttons, live.", 16, 202);
     }
 
     private int cell() {
@@ -67,7 +67,7 @@ public final class KeystrokesModule extends HudModule {
     @Override
     public int getWidth() {
         int keysWidth = (cell() * 3) + (gap() * 2);
-        return cps.getValue() ? Math.max(keysWidth, Fonts.width(cpsText())) : keysWidth;
+        return cps.getValue() ? Math.max(keysWidth, Fonts.widthScaled(cpsText(), 1.15F)) : keysWidth;
     }
 
     @Override
@@ -111,7 +111,7 @@ public final class KeystrokesModule extends HudModule {
         }
 
         if (cps.getValue()) {
-            Fonts.text(cpsText(), x, y + getHeight() - 9, Colors.DIM, shadow());
+            Fonts.textScaled(cpsText(), x, y + getHeight() - 12, Colors.DIM, shadow(), 1.15F);
         }
     }
 
@@ -134,11 +134,12 @@ public final class KeystrokesModule extends HudModule {
             pressed[index] = down ? 1.0F : 0.0F;
             amount = pressed[index];
         }
-        Render2D.rect(x, y, width, cell, Colors.mix(Colors.SURFACE, Colors.accent(), amount));
+        Render2D.rounded(x, y, width, cell, 4,
+                Colors.mix(Colors.SURFACE, Colors.accent(), amount));
         Render2D.outline(x, y, width, cell,
                 Colors.mix(Colors.LINE, Colors.accentSoft(), amount));
-        Fonts.centered(label, x + (width / 2), y + ((cell - 8) / 2),
-                Colors.mix(Colors.DIM, 0xFFFFFFFF, amount), false);
+        Fonts.centeredScaled(label, x + (width / 2), y + ((cell - 10) / 2),
+                Colors.mix(Colors.DIM, 0xFFFFFFFF, amount), false, 1.15F);
     }
 
     private boolean isDown(Minecraft mc, KeyBinding binding) {
