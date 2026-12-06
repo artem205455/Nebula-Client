@@ -82,15 +82,15 @@ public final class NebulaSansFont {
             return;
         }
         buildMetrics();
-        ensureTexture();
 
-        // This renderer is called between vanilla GUI and HUD components.
-        // Preserve the caller's fixed-function state so a font draw cannot leave
-        // blending, texture state, or the current colour changed for the next UI.
+        // Capture the caller's state BEFORE lazy texture creation. The old order
+        // captured the font atlas itself, then rebound it after restoring GL,
+        // leaving the atlas active for whatever Minecraft rendered next.
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
                 | GL11.GL_TEXTURE_BIT | GL11.GL_CURRENT_BIT);
         try {
+            ensureTexture();
             Minecraft.getMinecraft().getTextureManager().bindTexture(textureLocation);
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glEnable(GL11.GL_BLEND);
