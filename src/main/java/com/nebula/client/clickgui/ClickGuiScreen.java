@@ -61,8 +61,8 @@ public final class ClickGuiScreen extends UiScreen {
     private float uiScale = 1.0F;
     private float fontScale = 1.5F;
 
-    private static final String[] TABS = {"MODULES", "VISUALS", "PROFILES", "SETTINGS"};
-    private static final String[] TAB_ICONS = {"modules", "visual", "bookmark", "gear"};
+    private static final String[] TABS = {"MODULES", "SETTINGS", "VISUALS", "PROFILES"};
+    private static final String[] TAB_ICONS = {"modules", "gear", "visual", "bookmark"};
     private static final Category[] CATEGORIES = Category.values();
 
     private final TextField search = new TextField().placeholder("Search modules...");
@@ -995,15 +995,15 @@ public final class ClickGuiScreen extends UiScreen {
                 continue;
             }
             activeTab = i;
-            if (i == 2) {
-                minecraft().displayGuiScreen(new ProfilesScreen(this));
-            } else if (i == 3) {
+            if (i == 1) {
                 minecraft().displayGuiScreen(new SettingsScreen(this));
+            } else if (i == 3) {
+                minecraft().displayGuiScreen(new ProfilesScreen(this));
             } else {
                 settingsFor = null;
                 settingsScroll = 0.0F;
                 visible = null;
-                selected = i == 1 ? Category.VISUAL : null;
+                selected = i == 2 ? Category.VISUAL : null;
                 page = 0;
             }
             return true;
