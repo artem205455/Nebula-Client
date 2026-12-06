@@ -66,15 +66,20 @@ public abstract class Setting {
     /** One short value, for the right-hand side of a ClickGUI row. */
     public abstract String displayValue();
 
+    /** Restore the value declared by this setting's constructor. */
+    public abstract void reset();
+
     /* ------------------------------------------------------------------ */
 
     /** A switch. */
     public static final class Bool extends Setting {
 
+        private final boolean defaultValue;
         private boolean value;
 
         public Bool(String id, String label, boolean value) {
             super(id, label);
+            this.defaultValue = value;
             this.value = value;
         }
 
@@ -113,6 +118,11 @@ public abstract class Setting {
         public String displayValue() {
             return value ? "On" : "Off";
         }
+
+        @Override
+        public void reset() {
+            setValue(defaultValue);
+        }
     }
 
     /* ------------------------------------------------------------------ */
@@ -123,6 +133,7 @@ public abstract class Setting {
         private final double min;
         private final double max;
         private final double step;
+        private final double defaultValue;
         private double value;
 
         public Num(String id, String label, double value, double min, double max, double step) {
@@ -130,7 +141,8 @@ public abstract class Setting {
             this.min = min;
             this.max = max;
             this.step = step <= 0.0D ? 0.01D : step;
-            this.value = quantise(value);
+            this.defaultValue = quantise(value);
+            this.value = defaultValue;
         }
 
         public double getValue() {
@@ -204,6 +216,11 @@ public abstract class Setting {
             }
             return String.format(Locale.ROOT, "%.1f", value);
         }
+
+        @Override
+        public void reset() {
+            setValue(defaultValue);
+        }
     }
 
     /* ------------------------------------------------------------------ */
@@ -212,6 +229,7 @@ public abstract class Setting {
     public static final class Option extends Setting {
 
         private final String[] values;
+        private final int defaultIndex;
         private int index;
 
         public Option(String id, String label, String[] values) {
@@ -221,7 +239,8 @@ public abstract class Setting {
         public Option(String id, String label, String[] values, int index) {
             super(id, label);
             this.values = values.clone();
-            this.index = index < 0 || index >= values.length ? 0 : index;
+            this.defaultIndex = index < 0 || index >= values.length ? 0 : index;
+            this.index = defaultIndex;
         }
 
         public String getValue() {
@@ -272,6 +291,11 @@ public abstract class Setting {
         public String displayValue() {
             return values[index];
         }
+
+        @Override
+        public void reset() {
+            setIndex(defaultIndex);
+        }
     }
 
     /* ------------------------------------------------------------------ */
@@ -281,11 +305,13 @@ public abstract class Setting {
 
         private static final int MAX = 24;
 
+        private final String defaultValue;
         private String value;
 
         public Text(String id, String label, String value) {
             super(id, label);
-            this.value = value == null ? "" : value;
+            this.defaultValue = value == null ? "" : value;
+            this.value = defaultValue;
         }
 
         public String getValue() {
@@ -324,6 +350,11 @@ public abstract class Setting {
         public String displayValue() {
             return value.isEmpty() ? "..." : value;
         }
+
+        @Override
+        public void reset() {
+            setValue(defaultValue);
+        }
     }
 
     /* ------------------------------------------------------------------ */
@@ -337,10 +368,12 @@ public abstract class Setting {
      */
     public static class Key extends Setting {
 
+        private final int defaultKey;
         private int key;
 
         public Key(String id, String label, int key) {
             super(id, label);
+            this.defaultKey = key;
             this.key = key;
         }
 
@@ -376,6 +409,11 @@ public abstract class Setting {
             }
             String name = Keyboard.getKeyName(key);
             return name == null || name.isEmpty() ? "Key " + key : name;
+        }
+
+        @Override
+        public void reset() {
+            setKey(defaultKey);
         }
     }
 }
