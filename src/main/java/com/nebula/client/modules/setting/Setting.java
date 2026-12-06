@@ -368,7 +368,7 @@ public abstract class Setting {
      */
     public static class Key extends Setting {
 
-        private final int defaultKey;
+        private int defaultKey;
         private int key;
 
         public Key(String id, String label, int key) {
@@ -379,6 +379,11 @@ public abstract class Setting {
 
         public int getKey() {
             return key;
+        }
+
+        /** Updates the reset target when a module declares its built-in key. */
+        public void setDefaultKey(int defaultKey) {
+            this.defaultKey = defaultKey;
         }
 
         public void setKey(int key) {
