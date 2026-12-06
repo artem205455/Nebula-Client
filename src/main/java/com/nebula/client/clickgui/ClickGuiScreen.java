@@ -160,22 +160,27 @@ public final class ClickGuiScreen extends UiScreen {
         scaleY = panelH / (float) DESIGN_HEIGHT;
         // Keep the type proportional to the actual GUI-space viewport. A fixed
         // 1.05x minimum made the labels overpower cards at high GUI Scale.
-        fontScale = Math.max(0.72F, Math.min(1.18F,
+        // All geometry is authored in reference-screen pixels and then mapped
+        // into ScaledResolution coordinates. The font atlas is also measured in
+        // GUI units, so it must follow that same transform instead of keeping a
+        // 1x minimum. That old floor was the source of oversized, overlapping
+        // labels when Minecraft GUI Scale was 2 or higher.
+        fontScale = Math.max(0.28F, Math.min(1.18F,
                 Math.min(scaleX, scaleY) * 1.08F));
 
         HEADER = Math.round(100.0F * scaleY);
         FOOTER = Math.round(68.0F * scaleY);
-        PAD = Math.max(10, Math.round(18.0F * scaleX));
-        RAIL_WIDTH = Math.max(126, Math.round(280.0F * scaleX));
-        NAV_ROW = Math.max(28, Math.round(46.0F * scaleY));
-        CARD_GAP = Math.max(6, Math.round(14.0F * scaleX));
-        CARD_HEIGHT = Math.max(76, Math.round(116.0F * scaleY));
-        RADIUS = Math.max(4, Math.round(9.0F * Math.min(scaleX, scaleY)));
+        PAD = Math.max(5, Math.round(18.0F * scaleX));
+        RAIL_WIDTH = Math.max(70, Math.round(280.0F * scaleX));
+        NAV_ROW = Math.max(14, Math.round(46.0F * scaleY));
+        CARD_GAP = Math.max(3, Math.round(14.0F * scaleX));
+        CARD_HEIGHT = Math.max(42, Math.round(116.0F * scaleY));
+        RADIUS = Math.max(2, Math.round(9.0F * Math.min(scaleX, scaleY)));
         settingRowHeight = Math.round(SettingsList.ROW_HEIGHT * fontScale);
 
         tabY = panelY + (HEADER / 2) - Math.round(8.0F * scaleY);
 
-        int closeSize = Math.max(24, Math.round(34.0F * scaleX));
+        int closeSize = Math.max(12, Math.round(34.0F * scaleX));
         int closeX = panelX + panelW - PAD - closeSize;
         int searchGap = Math.max(8, Math.round(14.0F * scaleX));
         searchW = Math.min(Math.round(280.0F * scaleX),
@@ -187,7 +192,7 @@ public final class ClickGuiScreen extends UiScreen {
         // Header layout is measured from its real content bounds. The old
         // fixed 205-design-pixel tab offset and undersized tab widths let the
         // labels run into the next tab and the search field at common GUI sizes.
-        int logoSize = Math.max(28, Math.round(52.0F * scaleY));
+        int logoSize = Math.max(14, Math.round(52.0F * scaleY));
         int brandX = panelX + PAD + logoSize + Math.round(16.0F * scaleX);
         int brandRight = brandX + Math.max(Fonts.widthScaled("Nebula", fontScale),
                 Fonts.widthScaled("CLIENT", Math.max(1.0F, fontScale * 0.78F)));
@@ -271,7 +276,7 @@ public final class ClickGuiScreen extends UiScreen {
     }
 
     private int columns() {
-        if (contentW() >= Math.max(700, Math.round(850.0F * scaleX))) {
+        if (contentW() >= Math.max(480, Math.round(850.0F * scaleX))) {
             return 3;
         }
         return contentW() >= 320 ? 2 : 1;
@@ -516,7 +521,7 @@ public final class ClickGuiScreen extends UiScreen {
                         Colors.SURFACE_HOVER);
             }
             int colour = active ? 0xFFFFFFFF : (over ? Colors.accentSoft() : Colors.DIM);
-            int iconSize = Math.max(12, Math.round(16.0F * scaleX));
+            int iconSize = Math.max(7, Math.round(16.0F * scaleX));
             if (tabsIconsOnly) {
                 int iconX = x + (tabWidth[i] - iconSize) / 2;
                 Glyphs.draw(TAB_ICONS[i], iconX, y + Math.round(1.0F * scaleY),
@@ -529,7 +534,7 @@ public final class ClickGuiScreen extends UiScreen {
             }
         }
 
-        int closeSize = Math.max(24, Math.round(34.0F * scaleX));
+        int closeSize = Math.max(12, Math.round(34.0F * scaleX));
         int closeX = panelX + panelW - PAD - closeSize;
         int closeY = panelY + (HEADER - closeSize) / 2;
         boolean closeOver = mouseX >= closeX && mouseX <= closeX + closeSize
@@ -630,7 +635,7 @@ public final class ClickGuiScreen extends UiScreen {
                     Math.round(0xC0 * card.enabled * card.appear)));
         }
 
-        int iconSize = Math.max(22, Math.round(34 * scaleX));
+        int iconSize = Math.max(11, Math.round(34 * scaleX));
         Glyphs.draw(glyph(card.module), card.x + Math.round(20 * scaleX),
                 card.y + Math.round(26 * scaleY), iconSize,
                 Colors.alpha(Colors.mix(Colors.DIM, Colors.accentSoft(), card.enabled), opacity));
@@ -652,7 +657,7 @@ public final class ClickGuiScreen extends UiScreen {
         int switchY = card.y + Math.round(16 * scaleY);
         drawSwitch(switchX, switchY, switchWidth, switchHeight, card.enabled, opacity);
 
-        int gearSize = Math.max(15, Math.round(20 * scaleX));
+        int gearSize = Math.max(8, Math.round(20 * scaleX));
         int actionY = card.y + card.height - gearSize - Math.round(6 * scaleY);
         int gearX = card.x + card.width - Math.round(54 * scaleX);
         int starX = card.x + card.width - Math.round(28 * scaleX);
