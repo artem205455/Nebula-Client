@@ -64,6 +64,20 @@ public final class ClickGuiScreen extends UiScreen {
     private final int[] tabX = new int[TABS.length];
     private final int[] tabWidth = new int[TABS.length];
 
+    // Layout objects are reused until an actual input or geometry change.
+    private int railLayoutY = Integer.MIN_VALUE;
+    private Module settingsLayoutModule;
+    private int settingsLayoutY = Integer.MIN_VALUE;
+    private int settingsLayoutCount = -1;
+    private List<Module> cardLayoutModules;
+    private int cardLayoutX = Integer.MIN_VALUE;
+    private int cardLayoutY = Integer.MIN_VALUE;
+    private int cardLayoutWidth = -1;
+    private int cardLayoutHeight = -1;
+    private int cardLayoutColumns = -1;
+    private int cardLayoutRows = -1;
+    private int cardLayoutPage = -1;
+
     /**
      * The modules the current rail and search select, rebuilt once per frame.
      *
@@ -204,25 +218,46 @@ public final class ClickGuiScreen extends UiScreen {
     }
 
     private void layoutCards() {
-        cards.clear();
-        visible = null;
         List<Module> matching = matching();
-        int per = perPage();
+        int currentX = contentX();
+        int currentY = contentY();
+        int currentWidth = contentW();
+        int currentHeight = contentH();
+        int currentColumns = columns();
+        int currentRows = rows();
         page = Math.max(0, Math.min(pageCount() - 1, page));
+
+        if (cardLayoutModules == matching && cardLayoutX == currentX
+                && cardLayoutY == currentY && cardLayoutWidth == currentWidth
+                && cardLayoutHeight == currentHeight && cardLayoutColumns == currentColumns
+                && cardLayoutRows == currentRows && cardLayoutPage == page) {
+            return;
+        }
+
+        cards.clear();
+        int per = currentColumns * currentRows;
         int start = page * per;
-        int cardW = (contentW() - ((columns() - 1) * CARD_GAP)) / columns();
+        int cardW = (currentWidth - ((currentColumns - 1) * CARD_GAP)) / currentColumns;
         // The description spans the card under the title row, so it wraps at
         // the card's own width, not at the switch's.
         int reach = Math.max(24, cardW - 27);
         for (int index = start; index < matching.size() && index < start + per; index++) {
             int slot = index - start;
-            int column = slot % columns();
-            int row = slot / columns();
-            int x = contentX() + (column * (cardW + CARD_GAP));
-            int y = contentY() + (row * (CARD_HEIGHT + CARD_GAP));
+            int column = slot % currentColumns;
+            int row = slot / currentColumns;
+            int x = currentX + (column * (cardW + CARD_GAP));
+            int y = currentY + (row * (CARD_HEIGHT + CARD_GAP));
             cards.add(new Card(matching.get(index), describe(matching.get(index), reach),
                     x, y, cardW, CARD_HEIGHT));
         }
+        cardLayoutModules = matching;
+        cardLayoutX = currentX;
+        cardLayoutY = currentY;
+        cardLayoutWidth = currentWidth;
+        cardLayoutHeight = currentHeight;
+        cardLayoutColumns = currentColumns;
+        cardLayoutRows = currentRows;
+        cardLayoutPage = page;
     }
 
     /** Two lines of a description, at the width the card draws them, kept by width. */
@@ -279,23 +314,37 @@ public final class ClickGuiScreen extends UiScreen {
     }
 
     private void layoutRail() {
-        rail.clear();
         int y = contentY();
+        if (railLayoutY == y && rail.size() == Category.values().length + 1) {
+            return;
+        }
+        rail.clear();
         rail.add(new Nav(null, y));
         y += NAV_ROW + 4;
         for (Category category : Category.values()) {
             rail.add(new Nav(category, y));
             y += NAV_ROW;
         }
+        railLayoutY = contentY();
     }
 
     private void layoutSettings() {
-        settingRows.clear();
         if (settingsFor == null) {
+            if (!settingRows.isEmpty()) {
+                settingRows.clear();
+            }
+            settingsLayoutModule = null;
+            settingsLayoutY = Integer.MIN_VALUE;
+            settingsLayoutCount = -1;
             return;
         }
         int y = contentY() + 12;
         List<Setting> settings = settingsFor.getSettings();
+        if (settingsLayoutModule == settingsFor && settingsLayoutY == y
+                && settingsLayoutCount == settings.size()) {
+            return;
+        }
+        settingRows.clear();
         for (int i = 0; i < settings.size(); i++) {
             settingRows.add(new Row(settings.get(i), y));
             y += SETTING_ROW;
@@ -307,6 +356,9 @@ public final class ClickGuiScreen extends UiScreen {
         if (settingsFor.showsKeyInSettings()) {
             settingRows.add(new Row(settingsFor.keyRow(), y + 4));
         }
+        settingsLayoutModule = settingsFor;
+        settingsLayoutY = y;
+        settingsLayoutCount = settings.size();
     }
 
     /* ------------------------------------------------------------------ */
