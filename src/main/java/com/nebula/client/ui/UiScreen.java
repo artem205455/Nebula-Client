@@ -56,7 +56,7 @@ public abstract class UiScreen extends GuiScreen {
 
     /** Advances the screen fade and returns the frame delta to pass down. */
     protected float frameDelta() {
-        float dt = Animations.frameDelta();
+        float dt = Animations.screenDelta();
         float speed = 1.0F / Animations.FADE;
         fade = Animations.approach(fade, 1.0F, speed, dt);
         return dt;

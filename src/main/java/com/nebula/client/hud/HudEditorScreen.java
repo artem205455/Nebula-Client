@@ -80,7 +80,7 @@ public final class HudEditorScreen extends GuiScreen {
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         float dt = Client.get().config().interfaceSettings().isAnimating()
-                ? Animations.frameDelta() : 1.0F;
+                ? Animations.screenDelta() : 1.0F;
         fade = Animations.approach(fade, closing ? 0.0F : 1.0F,
                 1.0F / Animations.FADE, dt);
         if (closing && fade <= 0.01F) {

@@ -74,7 +74,11 @@ public final class TextField {
 
         boolean empty = value.length() == 0;
         String text = empty ? placeholder : value.toString();
-        String visible = Fonts.truncate(text, textWidth);
+        // While typing, the end of the text is what matters: show the tail
+        // (with a leading ellipsis) instead of pinning the start and hiding
+        // every new character past the field's edge.
+        String visible = active && !empty && Fonts.width(text) > textWidth
+                ? tail(text, textWidth) : Fonts.truncate(text, textWidth);
         int textY = y + Math.max(0, (fieldHeight - 18) / 2);
         Fonts.text(visible, x + 6, textY, empty ? Colors.DIM : Colors.TEXT, false);
 
@@ -83,5 +87,19 @@ public final class TextField {
             int caretX = x + 6 + Fonts.width(value.toString());
             Render2D.rect(caretX + 1, textY + 3, 1, 10, Colors.accent());
         }
+    }
+
+    /** The suffix of {@code text} that fits {@code textWidth}, led by an ellipsis. */
+    private static String tail(String text, int textWidth) {
+        String ellipsis = "...";
+        int from = text.length();
+        while (from > 0
+                && Fonts.width(ellipsis + text.substring(from - 1)) <= textWidth) {
+            from--;
+        }
+        if (from == text.length()) {
+            from = Math.max(0, text.length() - 1);
+        }
+        return ellipsis + text.substring(from);
     }
 }

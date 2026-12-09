@@ -179,8 +179,13 @@ public final class Fonts {
 
     /** Fits text into a width, with an ellipsis: a long path must not spill out of a panel. */
     public static String truncate(String text, int maxWidth) {
-        if (text == null || maxWidth <= 0) {
-            return text;
+        if (text == null) {
+            return null;
+        }
+        if (maxWidth <= 0) {
+            // An empty budget cannot hold the text: returning the whole string
+            // here is what let a title spill past its switch on a narrow card.
+            return "";
         }
         String key = Integer.toString(maxWidth) + '\u0000' + text;
         String cached = truncated.get(key);

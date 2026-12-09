@@ -15,6 +15,19 @@ public final class Animations {
     private static long lastSample = System.nanoTime();
     private static float frame;
 
+    /**
+     * The overlay frame counter and the last sample a screen drew at. The
+     * overlay event that feeds {@link #frame} does not fire while no world is
+     * loaded (the main menu, and a ClickGUI opened from it), so a screen that
+     * only read {@link #frameDelta} saw a frozen step there and its fades and
+     * card appearances never advanced. {@link #screenDelta} falls back to its
+     * own per-draw sample whenever the overlay has not produced a new frame
+     * since the screen last drew, which is exactly the no-world case.
+     */
+    private static long overlayFrames;
+    private static long lastScreenOverlayFrame = -1L;
+    private static long lastScreenSample = lastSample;
+
     private Animations() {
     }
 
@@ -25,11 +38,31 @@ public final class Animations {
      */
     public static void frame() {
         frame = delta();
+        overlayFrames++;
     }
 
     /** The step of the frame the HUD is drawing. */
     public static float frameDelta() {
         return frame;
+    }
+
+    /**
+     * The step for a screen that is drawing now. While a world is loaded this
+     * is the shared overlay step; where the overlay event never fires (the
+     * main menu and anything opened from it) it is the time since this
+     * screen's previous draw, sampled here so fades still advance on the
+     * monotonic clock instead of freezing at the last in-world value.
+     */
+    public static float screenDelta() {
+        long now = System.nanoTime();
+        if (overlayFrames != lastScreenOverlayFrame) {
+            lastScreenOverlayFrame = overlayFrames;
+            lastScreenSample = now;
+            return frame;
+        }
+        float dt = secondsBetween(now, lastScreenSample);
+        lastScreenSample = now;
+        return dt;
     }
 
     /** Seconds since the previous call, clamped so a stall does not jump an animation. */
