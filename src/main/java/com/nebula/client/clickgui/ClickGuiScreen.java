@@ -1209,6 +1209,11 @@ public final class ClickGuiScreen extends UiScreen {
         }
         commitText();
         int offset = (int) settingsScroll;
+        // Rows are drawn through a scissor, so a click outside the viewport
+        // must not land on the clipped-off part of a scrolled row.
+        if (mouseY < contentY() || mouseY > contentY() + contentH()) {
+            return false;
+        }
         for (int i = 0; i < settingRows.size(); i++) {
             Row row = settingRows.get(i);
             int y = row.y - offset;
