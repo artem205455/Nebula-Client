@@ -187,13 +187,11 @@ public final class ClickGuiScreen extends UiScreen {
 
         tabY = panelY + (HEADER / 2) - Math.round(8.0F * uiScale);
 
-        int closeSize = Math.max(12, Math.round(34.0F * uiScale));
-        int closeX = panelX + panelW - PAD - closeSize;
         int searchGap = Math.max(8, Math.round(14.0F * uiScale));
         searchW = Math.min(Math.round(280.0F * uiScale),
                 Math.max(Math.round(104.0F * uiScale), panelW / 4));
         searchW = Math.min(searchW, Math.max(1, panelW / 3));
-        searchX = closeX - searchGap - searchW;
+        searchX = closeX() - searchGap - searchW;
         searchY = panelY + (HEADER / 2) - Math.round(18.0F * uiScale);
 
         // Header layout is measured from its real content bounds. The old
@@ -219,7 +217,7 @@ public final class ClickGuiScreen extends UiScreen {
             int compactSearch = Math.max(Math.round(84.0F * uiScale), panelW / 8);
             if (searchW > compactSearch) {
                 searchW = compactSearch;
-                searchX = closeX - searchGap - searchW;
+                searchX = closeX() - searchGap - searchW;
                 tabEnd = searchX - Math.max(8, Math.round(12.0F * uiScale));
                 available = Math.max(0, tabEnd - tabStart);
             }
@@ -527,7 +525,7 @@ public final class ClickGuiScreen extends UiScreen {
     }
 
     private void drawHeader(int mouseX, int mouseY) {
-        int logoSize = Math.max(14, Math.round(52.0F * uiScale));
+        int logoSize = Math.max(6, Math.round(52.0F * uiScale));
         BrandMark.draw(panelX + PAD, panelY + (HEADER - logoSize) / 2, logoSize);
         int brandX = panelX + PAD + logoSize + Math.round(16.0F * uiScale);
         Fonts.textScaled("Nebula", brandX, panelY + (HEADER / 2) - Math.round(15.0F * uiScale),
