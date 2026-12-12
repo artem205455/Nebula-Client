@@ -67,7 +67,10 @@ public final class KeystrokesModule extends HudModule {
     @Override
     public int getWidth() {
         int keysWidth = rows() > 0 ? (cell() * 3) + (gap() * 2) : 0;
-        int cpsWidth = cps.getValue() ? Fonts.widthScaled(cpsText(), 1.0F) : 0;
+        // Reserve a stable two-digit CPS width. A changing counter must not
+        // resize the HUD element and trigger layout movement every second.
+        String measuredCps = cpsMode.getIndex() == 1 ? "CPS 99" : "LMB 99  RMB 99";
+        int cpsWidth = cps.getValue() ? Fonts.widthScaled(measuredCps, 1.0F) : 0;
         return Math.max(keysWidth, cpsWidth);
     }
 
