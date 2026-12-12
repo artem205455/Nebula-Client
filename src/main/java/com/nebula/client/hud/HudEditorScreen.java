@@ -334,13 +334,14 @@ public final class HudEditorScreen extends GuiScreen {
             Fonts.textScaled("DRAG  MOVE     CORNER  RESIZE     ARROWS  PRECISE POSITION",
                     RAIL_X, height - 48, Colors.DIM, false, 1.0F);
         }
+        int buttonWidth = buttonWidth();
         int total = buttonTotal();
         int x = width - total - 14;
         int y = height - BUTTON_HEIGHT - 12;
         button("RESET", x, y, mouseX, mouseY, false);
-        button("SCALE", x + BUTTON_WIDTH + BUTTON_GAP, y, mouseX, mouseY, false);
-        button("DEFAULTS", x + ((BUTTON_WIDTH + BUTTON_GAP) * 2), y, mouseX, mouseY, false);
-        button("DONE", x + ((BUTTON_WIDTH + BUTTON_GAP) * 3), y, mouseX, mouseY, true);
+        button("SCALE", x + buttonWidth + BUTTON_GAP, y, mouseX, mouseY, false);
+        button("DEFAULTS", x + ((buttonWidth + BUTTON_GAP) * 2), y, mouseX, mouseY, false);
+        button("DONE", x + ((buttonWidth + BUTTON_GAP) * 3), y, mouseX, mouseY, true);
     }
 
     private void button(String label, int x, int y, int mouseX, int mouseY, boolean primary) {
