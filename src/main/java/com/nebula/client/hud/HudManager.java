@@ -7,7 +7,10 @@ import com.nebula.client.modules.HudModule;
 import com.nebula.client.rendering.Animations;
 import com.nebula.client.rendering.Colors;
 import com.nebula.client.rendering.Render2D;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 import org.lwjgl.opengl.GL11;
@@ -26,11 +29,13 @@ public final class HudManager {
 
     /** The installer's 4–6 px inset, in HUD units. */
     private static final int PADDING = 2;
+    private static final int COLLISION_GAP = 4;
 
     private final Minecraft mc = Minecraft.getMinecraft();
     private int lastViewportWidth = -1;
     private int lastViewportHeight = -1;
     private float lastInterfaceScale = -1.0F;
+    private long lastLayoutSignature = Long.MIN_VALUE;
 
     public HudManager() {
         Client.get().events().subscribe(Render2DEvent.class, this::onRender);
@@ -118,9 +123,15 @@ public final class HudManager {
         for (int i = 0; i < elements.size(); i++) {
             clamp(elements.get(i));
         }
+        // The editor deliberately permits temporary overlap while the player
+        // drags elements. The live HUD resolves it after the editor closes.
+        lastLayoutSignature = Long.MIN_VALUE;
         lastViewportWidth = viewportWidth;
         lastViewportHeight = viewportHeight;
         lastInterfaceScale = scale;
+        if (!(mc.currentScreen instanceof HudEditorScreen)) {
+            resolveOverlapsIfNeeded(elements, viewportWidth, viewportHeight);
+        }
     }
 
     /** Keeps an element, at its own scale, inside the screen, in HUD units. */
@@ -132,6 +143,130 @@ public final class HudManager {
         int viewportHeight = (int) (Render2D.scaledHeight() / scale);
         module.setX(HudPlacement.clampOrigin(module.getX(), width, viewportWidth, PADDING));
         module.setY(HudPlacement.clampOrigin(module.getY(), height, viewportHeight, PADDING));
+    }
+
+    private void resolveOverlapsIfNeeded(List<HudModule> elements,
+            int viewportWidth, int viewportHeight) {
+        long signature = layoutSignature(elements, viewportWidth, viewportHeight);
+        if (signature == lastLayoutSignature) {
+            return;
+        }
+        List<HudModule> placed = new ArrayList<HudModule>();
+        for (int i = 0; i < elements.size(); i++) {
+            HudModule module = elements.get(i);
+            if (!module.isEnabled()) {
+                continue;
+            }
+            clamp(module);
+            if (overlapsAny(module, placed)) {
+                int[] position = nearestFreePosition(module, placed, viewportWidth, viewportHeight);
+                if (position != null) {
+                    module.setX(position[0]);
+                    module.setY(position[1]);
+                }
+            }
+            placed.add(module);
+        }
+        lastLayoutSignature = layoutSignature(elements, viewportWidth, viewportHeight);
+    }
+
+    private long layoutSignature(List<HudModule> elements, int viewportWidth, int viewportHeight) {
+        long hash = 1469598103934665603L;
+        hash = (hash ^ viewportWidth) * 1099511628211L;
+        hash = (hash ^ viewportHeight) * 1099511628211L;
+        for (int i = 0; i < elements.size(); i++) {
+            HudModule module = elements.get(i);
+            hash = (hash ^ System.identityHashCode(module)) * 1099511628211L;
+            hash = (hash ^ (module.isEnabled() ? 1 : 0)) * 1099511628211L;
+            hash = (hash ^ module.getX()) * 1099511628211L;
+            hash = (hash ^ module.getY()) * 1099511628211L;
+            hash = (hash ^ module.getScaledWidth()) * 1099511628211L;
+            hash = (hash ^ module.getScaledHeight()) * 1099511628211L;
+        }
+        return hash;
+    }
+
+    private boolean overlapsAny(HudModule module, List<HudModule> placed) {
+        for (int i = 0; i < placed.size(); i++) {
+            HudModule other = placed.get(i);
+            if (rectanglesOverlap(module.getX(), module.getY(),
+                    module.getScaledWidth(), module.getScaledHeight(),
+                    other.getX(), other.getY(),
+                    other.getScaledWidth(), other.getScaledHeight())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean rectanglesOverlap(int ax, int ay, int aw, int ah,
+            int bx, int by, int bw, int bh) {
+        return ax - PADDING < bx + bw + PADDING + COLLISION_GAP
+                && ax + aw + PADDING + COLLISION_GAP > bx - PADDING
+                && ay - PADDING < by + bh + PADDING + COLLISION_GAP
+                && ay + ah + PADDING + COLLISION_GAP > by - PADDING;
+    }
+
+    private int[] nearestFreePosition(HudModule module, List<HudModule> placed,
+            int viewportWidth, int viewportHeight) {
+        int elementWidth = module.getScaledWidth();
+        int elementHeight = module.getScaledHeight();
+        int maxX = Math.max(PADDING, viewportWidth - elementWidth - PADDING);
+        int maxY = Math.max(PADDING, viewportHeight - elementHeight - PADDING);
+        Set<Integer> xs = new TreeSet<Integer>();
+        Set<Integer> ys = new TreeSet<Integer>();
+        xs.add(HudPlacement.clampOrigin(module.getX(), elementWidth, viewportWidth, PADDING));
+        ys.add(HudPlacement.clampOrigin(module.getY(), elementHeight, viewportHeight, PADDING));
+        xs.add(PADDING);
+        xs.add(maxX);
+        ys.add(PADDING);
+        ys.add(maxY);
+
+        for (int i = 0; i < placed.size(); i++) {
+            HudModule other = placed.get(i);
+            xs.add(HudPlacement.clampOrigin(other.getX() + other.getScaledWidth()
+                    + (PADDING * 2) + COLLISION_GAP,
+                    elementWidth, viewportWidth, PADDING));
+            xs.add(HudPlacement.clampOrigin(other.getX() - elementWidth
+                    - (PADDING * 2) - COLLISION_GAP,
+                    elementWidth, viewportWidth, PADDING));
+            ys.add(HudPlacement.clampOrigin(other.getY() + other.getScaledHeight()
+                    + (PADDING * 2) + COLLISION_GAP,
+                    elementHeight, viewportHeight, PADDING));
+            ys.add(HudPlacement.clampOrigin(other.getY() - elementHeight
+                    - (PADDING * 2) - COLLISION_GAP,
+                    elementHeight, viewportHeight, PADDING));
+        }
+
+        int bestX = -1;
+        int bestY = -1;
+        long bestDistance = Long.MAX_VALUE;
+        for (Integer candidateX : xs) {
+            for (Integer candidateY : ys) {
+                int x = candidateX.intValue();
+                int y = candidateY.intValue();
+                HudModule probe = module;
+                int oldX = probe.getX();
+                int oldY = probe.getY();
+                probe.setX(x);
+                probe.setY(y);
+                boolean collision = overlapsAny(probe, placed);
+                probe.setX(oldX);
+                probe.setY(oldY);
+                if (collision) {
+                    continue;
+                }
+                long dx = x - oldX;
+                long dy = y - oldY;
+                long distance = (dx * dx) + (dy * dy);
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    bestX = x;
+                    bestY = y;
+                }
+            }
+        }
+        return bestX < 0 ? null : new int[]{bestX, bestY};
     }
 
     public float scale() {
