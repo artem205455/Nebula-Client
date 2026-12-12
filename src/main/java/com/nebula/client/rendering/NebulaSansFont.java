@@ -115,7 +115,7 @@ public final class NebulaSansFont {
                     continue;
                 }
                 Glyph glyph = GLYPHS[index];
-                if (glyph.width > 0) {
+                if (glyph.width > 0 && glyph.height > 0) {
                     // Use the glyph's real raster bounds rather than stretching
                     // the whole atlas cell to one line. Half-texel insets keep
                     // linear filtering from sampling adjacent glyph cells.
