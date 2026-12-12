@@ -10,6 +10,7 @@ import com.nebula.client.rendering.Render2D;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
+import org.lwjgl.opengl.GL11;
 
 /**
  * Draws the HUD elements the player switched on, at the interface scale, in the
@@ -60,35 +61,45 @@ public final class HudManager {
         List<HudModule> elements = Client.get().modules().hud();
         clampAfterViewportChange(elements, scale);
 
-        // Every matrix scope is paired in finally. A module render exception
-        // must not leave the next overlay frame translated or scaled.
-        GlStateManager.pushMatrix();
+        // Protect the overlay's fixed-function state as well as its matrices.
+        // The HUD runs directly after Minecraft's overlay, so one leaked blend,
+        // texture, depth or scissor flag would contaminate unrelated vanilla UI.
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT | GL11.GL_SCISSOR_BIT
+                | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_LIGHTING_BIT | GL11.GL_LINE_BIT);
         try {
-            GlStateManager.scale(scale, scale, 1.0F);
-            for (int i = 0; i < elements.size(); i++) {
-                HudModule module = elements.get(i);
-                if (!module.isEnabled()) {
-                    continue;
-                }
-                float elementScale = module.getScale();
-                GlStateManager.pushMatrix();
-                try {
-                    GlStateManager.translate(module.getX(), module.getY(), 0.0F);
-                    if (elementScale != 1.0F) {
-                        GlStateManager.scale(elementScale, elementScale, 1.0F);
+            // Every matrix scope is paired in finally. A module render exception
+            // must not leave the next overlay frame translated or scaled.
+            GlStateManager.pushMatrix();
+            try {
+                GlStateManager.scale(scale, scale, 1.0F);
+                for (int i = 0; i < elements.size(); i++) {
+                    HudModule module = elements.get(i);
+                    if (!module.isEnabled()) {
+                        continue;
                     }
-                    if (settings.isHudBackground()) {
-                        Render2D.rounded(-PADDING, -PADDING,
-                                module.getWidth() + (PADDING * 2),
-                                module.getHeight() + (PADDING * 2), 3, Colors.SURFACE);
+                    float elementScale = module.getScale();
+                    GlStateManager.pushMatrix();
+                    try {
+                        GlStateManager.translate(module.getX(), module.getY(), 0.0F);
+                        if (elementScale != 1.0F) {
+                            GlStateManager.scale(elementScale, elementScale, 1.0F);
+                        }
+                        if (settings.isHudBackground()) {
+                            Render2D.rounded(-PADDING, -PADDING,
+                                    module.getWidth() + (PADDING * 2),
+                                    module.getHeight() + (PADDING * 2), 3, Colors.SURFACE);
+                        }
+                        module.renderHud(0, 0);
+                    } finally {
+                        GlStateManager.popMatrix();
                     }
-                    module.renderHud(0, 0);
-                } finally {
-                    GlStateManager.popMatrix();
                 }
+            } finally {
+                GlStateManager.popMatrix();
             }
         } finally {
-            GlStateManager.popMatrix();
+            GL11.glPopAttrib();
         }
     }
 
