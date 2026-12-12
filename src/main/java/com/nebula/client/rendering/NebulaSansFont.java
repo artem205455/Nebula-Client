@@ -3,6 +3,8 @@ package com.nebula.client.rendering;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.font.GlyphVector;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import net.minecraft.client.Minecraft;
@@ -114,21 +116,26 @@ public final class NebulaSansFont {
                 }
                 Glyph glyph = GLYPHS[index];
                 if (glyph.width > 0) {
-                    float u0 = (glyph.x + 3.0F) / ATLAS_WIDTH;
-                    float u1 = (glyph.x + glyph.atlasWidth + 5.0F) / ATLAS_WIDTH;
-                    float v0 = (glyph.y + 1.0F) / (float) ATLAS_HEIGHT;
-                    float v1 = (glyph.y + CELL_HEIGHT - 1.0F) / (float) ATLAS_HEIGHT;
-                    float drawWidth = glyph.width + 2.0F;
-                    float drawHeight = HEIGHT;
+                    // Use the glyph's real raster bounds rather than stretching
+                    // the whole atlas cell to one line. Half-texel insets keep
+                    // linear filtering from sampling adjacent glyph cells.
+                    float u0 = (glyph.x + 0.5F) / ATLAS_WIDTH;
+                    float u1 = (glyph.x + glyph.atlasWidth - 0.5F) / ATLAS_WIDTH;
+                    float v0 = (glyph.y + 0.5F) / (float) ATLAS_HEIGHT;
+                    float v1 = (glyph.y + glyph.atlasHeight - 0.5F) / (float) ATLAS_HEIGHT;
+                    float drawX = cursor;
+                    float drawY = y + glyph.offsetY;
+                    float drawWidth = glyph.width;
+                    float drawHeight = glyph.height;
 
                     GL11.glTexCoord2f(u0, v0);
-                    GL11.glVertex2f(cursor, y);
+                    GL11.glVertex2f(drawX, drawY);
                     GL11.glTexCoord2f(u0, v1);
-                    GL11.glVertex2f(cursor, y + drawHeight);
+                    GL11.glVertex2f(drawX, drawY + drawHeight);
                     GL11.glTexCoord2f(u1, v1);
-                    GL11.glVertex2f(cursor + drawWidth, y + drawHeight);
+                    GL11.glVertex2f(drawX + drawWidth, drawY + drawHeight);
                     GL11.glTexCoord2f(u1, v0);
-                    GL11.glVertex2f(cursor + drawWidth, y);
+                    GL11.glVertex2f(drawX + drawWidth, drawY);
                 }
                 cursor += glyph.advance;
             }
@@ -145,7 +152,6 @@ public final class NebulaSansFont {
         if (metricsBuilt) {
             return;
         }
-        metricsBuilt = true;
         atlas = new BufferedImage(ATLAS_WIDTH, ATLAS_HEIGHT, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = atlas.createGraphics();
         graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
@@ -154,9 +160,11 @@ public final class NebulaSansFont {
                 RenderingHints.VALUE_ANTIALIAS_ON);
         graphics.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,
                 RenderingHints.VALUE_FRACTIONALMETRICS_OFF);
-        graphics.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, FONT_SIZE));
+        Font font = new Font(Font.SANS_SERIF, Font.PLAIN, FONT_SIZE);
+        graphics.setFont(font);
         graphics.setColor(java.awt.Color.WHITE);
         metrics = graphics.getFontMetrics();
+        java.awt.font.FontRenderContext context = graphics.getFontRenderContext();
 
         for (int i = 0; i < GLYPHS.length; i++) {
             char character = characterAt(i);
@@ -164,16 +172,26 @@ public final class NebulaSansFont {
             int row = i / COLUMNS;
             int cellX = column * CELL_WIDTH;
             int cellY = row * CELL_HEIGHT;
-            int atlasWidth = Math.min(CELL_WIDTH - 8, Math.max(0, metrics.charWidth(character)));
+            GlyphVector vector = font.createGlyphVector(context, new char[]{character});
+            Rectangle bounds = vector.getPixelBounds(context, 0.0F, 0.0F);
+            int baseline = cellY + metrics.getAscent();
+            int atlasX = cellX + 4 + bounds.x;
+            int atlasY = baseline + bounds.y;
+            int atlasWidth = Math.max(0, bounds.width);
+            int atlasHeight = Math.max(0, bounds.height);
             int width = Math.round(atlasWidth / (float) SUPERSAMPLE);
-            int advance = Math.max(3, width + 2);
-            if (!Character.isWhitespace(character)) {
-                graphics.drawString(String.valueOf(character),
-                        cellX + 4, cellY + metrics.getAscent());
+            int height = Math.round(atlasHeight / (float) SUPERSAMPLE);
+            int offsetY = Math.round((metrics.getAscent() + bounds.y) / (float) SUPERSAMPLE);
+            int advance = Math.max(3,
+                    Math.round(vector.getGlyphMetrics(0).getAdvanceX() / (float) SUPERSAMPLE));
+            if (!Character.isWhitespace(character) && atlasWidth > 0 && atlasHeight > 0) {
+                graphics.drawGlyphVector(vector, cellX + 4, baseline);
             }
-            GLYPHS[i] = new Glyph(cellX, cellY, width, atlasWidth, advance);
+            GLYPHS[i] = new Glyph(atlasX, atlasY, width, height,
+                    atlasWidth, atlasHeight, offsetY, advance);
         }
         graphics.dispose();
+        metricsBuilt = true;
     }
 
     private static void ensureTexture() {
@@ -217,14 +235,21 @@ public final class NebulaSansFont {
         private final int x;
         private final int y;
         private final int width;
+        private final int height;
         private final int atlasWidth;
+        private final int atlasHeight;
+        private final int offsetY;
         private final int advance;
 
-        private Glyph(int x, int y, int width, int atlasWidth, int advance) {
+        private Glyph(int x, int y, int width, int height,
+                int atlasWidth, int atlasHeight, int offsetY, int advance) {
             this.x = x;
             this.y = y;
             this.width = width;
+            this.height = height;
             this.atlasWidth = atlasWidth;
+            this.atlasHeight = atlasHeight;
+            this.offsetY = offsetY;
             this.advance = advance;
         }
     }
