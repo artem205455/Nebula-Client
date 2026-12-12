@@ -26,6 +26,14 @@ public final class HudPlacement {
         return Math.max(inset, Math.min(maximum, coordinate));
     }
 
+    /** Tests two HUD rectangles with an optional minimum separation. */
+    public static boolean overlaps(int ax, int ay, int aw, int ah,
+            int bx, int by, int bw, int bh, int gap) {
+        int separation = Math.max(0, gap);
+        return ax < bx + bw + separation && ax + aw + separation > bx
+                && ay < by + bh + separation && ay + ah + separation > by;
+    }
+
     private static float safeScale(float scale) {
         return Float.isNaN(scale) || Float.isInfinite(scale)
                 ? 1.0F : Math.max(MIN_SCALE, scale);
