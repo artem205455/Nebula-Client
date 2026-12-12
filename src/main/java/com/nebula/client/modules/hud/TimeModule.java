@@ -41,7 +41,13 @@ public final class TimeModule extends HudModule {
 
     @Override
     public int getWidth() {
-        return HudText.width("TIME", text);
+        String widest;
+        if (format.getIndex() == 1) {
+            widest = seconds.getValue() ? "12:59:59 PM" : "12:59 PM";
+        } else {
+            widest = seconds.getValue() ? "23:59:59" : "23:59";
+        }
+        return HudText.width("TIME", widest);
     }
 
     @Override
