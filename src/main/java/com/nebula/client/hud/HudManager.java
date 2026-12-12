@@ -114,23 +114,25 @@ public final class HudManager {
      * doing bounds work for every element on every frame.
      */
     private void clampAfterViewportChange(List<HudModule> elements, float scale) {
-        int viewportWidth = Render2D.scaledWidth();
-        int viewportHeight = Render2D.scaledHeight();
-        if (viewportWidth == lastViewportWidth && viewportHeight == lastViewportHeight
-                && Float.compare(scale, lastInterfaceScale) == 0) {
-            return;
-        }
-        for (int i = 0; i < elements.size(); i++) {
-            clamp(elements.get(i));
+        int screenWidth = Render2D.scaledWidth();
+        int screenHeight = Render2D.scaledHeight();
+        boolean viewportChanged = screenWidth != lastViewportWidth
+                || screenHeight != lastViewportHeight
+                || Float.compare(scale, lastInterfaceScale) != 0;
+        if (viewportChanged) {
+            for (int i = 0; i < elements.size(); i++) {
+                clamp(elements.get(i));
+            }
+            lastLayoutSignature = Long.MIN_VALUE;
+            lastViewportWidth = screenWidth;
+            lastViewportHeight = screenHeight;
+            lastInterfaceScale = scale;
         }
         // The editor deliberately permits temporary overlap while the player
         // drags elements. The live HUD resolves it after the editor closes.
-        lastLayoutSignature = Long.MIN_VALUE;
-        lastViewportWidth = viewportWidth;
-        lastViewportHeight = viewportHeight;
-        lastInterfaceScale = scale;
         if (!(mc.currentScreen instanceof HudEditorScreen)) {
-            resolveOverlapsIfNeeded(elements, viewportWidth, viewportHeight);
+            resolveOverlapsIfNeeded(elements,
+                    (int) (screenWidth / scale), (int) (screenHeight / scale));
         }
     }
 
@@ -245,19 +247,21 @@ public final class HudManager {
             for (Integer candidateY : ys) {
                 int x = candidateX.intValue();
                 int y = candidateY.intValue();
-                HudModule probe = module;
-                int oldX = probe.getX();
-                int oldY = probe.getY();
-                probe.setX(x);
-                probe.setY(y);
-                boolean collision = overlapsAny(probe, placed);
-                probe.setX(oldX);
-                probe.setY(oldY);
+                boolean collision = false;
+                for (int i = 0; i < placed.size(); i++) {
+                    HudModule other = placed.get(i);
+                    if (rectanglesOverlap(x, y, elementWidth, elementHeight,
+                            other.getX(), other.getY(),
+                            other.getScaledWidth(), other.getScaledHeight())) {
+                        collision = true;
+                        break;
+                    }
+                }
                 if (collision) {
                     continue;
                 }
-                long dx = x - oldX;
-                long dy = y - oldY;
+                long dx = x - module.getX();
+                long dy = y - module.getY();
                 long distance = (dx * dx) + (dy * dy);
                 if (distance < bestDistance) {
                     bestDistance = distance;
