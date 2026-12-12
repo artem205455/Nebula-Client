@@ -66,14 +66,19 @@ public final class KeystrokesModule extends HudModule {
 
     @Override
     public int getWidth() {
-        int keysWidth = (cell() * 3) + (gap() * 2);
-        return cps.getValue() ? Math.max(keysWidth, Fonts.widthScaled(cpsText(), 1.0F)) : keysWidth;
+        int keysWidth = rows() > 0 ? (cell() * 3) + (gap() * 2) : 0;
+        int cpsWidth = cps.getValue() ? Fonts.widthScaled(cpsText(), 1.0F) : 0;
+        return Math.max(keysWidth, cpsWidth);
     }
 
     @Override
     public int getHeight() {
-        int keys = Math.max(0, (rows() * rowHeight()) - gap());
-        return keys + (cps.getValue() ? gap() + 18 : 0);
+        int keyRows = rows();
+        int keysHeight = keyRows > 0
+                ? (keyRows * cell()) + ((keyRows - 1) * gap()) : 0;
+        int cpsHeight = cps.getValue()
+                ? (keysHeight > 0 ? gap() : 0) + 18 : 0;
+        return keysHeight + cpsHeight;
     }
 
     @Override
