@@ -27,6 +27,9 @@ public final class HudManager {
     private static final int PADDING = 2;
 
     private final Minecraft mc = Minecraft.getMinecraft();
+    private int lastViewportWidth = -1;
+    private int lastViewportHeight = -1;
+    private float lastInterfaceScale = -1.0F;
 
     public HudManager() {
         Client.get().events().subscribe(Render2DEvent.class, this::onRender);
@@ -55,6 +58,7 @@ public final class HudManager {
         InterfaceSettings settings = Client.get().config().interfaceSettings();
         float scale = scale();
         List<HudModule> elements = Client.get().modules().hud();
+        clampAfterViewportChange(elements, scale);
 
         // Every matrix scope is paired in finally. A module render exception
         // must not leave the next overlay frame translated or scaled.
@@ -86,6 +90,26 @@ public final class HudManager {
         } finally {
             GlStateManager.popMatrix();
         }
+    }
+
+    /**
+     * Re-clamps stored HUD positions only when the scaled viewport or global HUD
+     * scale changes. This keeps saved elements visible after a resize without
+     * doing bounds work for every element on every frame.
+     */
+    private void clampAfterViewportChange(List<HudModule> elements, float scale) {
+        int viewportWidth = Render2D.scaledWidth();
+        int viewportHeight = Render2D.scaledHeight();
+        if (viewportWidth == lastViewportWidth && viewportHeight == lastViewportHeight
+                && Float.compare(scale, lastInterfaceScale) == 0) {
+            return;
+        }
+        for (int i = 0; i < elements.size(); i++) {
+            clamp(elements.get(i));
+        }
+        lastViewportWidth = viewportWidth;
+        lastViewportHeight = viewportHeight;
+        lastInterfaceScale = scale;
     }
 
     /** Keeps an element, at its own scale, inside the screen, in HUD units. */
