@@ -176,6 +176,8 @@ public final class HudManager {
         long hash = 1469598103934665603L;
         hash = (hash ^ viewportWidth) * 1099511628211L;
         hash = (hash ^ viewportHeight) * 1099511628211L;
+        hash = (hash ^ (Client.get().config().interfaceSettings().isHudBackground() ? 1 : 0))
+                * 1099511628211L;
         for (int i = 0; i < elements.size(); i++) {
             HudModule module = elements.get(i);
             hash = (hash ^ System.identityHashCode(module)) * 1099511628211L;
@@ -201,18 +203,24 @@ public final class HudManager {
         return false;
     }
 
+    private int collisionPadding() {
+        return Client.get().config().interfaceSettings().isHudBackground() ? PADDING : 0;
+    }
+
     private boolean rectanglesOverlap(int ax, int ay, int aw, int ah,
             int bx, int by, int bw, int bh) {
-        return HudPlacement.overlaps(ax - PADDING, ay - PADDING,
-                aw + (PADDING * 2), ah + (PADDING * 2),
-                bx - PADDING, by - PADDING,
-                bw + (PADDING * 2), bh + (PADDING * 2), COLLISION_GAP);
+        int inset = collisionPadding();
+        return HudPlacement.overlaps(ax - inset, ay - inset,
+                aw + (inset * 2), ah + (inset * 2),
+                bx - inset, by - inset,
+                bw + (inset * 2), bh + (inset * 2), COLLISION_GAP);
     }
 
     private int[] nearestFreePosition(HudModule module, List<HudModule> placed,
             int viewportWidth, int viewportHeight) {
         int elementWidth = module.getScaledWidth();
         int elementHeight = module.getScaledHeight();
+        int inset = collisionPadding();
         int maxX = Math.max(PADDING, viewportWidth - elementWidth - PADDING);
         int maxY = Math.max(PADDING, viewportHeight - elementHeight - PADDING);
         Set<Integer> xs = new TreeSet<Integer>();
@@ -227,16 +235,16 @@ public final class HudManager {
         for (int i = 0; i < placed.size(); i++) {
             HudModule other = placed.get(i);
             xs.add(HudPlacement.clampOrigin(other.getX() + other.getScaledWidth()
-                    + (PADDING * 2) + COLLISION_GAP,
+                    + (inset * 2) + COLLISION_GAP,
                     elementWidth, viewportWidth, PADDING));
             xs.add(HudPlacement.clampOrigin(other.getX() - elementWidth
-                    - (PADDING * 2) - COLLISION_GAP,
+                    - (inset * 2) - COLLISION_GAP,
                     elementWidth, viewportWidth, PADDING));
             ys.add(HudPlacement.clampOrigin(other.getY() + other.getScaledHeight()
-                    + (PADDING * 2) + COLLISION_GAP,
+                    + (inset * 2) + COLLISION_GAP,
                     elementHeight, viewportHeight, PADDING));
             ys.add(HudPlacement.clampOrigin(other.getY() - elementHeight
-                    - (PADDING * 2) - COLLISION_GAP,
+                    - (inset * 2) - COLLISION_GAP,
                     elementHeight, viewportHeight, PADDING));
         }
 
