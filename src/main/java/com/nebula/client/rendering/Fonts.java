@@ -112,13 +112,16 @@ public final class Fonts {
                 return;
             }
             GlStateManager.pushMatrix();
-            GlStateManager.translate((float) x, (float) y, 0.0F);
-            GlStateManager.scale(GAME_FONT_SCALE, GAME_FONT_SCALE, 1.0F);
-            if (shadow) {
-                font.drawString(text, 1, 1, shadowOf(color));
+            try {
+                GlStateManager.translate((float) x, (float) y, 0.0F);
+                GlStateManager.scale(GAME_FONT_SCALE, GAME_FONT_SCALE, 1.0F);
+                if (shadow) {
+                    font.drawString(text, 1, 1, shadowOf(color));
+                }
+                font.drawString(text, 0, 0, color);
+            } finally {
+                GlStateManager.popMatrix();
             }
-            font.drawString(text, 0, 0, color);
-            GlStateManager.popMatrix();
             return;
         }
         if (shadow) {
@@ -157,10 +160,13 @@ public final class Fonts {
         }
         String letter = String.valueOf(character);
         GlStateManager.pushMatrix();
-        GlStateManager.translate((float) x, (float) y, 0.0F);
-        GlStateManager.scale(GAME_FONT_SCALE, GAME_FONT_SCALE, 1.0F);
-        font.drawString(letter, 0, 0, color);
-        GlStateManager.popMatrix();
+        try {
+            GlStateManager.translate((float) x, (float) y, 0.0F);
+            GlStateManager.scale(GAME_FONT_SCALE, GAME_FONT_SCALE, 1.0F);
+            font.drawString(letter, 0, 0, color);
+        } finally {
+            GlStateManager.popMatrix();
+        }
         return Math.round(font.getStringWidth(letter) * GAME_FONT_SCALE) + 1;
     }
 
@@ -226,10 +232,13 @@ public final class Fonts {
             return;
         }
         GlStateManager.pushMatrix();
-        GlStateManager.translate((float) x, (float) y, 0.0F);
-        GlStateManager.scale(factor, factor, 1.0F);
-        text(text, 0, 0, color, shadow);
-        GlStateManager.popMatrix();
+        try {
+            GlStateManager.translate((float) x, (float) y, 0.0F);
+            GlStateManager.scale(factor, factor, 1.0F);
+            text(text, 0, 0, color, shadow);
+        } finally {
+            GlStateManager.popMatrix();
+        }
     }
 
     public static void centeredScaled(String text, int centerX, int y, int color,

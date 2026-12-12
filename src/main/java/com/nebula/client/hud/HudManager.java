@@ -56,31 +56,36 @@ public final class HudManager {
         float scale = scale();
         List<HudModule> elements = Client.get().modules().hud();
 
+        // Every matrix scope is paired in finally. A module render exception
+        // must not leave the next overlay frame translated or scaled.
         GlStateManager.pushMatrix();
-        GlStateManager.scale(scale, scale, 1.0F);
-        for (int i = 0; i < elements.size(); i++) {
-            HudModule module = elements.get(i);
-            if (!module.isEnabled()) {
-                continue;
+        try {
+            GlStateManager.scale(scale, scale, 1.0F);
+            for (int i = 0; i < elements.size(); i++) {
+                HudModule module = elements.get(i);
+                if (!module.isEnabled()) {
+                    continue;
+                }
+                float elementScale = module.getScale();
+                GlStateManager.pushMatrix();
+                try {
+                    GlStateManager.translate(module.getX(), module.getY(), 0.0F);
+                    if (elementScale != 1.0F) {
+                        GlStateManager.scale(elementScale, elementScale, 1.0F);
+                    }
+                    if (settings.isHudBackground()) {
+                        Render2D.rounded(-PADDING, -PADDING,
+                                module.getWidth() + (PADDING * 2),
+                                module.getHeight() + (PADDING * 2), 3, Colors.SURFACE);
+                    }
+                    module.renderHud(0, 0);
+                } finally {
+                    GlStateManager.popMatrix();
+                }
             }
-            float elementScale = module.getScale();
-            GlStateManager.pushMatrix();
-            GlStateManager.translate(module.getX(), module.getY(), 0.0F);
-            if (elementScale != 1.0F) {
-                GlStateManager.scale(elementScale, elementScale, 1.0F);
-            }
-            if (settings.isHudBackground()) {
-                // One surface per element, on a screen where the HUD is plain
-                // text by default: the switch in Client settings turns all of
-                // them on at once, in the same graphite as every other panel.
-                Render2D.rounded(-PADDING, -PADDING,
-                        module.getWidth() + (PADDING * 2),
-                        module.getHeight() + (PADDING * 2), 3, Colors.SURFACE);
-            }
-            module.renderHud(0, 0);
+        } finally {
             GlStateManager.popMatrix();
         }
-        GlStateManager.popMatrix();
     }
 
     /** Keeps an element, at its own scale, inside the screen, in HUD units. */

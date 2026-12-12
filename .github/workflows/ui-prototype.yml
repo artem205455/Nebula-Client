@@ -1,0 +1,30 @@
+name: UI reference
+on:
+  pull_request:
+    paths:
+      - "ui-prototype/**"
+      - "brand/logo.svg"
+      - ".github/workflows/ui-prototype.yml"
+  push:
+    branches: [main]
+    paths:
+      - "ui-prototype/**"
+      - "brand/logo.svg"
+      - ".github/workflows/ui-prototype.yml"
+permissions:
+  contents: read
+concurrency:
+  group: ui-reference-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build standalone TypeScript UI
+        working-directory: ui-prototype
+        run: |
+          npm install --no-audit --no-fund
+          npm run build

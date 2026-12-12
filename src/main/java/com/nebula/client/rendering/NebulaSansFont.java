@@ -23,12 +23,13 @@ public final class NebulaSansFont {
 
     public static final int HEIGHT = 18;
 
-    private static final int ATLAS_WIDTH = 1024;
-    private static final int ATLAS_HEIGHT = 512;
-    private static final int CELL_WIDTH = 32;
-    private static final int CELL_HEIGHT = 24;
+    private static final int SUPERSAMPLE = 2;
+    private static final int ATLAS_WIDTH = 2048;
+    private static final int ATLAS_HEIGHT = 1024;
+    private static final int CELL_WIDTH = 64;
+    private static final int CELL_HEIGHT = 48;
     private static final int COLUMNS = ATLAS_WIDTH / CELL_WIDTH;
-    private static final int FONT_SIZE = 14;
+    private static final int FONT_SIZE = 28;
     private static final char[] EXTRA = {
         '\u2022', '\u2026', '\u2013', '\u2014', '\u00B0', '\u00D7',
         '\u00F7', '\u00B1', '\u2190', '\u2191', '\u2192', '\u2193'
@@ -113,10 +114,10 @@ public final class NebulaSansFont {
                 }
                 Glyph glyph = GLYPHS[index];
                 if (glyph.width > 0) {
-                    float u0 = (glyph.x + 1.0F) / ATLAS_WIDTH;
-                    float u1 = (glyph.x + glyph.width + 3.0F) / ATLAS_WIDTH;
-                    float v0 = glyph.y / (float) ATLAS_HEIGHT;
-                    float v1 = (glyph.y + CELL_HEIGHT) / (float) ATLAS_HEIGHT;
+                    float u0 = (glyph.x + 3.0F) / ATLAS_WIDTH;
+                    float u1 = (glyph.x + glyph.atlasWidth + 5.0F) / ATLAS_WIDTH;
+                    float v0 = (glyph.y + 1.0F) / (float) ATLAS_HEIGHT;
+                    float v1 = (glyph.y + CELL_HEIGHT - 1.0F) / (float) ATLAS_HEIGHT;
                     float drawWidth = glyph.width + 2.0F;
                     float drawHeight = HEIGHT;
 
@@ -152,7 +153,7 @@ public final class NebulaSansFont {
         graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                 RenderingHints.VALUE_ANTIALIAS_ON);
         graphics.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,
-                RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+                RenderingHints.VALUE_FRACTIONALMETRICS_OFF);
         graphics.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, FONT_SIZE));
         graphics.setColor(java.awt.Color.WHITE);
         metrics = graphics.getFontMetrics();
@@ -163,13 +164,14 @@ public final class NebulaSansFont {
             int row = i / COLUMNS;
             int cellX = column * CELL_WIDTH;
             int cellY = row * CELL_HEIGHT;
-            int width = Math.min(CELL_WIDTH - 4, Math.max(0, metrics.charWidth(character)));
+            int atlasWidth = Math.min(CELL_WIDTH - 8, Math.max(0, metrics.charWidth(character)));
+            int width = Math.round(atlasWidth / (float) SUPERSAMPLE);
             int advance = Math.max(3, width + 2);
             if (!Character.isWhitespace(character)) {
                 graphics.drawString(String.valueOf(character),
-                        cellX + 2, cellY + metrics.getAscent());
+                        cellX + 4, cellY + metrics.getAscent());
             }
-            GLYPHS[i] = new Glyph(cellX, cellY, width, advance);
+            GLYPHS[i] = new Glyph(cellX, cellY, width, atlasWidth, advance);
         }
         graphics.dispose();
     }
@@ -215,12 +217,14 @@ public final class NebulaSansFont {
         private final int x;
         private final int y;
         private final int width;
+        private final int atlasWidth;
         private final int advance;
 
-        private Glyph(int x, int y, int width, int advance) {
+        private Glyph(int x, int y, int width, int atlasWidth, int advance) {
             this.x = x;
             this.y = y;
             this.width = width;
+            this.atlasWidth = atlasWidth;
             this.advance = advance;
         }
     }
