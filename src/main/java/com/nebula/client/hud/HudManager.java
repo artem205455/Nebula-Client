@@ -203,10 +203,10 @@ public final class HudManager {
 
     private boolean rectanglesOverlap(int ax, int ay, int aw, int ah,
             int bx, int by, int bw, int bh) {
-        return ax - PADDING < bx + bw + PADDING + COLLISION_GAP
-                && ax + aw + PADDING + COLLISION_GAP > bx - PADDING
-                && ay - PADDING < by + bh + PADDING + COLLISION_GAP
-                && ay + ah + PADDING + COLLISION_GAP > by - PADDING;
+        return HudPlacement.overlaps(ax - PADDING, ay - PADDING,
+                aw + (PADDING * 2), ah + (PADDING * 2),
+                bx - PADDING, by - PADDING,
+                bw + (PADDING * 2), bh + (PADDING * 2), COLLISION_GAP);
     }
 
     private int[] nearestFreePosition(HudModule module, List<HudModule> placed,
