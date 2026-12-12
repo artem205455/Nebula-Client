@@ -270,6 +270,7 @@ public final class Fonts {
     }
 
     private static int shadowOf(int color) {
-        return ((color & 0xFCFCFC) >> 2) | 0xFF000000;
+        // A shadow must never become more opaque than its source text.
+        return (color & 0xFF000000) | ((color & 0x00FCFCFC) >> 2);
     }
 }
