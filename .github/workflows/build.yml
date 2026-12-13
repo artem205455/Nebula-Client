@@ -44,7 +44,7 @@ jobs:
       - name: Build the mod jar
         run: |
           set +e
-          gradle build --no-daemon --console=plain > build.log 2>&1
+          gradle clean build --no-daemon --console=plain > build.log 2>&1
           status=$?
           if [ "$status" -ne 0 ]; then
             echo "::error::gradle build failed"

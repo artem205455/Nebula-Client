@@ -6,7 +6,6 @@ import com.nebula.client.modules.setting.Setting;
 import com.nebula.client.rendering.Animations;
 import com.nebula.client.rendering.Colors;
 import com.nebula.client.rendering.Fonts;
-import com.nebula.client.rendering.Render2D;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
 import com.nebula.client.core.KeyNames;
@@ -14,11 +13,8 @@ import com.nebula.client.core.KeyNames;
 /**
  * WASD, the mouse buttons and the click rate, as one block of keys.
  *
- * <p>Every key is a surface rectangle with a hairline, filled by the accent as
- * it goes down — the installer's own key row rather than a debug grid. Size,
- * spacing and which keys appear are settings, so the element is the size and
- * contents the player wants; presses ease towards their state rather than
- * snapping, which is what makes six keys read as one element.</p>
+ * <p>Key labels share the HUD surface and ease towards their pressed colour.
+ * Size, spacing and which keys appear remain configurable.</p>
  *
  * <p>The click rate comes from the client's one shared counter, so this element
  * and the CPS element can never disagree about how many clicks there were.</p>
@@ -70,7 +66,8 @@ public final class KeystrokesModule extends HudModule {
         // Reserve a stable two-digit CPS width. A changing counter must not
         // resize the HUD element and trigger layout movement every second.
         String measuredCps = cpsMode.getIndex() == 1 ? "CPS 99" : "LMB 99  RMB 99";
-        int cpsWidth = cps.getValue() ? Fonts.widthScaled(measuredCps, 1.0F) : 0;
+        int cpsWidth = cps.getValue() ? Math.max(Fonts.widthScaled(measuredCps, 1.0F),
+                Fonts.widthScaled(cpsText(), 1.0F)) : 0;
         return Math.max(keysWidth, cpsWidth);
     }
 
@@ -142,10 +139,6 @@ public final class KeystrokesModule extends HudModule {
             pressed[index] = down ? 1.0F : 0.0F;
             amount = pressed[index];
         }
-        Render2D.rounded(x, y, width, cell, 4,
-                Colors.mix(Colors.SURFACE, Colors.accent(), amount));
-        Render2D.outline(x, y, width, cell,
-                Colors.mix(Colors.LINE, Colors.accentSoft(), amount));
         Fonts.centeredScaled(label, x + (width / 2), y + ((cell - 16) / 2),
                 Colors.mix(Colors.DIM, 0xFFFFFFFF, amount), false, 1.0F);
     }

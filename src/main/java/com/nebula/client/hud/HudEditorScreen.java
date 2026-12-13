@@ -194,7 +194,10 @@ public final class HudEditorScreen extends GuiScreen {
             int w = screenWidth(module);
             int h = screenHeight(module);
             int border = active ? Colors.accent() : Colors.alpha(Colors.LINE, 0xCC);
-            Render2D.outline(x - 2, y - 2, w + 4, h + 4, border);
+            int padding = Client.get().config().interfaceSettings().isHudBackground()
+                    ? Math.round(HudManager.padding() * module.getScale() * hudScale()) : 0;
+            Render2D.outline(x - padding - 1, y - padding - 1,
+                    w + padding * 2 + 2, h + padding * 2 + 2, border);
             if (active) {
                 Render2D.rounded(x + w - (HANDLE / 2), y + h - (HANDLE / 2),
                         HANDLE, HANDLE, 3, Colors.accentSoft());

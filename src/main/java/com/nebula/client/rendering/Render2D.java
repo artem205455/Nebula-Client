@@ -117,7 +117,7 @@ public final class Render2D extends Gui {
             rect(x, y, width, height, color);
             return;
         }
-        rect(x + r, y, width - (2 * r), height, color);
+        rect(x, y + r, width, height - (2 * r), color);
         for (int i = 0; i < r; i++) {
             int dy = r - i - 1;
             int inset = r - (int) Math.round(Math.sqrt(((double) r * r) - ((double) dy * dy)));
