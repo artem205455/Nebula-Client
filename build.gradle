@@ -42,6 +42,15 @@ configurations {
 }
 
 /*
+ * There is no JUnit test in this project: the checks are main classes run by
+ * JavaExec tasks. Gradle 9 fails a `test` task that discovers no test, so the
+ * JUnit task is turned off and `build` runs the checks that exist.
+ */
+tasks.named('test') {
+    enabled = false
+}
+
+/*
  * The version is written in three places: gradle.properties names the release,
  * steinmod.json is what Stein Loader reads, and Brand carries it into the UI.
  * The build refuses to proceed when they disagree.
@@ -197,11 +206,11 @@ def checkTasks = [
     nebulaNetworkCheck: "com.nebula.client.net.NetworkCheck",
 ]
 
-checkTasks.each { String taskName, String mainClass ->
+checkTasks.each { String taskName, String mainClassName ->
     tasks.register(taskName, JavaExec) {
-        description = "Check ${mainClass} without the game."
+        description = "Check ${mainClassName} without the game."
         group = "nebula"
         classpath = sourceSets.test.runtimeClasspath
-        mainClass = mainClass
+        mainClass.set(mainClassName)
     }
 }
