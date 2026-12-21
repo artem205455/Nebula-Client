@@ -1446,7 +1446,7 @@ class ClickGuiScreen : UiScreen(null) {
         val direction = if (wheel > 0) -1 else 1
         if (settingsFor != null) {
             val height = (settingRowHeight * settingRows.size) + (settingsInset() * 2)
-            val max = maxOf(0.0F, height - contentH())
+            val max = maxOf(0.0F, (height - contentH()).toFloat())
             val step = maxOf(8.0F, settingRowHeight * 3.0F)
             settingsScroll = maxOf(0.0F, minOf(max, settingsScroll + (direction * step)))
             return
