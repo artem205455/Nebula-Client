@@ -7,7 +7,7 @@ over **OpenGL**, and it needs no Forge and no Vulkan.
 
 The client is published as `NebulaClient.steinmod` and installed by Nebula
 Launcher **inside the Stein runtime**, not in the game's `mods` folder:
-`versions/1.8.9-SteinLoader/nebula/NebulaClient.steinmod`. Its Stein Loader
+`versions/1.8.9-SteinLoader/nebula/NebulaClient.jar`. Its Stein Loader
 boot (`dev.xavier.stein.loader.Boot`) is extracted beside it into
 `versions/1.8.9-SteinLoader/nebula/boot`, ahead of `steinloader.jar`, and adds
 the client to Stein Loader's built-in mods. The game starts on Stein Bridge.
@@ -173,7 +173,7 @@ changed.
 A release publishes two assets: `NebulaClient.steinmod` and the signed
 `client-manifest.json`. The manifest names the package (`package.format: "jar"`,
 published as it is), so Nebula Launcher installs it **inside the Stein runtime**
-as `<gamedir>/versions/1.8.9-SteinLoader/nebula/NebulaClient.steinmod`. It
+as `<gamedir>/versions/1.8.9-SteinLoader/nebula/NebulaClient.jar`. It
 extracts the client's Stein Loader boot into the runtime's `boot` folder, ahead
 of `steinloader.jar`, and Stein Loader starts the client as a built-in mod from
 there. Nothing is installed in `mods/`.
@@ -184,7 +184,7 @@ Details, including the failures you will see on the wrong toolchain, are in
 ## Where the client's files go
 
 ```
-<gamedir>/versions/1.8.9-SteinLoader/nebula/NebulaClient.steinmod
+<gamedir>/versions/1.8.9-SteinLoader/nebula/NebulaClient.jar
                                          owned by Nebula Launcher   replaced by an update
 <gamedir>/versions/1.8.9-SteinLoader/nebula/boot/
                                          extracted by the launcher  built-in Stein Loader boot

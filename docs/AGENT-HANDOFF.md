@@ -29,7 +29,7 @@ core). Forge 1.8.9, Java 8, ForgeGradle and the old class-path jar are gone.
   client and starts the integrity pass, `GameStarted` registers the two Controls
   keys (after options.txt has been read), `GameStopping` flushes settings;
 * `src/main/java/dev/xavier/stein/loader/Boot.java` is the runtime's Stein Loader
-  `ModSource`: it finds `versions/1.8.9-SteinLoader/nebula/NebulaClient.steinmod`,
+  `ModSource`: it finds `versions/1.8.9-SteinLoader/nebula/NebulaClient.jar`,
   adds it to the Loader's built-in mods, and marks it built in once started (the
   launcher extracts it ahead of `steinloader.jar`);
 * `events/SteinBridge` is the only listener of Loader events: `ClientTick.End`
@@ -86,6 +86,6 @@ No in-game run happens in CI: a cloud runner has no Minecraft 1.8.9 installation
 with Stein, no OpenGL 4.1 context and no display. The manual smoke test is in
 `docs/BUILD.md#smoke-test`; nothing here claims a passing run of it. The
 launcher still has to install the client inside the Stein runtime
-(`versions/1.8.9-SteinLoader/nebula/NebulaClient.steinmod`) together with its
+(`versions/1.8.9-SteinLoader/nebula/NebulaClient.jar`) together with its
 extracted boot directory and launch the Stein profile with the OpenGL argument;
 that integration is tracked in its repository.
