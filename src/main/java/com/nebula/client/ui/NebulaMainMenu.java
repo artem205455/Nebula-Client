@@ -84,7 +84,7 @@ public final class NebulaMainMenu extends UiScreen {
                 Colors.accent(), Colors.accentStrong());
         Fonts.label("MINECRAFT 1.8.9  /  FORGE", brandX + 54, brandY + 29, Colors.DIM);
 
-        if (width >= 620) {
+        if (width >= 620 && height >= 360) {
             drawOverview(mouseX, mouseY);
         } else {
             Fonts.label("NEBULA CLIENT", MARGIN, height - 24, Colors.DIM);
@@ -102,8 +102,7 @@ public final class NebulaMainMenu extends UiScreen {
         int panelWidth = Math.max(120, rightEdge - panelX);
         int panelHeight = Math.max(150, height - panelY - 24);
 
-        Render2D.rect(panelX, panelY, panelWidth, panelHeight, Colors.PANEL);
-        Render2D.outline(panelX, panelY, panelWidth, panelHeight, Colors.LINE);
+        Render2D.panel(panelX, panelY, panelWidth, panelHeight, 6, Colors.PANEL, Colors.LINE);
 
         int innerX = panelX + 18;
         int y = panelY + 20;

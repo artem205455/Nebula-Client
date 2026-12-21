@@ -725,14 +725,14 @@ public final class ClickGuiScreen extends UiScreen {
     }
 
     private void drawSwitch(int x, int y, int width, int height, float value, int opacity) {
-        Render2D.rounded(x, y, width, height, height / 2,
-                Colors.alpha(Colors.mix(Colors.SURFACE_HOVER, Colors.accent(), value), opacity));
-        Render2D.outline(x, y, width, height,
+        Render2D.panel(x, y, width, height, height / 2,
+                Colors.alpha(Colors.mix(Colors.SURFACE_HOVER, Colors.accent(), value), opacity),
                 Colors.alpha(Colors.mix(Colors.LINE, Colors.accentSoft(), value), opacity));
-        int knob = height - 6;
-        int travel = width - knob - 6;
-        int knobX = x + 3 + Math.round(travel * value);
-        Render2D.rounded(knobX, y + 3, knob, knob, knob / 2, Colors.alpha(0xFFF4F8FF, opacity));
+        int inset = Math.max(1, Math.min(3, height / 4));
+        int knob = Math.max(1, height - inset * 2);
+        int travel = Math.max(0, width - knob - inset * 2);
+        int knobX = x + inset + Math.round(travel * value);
+        Render2D.rounded(knobX, y + inset, knob, knob, knob / 2, Colors.alpha(0xFFF4F8FF, opacity));
     }
 
     private void drawScrollbar() {

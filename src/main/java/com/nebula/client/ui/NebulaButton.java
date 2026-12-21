@@ -69,16 +69,12 @@ public final class NebulaButton {
         boolean over = enabled && contains(mouseX, mouseY);
         hover = Animations.approach(hover, over ? 1.0F : 0.0F, 8.0F, dt);
 
-        if (primary) {
-            Render2D.glow(x, y, width, height, Colors.GLOW);
-            Render2D.gradient(x, y, width, height,
-                    Colors.mix(Colors.accent(), 0xFFFFFFFF, 0.14F * hover),
-                    Colors.mix(Colors.accentStrong(), Colors.accent(), hover));
-        } else {
-            Render2D.rect(x, y, width, height, Colors.mix(Colors.SURFACE, Colors.SURFACE_HOVER, hover));
-            Render2D.outline(x, y, width, height,
-                    Colors.mix(Colors.LINE, Colors.alpha(Colors.accent(), 0x88), hover));
-        }
+        int fill = primary
+                ? Colors.mix(Colors.accentStrong(), Colors.accent(), hover)
+                : Colors.mix(Colors.SURFACE, Colors.SURFACE_HOVER, hover);
+        int border = primary ? Colors.accentSoft()
+                : Colors.mix(Colors.LINE, Colors.alpha(Colors.accent(), 0x88), hover);
+        Render2D.panel(x, y, width, height, 4, fill, border);
 
         int textColour = !enabled ? Colors.DIM : (primary ? 0xFFFFFFFF : Colors.mix(Colors.DIM, Colors.TEXT, hover));
         Fonts.centered(label, x + (width / 2), y + ((height - 8) / 2), textColour, false);
@@ -93,6 +89,6 @@ public final class NebulaButton {
     }
 
     public boolean contains(int mouseX, int mouseY) {
-        return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height;
+        return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
     }
 }
