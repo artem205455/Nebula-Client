@@ -13,10 +13,21 @@
 
 plugins {
     id 'dev.xavier.stein.mod' version '0.3.0'
+    id 'org.jetbrains.kotlin.jvm' version '2.5.0'
 }
 
 group = project.nebula_group
 version = project.nebula_version
+
+repositories {
+    mavenCentral()
+}
+
+kotlin {
+    // The Stein plugin already sets the Java toolchain to 25; the Kotlin
+    // compiler follows it, so both languages produce Java 25 class files.
+    jvmToolchain(25)
+}
 
 stein {
     sdkVersion = '0.3.0'
@@ -61,13 +72,13 @@ task checkBrandVersion {
 
     doLast {
         String want = project.nebula_version
-        File source = file("src/main/java/com/nebula/client/core/Brand.java")
+        File source = file("src/main/kotlin/com/nebula/client/core/Brand.kt")
         if (!source.isFile()) {
-            throw new GradleException("Brand.java is missing: ${source}")
+            throw new GradleException("Brand.kt is missing: ${source}")
         }
         if (!source.getText("UTF-8").contains("\"" + want + "\"")) {
             throw new GradleException("Brand.VERSION is not " + want +
-                "; update gradle.properties or Brand.java so they match")
+                "; update gradle.properties or Brand.kt so they match")
         }
         File manifest = file("src/main/resources/steinmod.json")
         if (!manifest.isFile()) {
@@ -102,36 +113,46 @@ task nebulaVerify(dependsOn: ["steinmod", "checkBrandVersion"]) {
         List<String> problems = []
 
         // --- 1. every source file sits in the package it declares -----------
-        File srcRoot = file("src/main/java")
+        List<Map> sourceRoots = [
+            [root: file("src/main/java"), ext: ".java",
+             packagePattern: /(?m)^\s*package\s+([A-Za-z0-9_.]+)\s*;/],
+            [root: file("src/main/kotlin"), ext: ".kt",
+             packagePattern: /(?m)^\s*package\s+([A-Za-z0-9_.]+)\b/],
+        ]
         List<File> sources = []
-        srcRoot.eachFileRecurse { File f ->
-            if (f.isFile() && f.name.endsWith(".java")) {
+        sourceRoots.each { Map spec ->
+            File root = spec.root
+            if (!root.isDirectory()) {
+                return
+            }
+            root.eachFileRecurse { File f ->
+                if (!f.isFile() || !f.name.endsWith(spec.ext as String)) {
+                    return
+                }
                 sources << f
+                String rel = f.path.substring(root.path.length() + 1).replace("\\", "/")
+                String slash = rel.substring(0, rel.lastIndexOf('/'))
+                String expected = slash.replace("/", ".")
+                def matcher = (f.getText("UTF-8") =~ spec.packagePattern)
+                if (!matcher.find()) {
+                    problems << "${rel} declares no package"
+                    return
+                }
+                String declared = matcher.group(1)
+                if (declared != expected) {
+                    problems << "${rel} declares ${declared}, expected ${expected}"
+                }
+                String text = f.getText("UTF-8")
+                if (text =~ /net\.minecraftforge|org\.lwjgl\.opengl/) {
+                    problems << "${rel} still imports Forge or calls OpenGL directly"
+                }
+                if (text =~ /(?i)vulcan|dev\.xavier\.stein\.gfx\.vk/) {
+                    problems << "${rel} still carries Vulcan API or Vulkan-specific code"
+                }
             }
         }
         if (sources.isEmpty()) {
-            problems << "no Java sources under ${srcRoot}"
-        }
-        sources.each { File f ->
-            String rel = f.path.substring(srcRoot.path.length() + 1).replace("\\", "/")
-            String slash = rel.substring(0, rel.lastIndexOf('/'))
-            String expected = slash.replace("/", ".")
-            def matcher = (f.getText("UTF-8") =~ /(?m)^\s*package\s+([A-Za-z0-9_.]+)\s*;/)
-            if (!matcher.find()) {
-                problems << "${rel} declares no package"
-                return
-            }
-            String declared = matcher.group(1)
-            if (declared != expected) {
-                problems << "${rel} declares ${declared}, expected ${expected}"
-            }
-            String text = f.getText("UTF-8")
-            if (text =~ /net\.minecraftforge|org\.lwjgl\.opengl/) {
-                problems << "${rel} still imports Forge or calls OpenGL directly"
-            }
-            if (text =~ /(?i)vulcan|dev\.xavier\.stein\.gfx\.vk/) {
-                problems << "${rel} still carries Vulcan API or Vulkan-specific code"
-            }
+            problems << "no sources under src/main/java or src/main/kotlin"
         }
 
         // --- 2. the packed mod is a Stein Loader mod, not a copy of the game --
@@ -191,6 +212,27 @@ task nebulaVerify(dependsOn: ["steinmod", "checkBrandVersion"]) {
         }
         logger.lifecycle("nebula: verified ${sources.size()} sources and ${name}")
     }
+}
+
+/*
+ * The Stein SDK packs one classes directory. Kotlin writes its classes to its
+ * own directory, and the Kotlin standard library the mod needs at run time is a
+ * jar: both are staged with the Java classes into build/stein-classes, which is
+ * what steinmod packs. The .steinmod still carries one mod and no game class.
+ */
+def modRuntime = configurations.runtimeClasspath
+def steinClasses = tasks.register('steinClasses', Sync) {
+    description = "Stages the compiled classes and the Kotlin standard library for steinmod."
+    group = "stein"
+    dependsOn tasks.named('classes')
+    into layout.buildDirectory.dir('stein-classes')
+    from sourceSets.main.output.classesDirs
+    from({ modRuntime.files.collect { zipTree(it) } })
+}
+
+tasks.named('steinmod') {
+    classesDir.set(layout.buildDirectory.dir('stein-classes'))
+    dependsOn steinClasses
 }
 
 /*

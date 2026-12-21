@@ -1,5 +1,6 @@
 # Gradle and the Forge toolchain
 .gradle/
+.kotlin/
 build/
 !gradle/wrapper/gradle-wrapper.jar
 gradle-app.setting
