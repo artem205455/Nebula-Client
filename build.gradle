@@ -26,6 +26,9 @@ stein {
     if (mcDir != null) {
         minecraftDir = file(mcDir)
     }
+    // OpenGL is the primary graphics API: Stein GFX draws through its OpenGL
+    // 4.1+ core backend, not through Vulkan, for every development run.
+    runJvmArgs = ['-Dsteinbridge.gfx.api=opengl']
 }
 
 /*
@@ -115,6 +118,9 @@ task nebulaVerify(dependsOn: ["steinmod", "checkBrandVersion"]) {
             String text = f.getText("UTF-8")
             if (text =~ /net\.minecraftforge|org\.lwjgl\.opengl/) {
                 problems << "${rel} still imports Forge or calls OpenGL directly"
+            }
+            if (text =~ /(?i)vulcan|dev\.xavier\.stein\.gfx\.vk/) {
+                problems << "${rel} still carries Vulcan API or Vulkan-specific code"
             }
         }
 
