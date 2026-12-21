@@ -24,7 +24,7 @@ abstract class HudModule protected constructor(
     description: String,
     private val defaultX: Int,
     private val defaultY: Int,
-) : Module(id, name, description, Category.HUD) {
+) : Module(id, name, Category.HUD, description) {
 
     private var x: Int = defaultX
     private var y: Int = defaultY

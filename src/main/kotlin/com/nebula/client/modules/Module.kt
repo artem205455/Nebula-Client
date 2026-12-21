@@ -18,8 +18,8 @@ import java.util.Collections
 abstract class Module protected constructor(
     private val id: String,
     private val name: String,
-    private val description: String,
     private val category: Category,
+    private val description: String,
 ) {
 
     private val settings = ArrayList<Setting>()
