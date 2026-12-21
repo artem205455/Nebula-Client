@@ -177,16 +177,16 @@ class CosmeticsTextures(
      * per tick, and it does nothing when no image arrived.
      */
     fun poll() {
-        val ready = synchronized(lock) {
+        val ready: List<Pair<String, BufferedImage>> = synchronized(lock) {
             if (decoded.isEmpty()) {
                 return
             }
-            val copy = ArrayList<Map.Entry<String, BufferedImage>>(decoded.entries)
+            val copy = decoded.entries.map { Pair(it.key, it.value) }
             decoded.clear()
             copy
         }
-        for (entry in ready) {
-            register(entry.key, entry.value)
+        for ((sha256, image) in ready) {
+            register(sha256, image)
         }
     }
 
