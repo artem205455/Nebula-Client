@@ -2,9 +2,10 @@
 
 ## What the change is
 
-Nebula Client is `NebulaClient.steinmod`, installed by Nebula Launcher
-**inside the Stein runtime** (`versions/1.8.9-SteinLoader/nebula/`) and loaded
-by Stein Loader as a built-in mod on Minecraft 1.8.9. The game runs on Stein
+Nebula Client is published as `NebulaClient.steinmod` and installed by Nebula
+Launcher **inside the Stein runtime** as `NebulaClient.jar`
+(`versions/1.8.9-SteinLoader/nebula/`), loaded by Stein Loader as a built-in mod
+on Minecraft 1.8.9. The game runs on Stein
 Bridge with Java 25 and LWJGL 3, and draws through Stein GFX on **OpenGL** (4.1+
 core). Forge 1.8.9, Java 8, ForgeGradle and the old class-path jar are gone.
 
