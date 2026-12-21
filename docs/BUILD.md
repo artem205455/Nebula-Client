@@ -41,16 +41,17 @@ the first `runClient`, or pass `-Pstein.installDir=<folder>`.
 ```bash
 ./gradlew build                  # compile + pack; build also depends on checkBrandVersion
 ./gradlew steinmod                # only the packed mod
-./gradlew installMod              # build, then copy into .minecraft/mods
+./gradlew installMod              # build, then copy into .minecraft/mods (development)
 ./gradlew nebulaVerify            # source layout + the packed mod (this is CI's `test`)
 ./gradlew checkBrandVersion       # gradle.properties, steinmod.json and Brand agree
 ```
 
 The build is one `.steinmod`, `build/libs/NebulaClient.steinmod`: a jar with the
-translated classes, `steinmod.json`, the Controls language file and the mod's
-assets, and **no** `net/minecraft/` classes. The SDK's pack step translates the
-compiled MCP names back to the game's, checks every reference to the game and
-refuses a name that 1.8.9 does not have.
+translated classes, its Stein Loader boot (`dev/xavier/stein/loader/Boot.class`),
+`steinmod.json`, the Controls language file and the mod's assets, and **no**
+`net/minecraft/` classes. The SDK's pack step translates the compiled MCP names
+back to the game's, checks every reference to the game and refuses a name that
+1.8.9 does not have.
 
 `nebulaVerify` checks the source layout, that no Forge, direct OpenGL, Vulcan
 or Vulkan-specific reference has come back, and that the packed file carries
@@ -87,7 +88,9 @@ build that compiles can still be broken in ways only the game shows, so look at
 exactly these:
 
 1. The game starts with Stein Bridge on **OpenGL** (the log names the OpenGL
-   context, not Vulkan) and Stein Loader loads `NebulaClient.steinmod`.
+   context, not Vulkan) and Stein Loader loads `NebulaClient.steinmod` (from
+   `mods/` in this development run, or from the embedded runtime when Nebula
+   Launcher installed it).
 2. The main menu is the Nebula one: mark, wordmark, version, right-aligned
    buttons, profile name bottom left. `MODS` opens the Stein panel.
 3. `RSHIFT` opens the compact Nebula menu: the mark, two tiles, the version.

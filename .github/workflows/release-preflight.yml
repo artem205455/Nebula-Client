@@ -71,6 +71,8 @@ jobs:
           archive = zipfile.ZipFile(path)
           names = set(archive.namelist())
           for required in ("com/nebula/client/Nebula.class", "steinmod.json",
+                           "dev/xavier/stein/loader/Boot.class",
+                           "dev/xavier/stein/loader/Boot$Result.class",
                            "assets/nebula/lang/en_US.lang"):
               if required not in names:
                   raise SystemExit(f"{path} does not contain {required}")

@@ -1,9 +1,10 @@
 name: Release client
 
-# Publishes the client as a Stein Loader mod: NebulaClient.steinmod and the
+# Publishes the client as Stein Loader mod: NebulaClient.steinmod and the
 # signed client-manifest.json. The launcher reads that manifest, verifies it with
-# its embedded client key, installs NebulaClient.steinmod into the game's mods
-# folder and launches the game through Stein Bridge and Stein Loader.
+# its embedded client key, installs NebulaClient.steinmod inside the Stein
+# runtime (versions/1.8.9-SteinLoader/nebula) as an embedded built-in client and
+# launches the game through Stein Bridge and Stein Loader.
 #
 # The signing tool is the manifest format's reference implementation and lives in
 # the installer repository; this workflow checks it out with the source token, so
@@ -101,6 +102,8 @@ jobs:
           archive = zipfile.ZipFile(path)
           names = set(archive.namelist())
           for required in ("com/nebula/client/Nebula.class", "steinmod.json",
+                           "dev/xavier/stein/loader/Boot.class",
+                           "dev/xavier/stein/loader/Boot$Result.class",
                            "assets/nebula/lang/en_US.lang"):
               if required not in names:
                   raise SystemExit(f"{path} does not contain {required}")

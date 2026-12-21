@@ -84,13 +84,14 @@ build.dependsOn checkBrandVersion
 
 /*
  * Structural checks, and the prepared .steinmod checked as the file the
- * launcher installs into the game's mods folder:
+ * launcher installs inside the Stein runtime (versions/1.8.9-SteinLoader/nebula):
  *
  *  - every source file sits in the package it declares;
  *  - no Forge or direct OpenGL remains: drawing goes through Render,
  *    WorldRender and Mesh, and only Stein Loader and its API are used;
- *  - the packed file carries the mod entry point, steinmod.json, the Controls
- *    translations and the mod's assets, and no Minecraft classes;
+ *  - the packed file carries the mod entry point, its built-in Stein Loader
+ *    boot, steinmod.json, the Controls translations and the mod's assets, and
+ *    no Minecraft classes;
  *  - the file name, id, entry and minimum Loader version are the expected ones.
  */
 task nebulaVerify(dependsOn: ["steinmod", "checkBrandVersion"]) {
@@ -156,6 +157,10 @@ task nebulaVerify(dependsOn: ["steinmod", "checkBrandVersion"]) {
             }
             if (!names.contains("com/nebula/client/Nebula.class")) {
                 problems << "the mod does not contain the entry point"
+            }
+            if (!names.contains("dev/xavier/stein/loader/Boot.class") ||
+                !names.contains('dev/xavier/stein/loader/Boot$Result.class')) {
+                problems << "the mod does not contain its embedded Stein Loader boot"
             }
             if (!names.contains("steinmod.json")) {
                 problems << "the mod does not contain steinmod.json"

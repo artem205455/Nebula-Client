@@ -2,10 +2,11 @@
 
 ## What the change is
 
-Nebula Client is `NebulaClient.steinmod`, installed in `<gamedir>/mods/` and
-loaded by Stein Loader on Minecraft 1.8.9. The game runs on Stein Bridge with
-Java 25 and LWJGL 3, and draws through Stein GFX on **OpenGL** (4.1+ core).
-Forge 1.8.9, Java 8, ForgeGradle and the old class-path jar are gone.
+Nebula Client is `NebulaClient.steinmod`, installed by Nebula Launcher
+**inside the Stein runtime** (`versions/1.8.9-SteinLoader/nebula/`) and loaded
+by Stein Loader as a built-in mod on Minecraft 1.8.9. The game runs on Stein
+Bridge with Java 25 and LWJGL 3, and draws through Stein GFX on **OpenGL** (4.1+
+core). Forge 1.8.9, Java 8, ForgeGradle and the old class-path jar are gone.
 
 ## Done, and where
 
@@ -27,6 +28,10 @@ Forge 1.8.9, Java 8, ForgeGradle and the old class-path jar are gone.
 * `Nebula.java` is the `SteinMod` entry point: `GameStarting` assembles the
   client and starts the integrity pass, `GameStarted` registers the two Controls
   keys (after options.txt has been read), `GameStopping` flushes settings;
+* `src/main/java/dev/xavier/stein/loader/Boot.java` is the runtime's Stein Loader
+  `ModSource`: it finds `versions/1.8.9-SteinLoader/nebula/NebulaClient.steinmod`,
+  adds it to the Loader's built-in mods, and marks it built in once started (the
+  launcher extracts it ahead of `steinloader.jar`);
 * `events/SteinBridge` is the only listener of Loader events: `ClientTick.End`
   → `GameTickEvent`, `HudDraw.Top` → `Render2DEvent`, `ChatReceived` →
   `ChatEvent`, `ScreenOpen` replaces the vanilla main menu;
@@ -80,6 +85,7 @@ verifies a manifest with a throwaway key; `release.yml` signs and publishes
 No in-game run happens in CI: a cloud runner has no Minecraft 1.8.9 installation
 with Stein, no OpenGL 4.1 context and no display. The manual smoke test is in
 `docs/BUILD.md#smoke-test`; nothing here claims a passing run of it. The
-launcher and installer still have to install `mods/NebulaClient.steinmod` and
-launch the Stein profile with the OpenGL argument; that integration is tracked
-in their repositories.
+launcher still has to install the client inside the Stein runtime
+(`versions/1.8.9-SteinLoader/nebula/NebulaClient.steinmod`) together with its
+extracted boot directory and launch the Stein profile with the OpenGL argument;
+that integration is tracked in its repository.
