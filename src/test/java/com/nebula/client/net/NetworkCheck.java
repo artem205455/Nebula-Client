@@ -112,8 +112,8 @@ public final class NetworkCheck {
     }
 
     private static String source(Class<?> owner) throws IOException {
-        File source = new File("src/main/java/com/nebula/client/net/"
-                + owner.getSimpleName() + ".java");
+        File source = new File("src/main/kotlin/com/nebula/client/net/"
+                + owner.getSimpleName() + ".kt");
         if (!source.isFile()) {
             fail(source.getPath() + " is missing from the source tree");
         }
