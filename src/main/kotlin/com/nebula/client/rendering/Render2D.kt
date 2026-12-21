@@ -28,7 +28,7 @@ object Render2D {
         if (width <= 0 || height <= 0) {
             return
         }
-        Render.rect(x, y, width, height, color)
+        Render.rect(x.toFloat(), y.toFloat(), width.toFloat(), height.toFloat(), color)
     }
 
     /** A vertical gradient, top to bottom — the installer's button fill. */
@@ -37,7 +37,9 @@ object Render2D {
         if (width <= 0 || height <= 0) {
             return
         }
-        Render.gradient(x, y, width, height, top, bottom, true)
+        Render.gradient(
+            x.toFloat(), y.toFloat(), width.toFloat(), height.toFloat(), top, bottom, true,
+        )
     }
 
     /** A left-to-right gradient, top to bottom of the surface untouched. */
@@ -53,7 +55,9 @@ object Render2D {
         if (width <= 0 || height <= 0) {
             return
         }
-        Render.gradient(x, y, width, height, left, right, false)
+        Render.gradient(
+            x.toFloat(), y.toFloat(), width.toFloat(), height.toFloat(), left, right, false,
+        )
     }
 
     /** A one-pixel hairline, the installer's `--line`. */
@@ -77,7 +81,10 @@ object Render2D {
         if (width <= 0 || height <= 0) {
             return
         }
-        Render.roundRect(x, y, width, height, maxOf(0, radius), color)
+        Render.roundRect(
+            x.toFloat(), y.toFloat(), width.toFloat(), height.toFloat(),
+            maxOf(0, radius).toFloat(), color,
+        )
     }
 
     /** A rounded surface with a one-pixel border of its own colour. */
@@ -136,7 +143,7 @@ object Render2D {
         val y0 = maxOf(0, minOf(screenHeight, y))
         val x1 = maxOf(x0, minOf(screenWidth, x + width))
         val y1 = maxOf(y0, minOf(screenHeight, y + height))
-        Render.clip(x0, y0, x1 - x0, y1 - y0)
+        Render.clip(x0.toFloat(), y0.toFloat(), (x1 - x0).toFloat(), (y1 - y0).toFloat())
     }
 
     @JvmStatic

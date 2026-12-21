@@ -133,9 +133,12 @@ object Fonts {
         if (nebula) {
             val factor = faceScale() * safeScale(scale)
             if (shadow) {
-                Render.text(text, x + 1, y + 1, shadowOf(color), FACE, factor)
+                Render.text(
+                    text, (x + 1).toFloat(), (y + 1).toFloat(),
+                    shadowOf(color), FACE, factor,
+                )
             }
-            Render.text(text, x, y, color, FACE, factor)
+            Render.text(text, x.toFloat(), y.toFloat(), color, FACE, factor)
             return
         }
         val factor = GAME_FONT_SCALE * safeScale(scale)
@@ -143,7 +146,7 @@ object Fonts {
         try {
             Render.translate(x.toFloat(), y.toFloat())
             Render.scale(factor)
-            Render.text(text, 0, 0, color, shadow)
+            Render.text(text, 0.0F, 0.0F, color, shadow)
         } finally {
             Render.pop()
         }
@@ -208,7 +211,7 @@ object Fonts {
         if (cached != null) {
             return cached
         }
-        val result = truncate(text, maxWidth, ToIntFunction { width(it) })
+        val result = truncate(text, maxWidth, ToIntFunction<String> { width(it) })
         if (truncated.size >= CACHE_LIMIT) {
             truncated.clear()
         }

@@ -20,7 +20,7 @@ class EventBus {
         if (type == null || listener == null) {
             return
         }
-        val existing = listeners.getOrPut(type) { ArrayList() }
+        val existing = listeners.getOrPut(type) { ArrayList<Consumer<*>>() }
         existing.add(listener)
     }
 
