@@ -123,7 +123,7 @@ public final class NebulaMenuScreen extends UiScreen {
     }
 
     @Override
-    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
+    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
         if (mouseButton != 0) {
             return;
         }
@@ -146,7 +146,7 @@ public final class NebulaMenuScreen extends UiScreen {
     }
 
     @Override
-    protected void keyTyped(char typedChar, int keyCode) throws IOException {
+    protected void keyTyped(char typedChar, int keyCode) {
         Keybinds keybinds = Client.get().keybinds();
         if (keyCode == Keyboard.KEY_ESCAPE
                 || (keybinds != null && keyCode == keybinds.clickGuiKeyCode())) {

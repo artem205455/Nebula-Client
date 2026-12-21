@@ -1041,7 +1041,7 @@ public final class ClickGuiScreen extends UiScreen {
     /* ------------------------------------------------------------------ */
 
     @Override
-    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
+    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
         // A click anywhere commits the text field first: the value belongs to
         // the setting it was typed into, not to the screen that showed the
         // field.
@@ -1299,7 +1299,7 @@ public final class ClickGuiScreen extends UiScreen {
     }
 
     @Override
-    public void handleMouseInput() throws IOException {
+    public void handleMouseInput() {
         super.handleMouseInput();
         int wheel = Mouse.getEventDWheel();
         if (wheel == 0) {
@@ -1328,7 +1328,7 @@ public final class ClickGuiScreen extends UiScreen {
     }
 
     @Override
-    protected void keyTyped(char typedChar, int keyCode) throws IOException {
+    protected void keyTyped(char typedChar, int keyCode) {
         if (editingText != null) {
             // The field owns the keyboard until Return or Esc commits it.
             if (keyCode == Keyboard.KEY_RETURN || keyCode == Keyboard.KEY_ESCAPE) {

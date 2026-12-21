@@ -135,7 +135,7 @@ public final class ProfilesScreen extends UiScreen {
     }
 
     @Override
-    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
+    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
         if (mouseButton == 0) {
             int fieldY = fieldTop();
             if (mouseX >= left && mouseX <= left + PANEL_WIDTH - 72
@@ -172,7 +172,7 @@ public final class ProfilesScreen extends UiScreen {
     }
 
     @Override
-    protected void keyTyped(char typedChar, int keyCode) throws IOException {
+    protected void keyTyped(char typedChar, int keyCode) {
         if (editing) {
             if (keyCode == Keyboard.KEY_RETURN) {
                 saveCurrent();

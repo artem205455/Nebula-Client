@@ -172,7 +172,7 @@ public final class SettingsScreen extends UiScreen {
     }
 
     @Override
-    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
+    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
         if (mouseButton == 0) {
             int y = top + 4;
             for (int i = 0; i < settings.size(); i++) {
