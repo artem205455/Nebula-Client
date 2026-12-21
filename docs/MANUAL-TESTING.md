@@ -126,10 +126,12 @@ report.
 
 ## 1. The client starts
 
-**Do:** start the game, look at the main menu, open and close the ClickGUI with
-`RSHIFT`, then quit.
+**Do:** start the game, look at the main menu, press `RSHIFT` to open and close
+the compact Nebula menu, open **Mods** to see the ClickGUI and close it with
+Esc, then quit.
 
-**Expected:** the Nebula main menu, the ClickGUI opens and closes, the game does
+**Expected:** the Nebula main menu, the compact menu opens and closes with
+`RSHIFT`, the ClickGUI opens from Mods and closes with Esc, and the game does
 not crash.
 
 **In the log:** `[nebula] Nebula Client 1.0.0 for Minecraft 1.8.9`,
