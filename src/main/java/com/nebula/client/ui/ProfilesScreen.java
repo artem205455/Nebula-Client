@@ -5,7 +5,6 @@ import com.nebula.client.core.Dirty;
 import com.nebula.client.rendering.Colors;
 import com.nebula.client.rendering.Fonts;
 import com.nebula.client.rendering.Render2D;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiScreen;
@@ -135,7 +134,7 @@ public final class ProfilesScreen extends UiScreen {
     }
 
     @Override
-    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
+    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
         if (mouseButton == 0) {
             int fieldY = fieldTop();
             if (mouseX >= left && mouseX <= left + PANEL_WIDTH - 72
@@ -172,7 +171,7 @@ public final class ProfilesScreen extends UiScreen {
     }
 
     @Override
-    protected void keyTyped(char typedChar, int keyCode) throws IOException {
+    protected void keyTyped(char typedChar, int keyCode) {
         if (editing) {
             if (keyCode == Keyboard.KEY_RETURN) {
                 saveCurrent();

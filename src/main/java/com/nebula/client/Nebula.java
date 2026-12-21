@@ -1,35 +1,46 @@
 package com.nebula.client;
 
-import com.nebula.client.core.Brand;
 import com.nebula.client.core.Client;
 import com.nebula.client.integrity.IntegrityChecker;
-import net.minecraftforge.fml.common.FMLCommonHandler;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.common.event.FMLInitializationEvent;
-import net.minecraftforge.fml.relauncher.Side;
+import dev.xavier.stein.loader.api.SteinMod;
+import dev.xavier.stein.loader.api.event.Events;
+import dev.xavier.stein.loader.api.event.GameStarted;
+import dev.xavier.stein.loader.api.event.GameStarting;
+import dev.xavier.stein.loader.api.event.GameStopping;
 
 /**
- * The Forge entry point, and the only class Forge knows about.
+ * The Stein Loader entry point, and the only class the Loader knows about.
  *
- * <p>Everything else lives behind {@link Client}. This class does one thing per
- * phase and nothing else, so the mod's lifecycle stays readable: the client is
- * assembled during init, and the installation is checked off the game thread
- * straight after.</p>
+ * <p>Everything else lives behind {@link Client}. The constructor registers
+ * three lifecycle listeners and nothing else: the client is assembled before the
+ * game starts, its Controls key binds are registered once the game has read
+ * options.txt — the Loader requires that order, or the defaults would overwrite
+ * the player's choice — and the settings file is flushed when the game stops.</p>
+ *
+ * <p>Stein Loader is client-only, so there is no server side to guard against:
+ * the Loader loads this mod in the client, and it runs on any vanilla server.</p>
  */
-@Mod(modid = Brand.MOD_ID, name = Brand.NAME, version = Brand.VERSION,
-        acceptedMinecraftVersions = "[" + Brand.MINECRAFT_VERSION + "]",
-        clientSideOnly = true)
-public final class Nebula {
+public final class Nebula implements SteinMod {
 
-    @Mod.EventHandler
-    public void init(FMLInitializationEvent event) {
-        // clientSideOnly keeps this jar off a dedicated server; the guard is the
-        // second lock on the same door, because a crash there would be somebody
-        // else's outage.
-        if (FMLCommonHandler.instance().getSide() != Side.CLIENT) {
-            return;
-        }
-        Client.get().bootstrap();
-        IntegrityChecker.refreshAsync();
+    public Nebula() {
+        Events.on(
+                GameStarting.class,
+                e -> {
+                    Client.get().bootstrap();
+                    IntegrityChecker.refreshAsync();
+                });
+        Events.on(
+                GameStarted.class,
+                e -> {
+                    Client.get().bootstrap();
+                    Client.get().keybinds().register();
+                });
+        Events.on(
+                GameStopping.class,
+                e -> {
+                    if (Client.get().bootstrapped()) {
+                        Client.get().config().flush();
+                    }
+                });
     }
 }

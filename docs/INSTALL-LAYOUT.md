@@ -4,14 +4,15 @@ Three repositories, three jobs, one direction:
 
 ```
 Nebula Installer  ──installs──►  Nebula Launcher  ──installs──►  Nebula Client
-                                 (Java 8, Minecraft,
-                                  Forge, the mod)
+                                 (Stein, Java 25,
+                                  Minecraft 1.8.9, the mod)
 ```
 
 The installer installs the **launcher** and nothing else. The launcher installs
-and updates the **client**, prepares Minecraft 1.8.9 Forge, and starts the game.
-This document is the client's side of that contract: what is written, by whom, and
-what an update may touch.
+and updates the **client**, prepares the Stein configuration (Stein Bridge,
+Stein Loader, Java 25 and the patched game) and starts the game with OpenGL as
+its graphics API. This document is the client's side of that contract: what is
+written, by whom, and what an update may touch.
 
 ## Who owns what
 
@@ -19,11 +20,11 @@ what an update may touch.
 | --- | --- | --- |
 | `<install dir>/Nebula.exe` | Nebula Installer (from the launcher's release) | no — that is the launcher's own update |
 | `<install dir>/.nebula/install.json` | Nebula Installer | no |
-| `<gamedir>/.nebula/client/1.8.9.jar` | **Nebula Launcher**, from the signed client release | **yes** |
-| `<gamedir>/.nebula/client.json` | **Nebula Launcher** | yes (rewritten with the jar) |
-| `<gamedir>/.nebula/client-files.json` | **Nebula Launcher**, from the release or from the installed jar | yes |
-| `<gamedir>/mods/` | the player | **never** — the launcher puts no client here |
-| `<gamedir>/libraries/`, `assets/`, `versions/` | **Nebula Launcher**, from Mojang and Forge | never (not in a release) |
+| `<gamedir>/mods/NebulaClient.steinmod` | **Nebula Launcher**, from the signed client release | **yes** |
+| `<gamedir>/.nebula/client.json` | **Nebula Launcher** | yes (rewritten with the mod) |
+| `<gamedir>/mods/` (every other file) | the player | **never** |
+| `<gamedir>/versions/1.8.9-SteinLoader/` | **Nebula Launcher**, with Stein Bridge/Loader | never (not in a client release) |
+| `<gamedir>/libraries/`, `assets/` | **Nebula Launcher / Stein installer** | never |
 | `<gamedir>/config/nebula/**` | **Nebula Client**, at runtime | **never** |
 | `<gamedir>/saves/`, `screenshots/`, `options.txt` | the game | **never** |
 
@@ -37,59 +38,36 @@ The client writes exactly two things, and only these:
 
 ## The client release
 
-A GitHub release publishes three assets, and one of them is signed:
+A GitHub release publishes two assets, and one of them is signed:
 
 ```
-client-manifest.json                  the signed manifest (schema 2, component client)
-nebula-client-<version>.zip            the ZIP, carrying the jar at the path below
-1.8.9.jar                              the jar itself, the file the manifest names
+client-manifest.json                  the signed manifest (component client)
+NebulaClient.steinmod                  the mod itself, the file the manifest names
 ```
 
-The manifest names the jar (`package.format: "jar"`, `package.url` the asset
-above), so the launcher installs that file and never unpacks the ZIP. The ZIP is
-the other artefact of the same release: it carries exactly
-`.nebula/client/1.8.9.jar` and `nebula-files.json`, never
-`mods/NebulaClient-<version>.jar`, and the jar inside it is byte-identical to the
-published `1.8.9.jar` — which is the file the signed digest describes. The
-release workflow checks all three after uploading them, and re-downloads them to
-compare the size and SHA-256 with what it built.
+The manifest names the mod (`package.format: "jar"`, the mod itself published as
+it is; `package.url` is the asset above), so the launcher installs that file as
+`<gamedir>/mods/NebulaClient.steinmod` and never unpacks it. Stein Loader loads
+`.steinmod` files from the game's `mods` folder.
+
+`NebulaClient.steinmod` is the Nebula Client for Minecraft 1.8.9 on Stein
+Loader: a jar with `com/nebula/client/Nebula.class`, `steinmod.json`,
+`assets/nebula/lang/en_US.lang`, its assets and **no** `net/minecraft/` classes.
+It is Java 25 and runs on Stein Bridge, not on Forge and not on Java 8.
 
 A release is one push of the `publish/client` branch (the version from
 `gradle.properties`), one `client-v<version>` tag, or one run of the `Release
-client` workflow; each publishes the three assets and removes any other
-`nebula-client-*.zip` left under the rolling `client-stable` tag.
-
-The signed manifest's `package.format` says which shape a client release has, and
-the launcher installs by that statement — never by the file's name or extension:
-
-```
-format: jar                            format: zip
-1.8.9.jar                              nebula-files.json
-  the mod itself                       .nebula/client/1.8.9.jar
-```
-
-`1.8.9.jar` is the Nebula Client for Minecraft 1.8.9: a Forge mod with
-`com/nebula/client/Nebula.class` and `mcmod.info` that names Nebula, and **no**
-`net/minecraft/` classes. It is not a vanilla Minecraft jar — the game's own jar
-is `versions/1.8.9/1.8.9.jar`, which the launcher prepares from Mojang's
-metadata and which launchwrapper starts from. The mod is never copied into
-`mods/`: the launcher attaches it to the class path of the launch command
-(`clientJar`), and Forge 1.8.9 discovers `@Mod` classes on every class path
-entry.
+client` workflow; each publishes the two assets and removes any package of the
+old Forge layout (`1.8.9.jar`, `nebula-client-*.zip`) left under the rolling
+`client-stable` tag.
 
 The launcher verifies the release's SHA-256 (and its size, when the manifest
-states one) against the signed manifest, checks a jar's shape and `mcmod.info`
-before a byte is copied, unpacks a zip into `<gamedir>/.nebula-client-staging`
-and verifies every entry against its checksums, and then installs
-`.nebula/client/1.8.9.jar`. It keeps the checksum manifest at
-`.nebula/client-files.json`. Nothing else in the game directory is touched.
-
-An installation that already holds the published jar is not downloaded again:
-its SHA-256 and size are compared with the manifest first, so a reinstall of the
-same release — and a Play on an installed client — transfer no bytes at all. An
-update also removes what an earlier layout left behind: `mods/NebulaClient-*.jar`
-and any other `.nebula/client/*.jar`, so one installation never holds two
-clients that Forge would both load.
+states one) against the signed manifest, checks the file is a Stein mod
+(`steinmod.json` with id `nebula` and the entry class) before a byte is copied,
+and then installs `mods/NebulaClient.steinmod`. Nothing else in the game
+directory is touched. An installation that already holds the published mod is
+not downloaded again: its SHA-256 and size are compared with the manifest
+first.
 
 ## The launcher's record
 
@@ -98,50 +76,41 @@ clients that Forge would both load.
 | Field | Type | Used by the client for |
 | --- | --- | --- |
 | `product` | string | informational |
-| `version` | string | comparing the running jar with the installation |
+| `version` | string | comparing the running mod with the installation |
 | `channel` | string | shown on the client settings screen |
-| `format` | string | `jar` or `zip`, informational |
-| `sha256` | string | the release's digest (the jar's, for `format: jar`), informational |
-| `jar` | string | the jar path, relative to the game directory — `.nebula/client/1.8.9.jar` |
-| `jarSize`, `jarSha256` | int64, string | verifying the running jar |
+| `format` | string | `jar`, informational |
+| `sha256` | string | the release's digest, informational |
+| `mod` (or `jar`) | string | the mod path, relative to the game directory — `mods/NebulaClient.steinmod` |
+| `jarSize`, `jarSha256` | int64, string | verifying the running mod |
 | `installedAt` | RFC 3339 | informational |
 | `launcherVersion` | string | which launcher installed it |
 
-An older layout — a copy installed by an earlier launcher, which put the mod at
-`mods/NebulaClient-<version>.jar` and left no `jar` field — is still understood:
+An older record — a copy installed by an earlier launcher, which put the Forge
+jar at `.nebula/client/1.8.9.jar` and left no `mod` field — is still understood:
 the client falls back to the checksum manifest and to the record's `sha256`. Both
 are read in `integrity/InstallRecord.java`, and `integrity/IntegrityChecker.java`
 accepts `.nebula/client-files.json`, then `nebula-files.json`, then the recorded
-jar digest.
+digest. A development run (`build/stein/classes`) has no record, so the client
+reports "not installed".
 
-Discovery is a search rather than a guess, because a mod does not know where the
-launcher put the game directory: the game directory and up to three of its
-parents, then the directory holding this jar and up to four of its parents. A
-development run (`build/classes`) has no record, so the client reports "not an
-installed copy" instead of inventing a version.
+## The Stein configuration
 
-## Why an update cannot lose a setting
+The launcher prepares a Stein installation the game starts from without the
+Stein Client:
 
-1. A release contains one jar (or one package with one jar and one checksum
-   manifest). There is no file in it that the player owns.
-2. The launcher replaces files by renaming over them; it never deletes a folder.
-   `config/`, `saves/`, `screenshots/` and `options.txt` are not in a release,
-   and `mods/` only ever loses a `NebulaClient-*.jar` an older layout put there.
-3. A failed update leaves the previous jar in place, and the record is written
-   only after the new jar is verified.
-4. The client's own check reports a jar that does not match its record instead of
-   starting silently on a half-copied build.
+```
+<gamedir>/versions/1.8.9-SteinLoader/1.8.9-SteinLoader.json   Stein profile
+<gamedir>/versions/1.8.9-SteinLoader/1.8.9-SteinLoader.jar    patched game jar
+<gamedir>/libraries/dev/xavier/stein/steinbridge/…              Stein Bridge
+<gamedir>/libraries/dev/xavier/stein/steinloader/…              Stein Loader (core and API)
+<gamedir>/libraries/…                                          LWJGL 3 and the game's libraries
+<gamedir>/assets/                                              the game's assets
+```
 
-## Launcher compatibility
-
-This client needs four facts and no cooperation:
-
-| It needs | Where it comes from |
-| --- | --- |
-| which build is running | `.nebula/client.json` → `version` |
-| whether its files are intact | `.nebula/client-files.json`, or the recorded jar digest |
-| where its jar is | `.nebula/client.json` → `jar` |
-| that it was launched by Forge 1.8.9 | the jar's own `mcmod.info` and `@Mod` metadata |
-
-There is no handshake file, no lock and no serial. The client reads the record
-and never writes it.
+The game starts on Java 25 with main class
+`dev.xavier.stein.bridge.launch.Main`, the libraries and the patched game jar
+on the class path, the natives folder and the asset index. The launcher adds
+`-Dsteinbridge.gfx.api=opengl`, so Stein GFX draws on OpenGL 4.1+ core instead
+of Vulkan. The launcher leaves the player's own `versions/1.8.9/` and
+`libraries/` game files as they are: the patched jar is derived from the
+player's own game jar on the player's machine and is never redistributed.

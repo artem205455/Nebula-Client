@@ -1,15 +1,16 @@
 # Nebula Client: what to test by hand, in order
 
-The build proves that the mod compiles against Minecraft 1.8.9's own mappings,
-that a legacy 64×32 skin is widened to 64×64 pixel by pixel, that one batch
-carries at most 64 UUIDs, and that the game's classes still have the fields and
-methods the mod finds in them (`build` and `test` in CI). What no CI can show is
-what the game draws: that needs a client. This file is that list, in the order it
-is worth doing, and it needs no knowledge of the mod's insides.
+The build proves that the mod compiles against Minecraft 1.8.9's own mappings
+through the Stein SDK, that a legacy 64×32 skin is widened to 64×64 pixel by
+pixel, that one batch carries at most 64 UUIDs, and that the packed `.steinmod`
+is well formed (`build` and `test` in CI). What no CI can show is what the game
+draws: that needs a client with Stein Bridge, an OpenGL 4.1 context and a
+display. This file is that list, in the order it is worth doing, and it needs no
+knowledge of the mod's insides.
 
-You need: Minecraft 1.8.9 Forge, one account linked in the launcher (with a skin
-and a cape), and — from test 4 on — a second account or a second client, and a
-server you may join.
+You need: Minecraft 1.8.9 running through Stein Bridge on Java 25 with Stein
+Loader, one account linked in the launcher (with a skin and a cape), and — from
+test 4 on — a second account or a second client, and a server you may join.
 
 ## Before you start
 
@@ -17,14 +18,16 @@ server you may join.
 
 | What | Where |
 | --- | --- |
-| The mod's jar | `NebulaClient/build/libs/NebulaClient-1.0.0.jar` (`gradle build`) |
-| The package the launcher installs | `NebulaClient/build/client/` → `.nebula/client/1.8.9.jar` and `nebula-files.json` (the `format: zip` shape); `NebulaClient/build/dist/1.8.9.jar` is the `format: jar` one |
-| The same package from CI | the `build` job's artifact `nebula-client-package` → `nebula-client-1.0.0.zip` |
-| A development client | `gradle runClient` |
+| The mod | `NebulaClient/build/libs/NebulaClient.steinmod` (`./gradlew build`) |
+| The file the launcher installs | the same `.steinmod`, as `<gamedir>/mods/NebulaClient.steinmod` |
+| The same mod from CI | the `build` job's artifact `nebula-client-steinmod` |
+| A development client | `./gradlew runClient` (passes `-Dsteinbridge.gfx.api=opengl`) |
 
-The toolchain is the one 1.8.9 requires: **JDK 8**, Forge **1.8.9-11.15.1.2318**,
-ForgeGradle 2.1 and Gradle 2.14.1. Installing through the launcher prepares all
-of that; a client built with anything newer does not load.
+The toolchain is Stein's: **JDK 25**, Gradle 9.8 (the wrapper) and the Stein
+Gradle plugin 0.3.0. The game runs on Stein Bridge, which supplies Java 25,
+LWJGL 3 and Stein GFX; installing through the launcher prepares the Stein
+configuration, and the launch passes `-Dsteinbridge.gfx.api=opengl`, so the
+interface is drawn by Stein GFX over OpenGL.
 
 ### The file the launcher writes
 

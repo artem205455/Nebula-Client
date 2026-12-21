@@ -1,62 +1,38 @@
 package com.nebula.client.rendering;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.ScaledResolution;
-import org.lwjgl.opengl.GL11;
+import dev.xavier.stein.loader.api.Render;
 
 /**
- * Flat two-dimensional drawing: rectangles, gradients, hairlines, outlines and a
- * scissor.
+ * Flat two-dimensional drawing: rectangles, gradients, hairlines, rounded
+ * surfaces and a clip rectangle.
  *
- * <p>Shapes delegate to the game's own {@code Gui} primitives, which is what
- * every vanilla screen draws with, so no second renderer is introduced and no
- * shader is required. The installer's surfaces are flat rectangles and hairlines
- * with a single accent gradient; that is exactly what this class can express.</p>
+ * <p>Everything delegates to the Stein drawing API ({@link Render}). The game
+ * runs on Stein GFX, the only renderer: its fixed-function pipeline and the
+ * game's {@code Gui.drawRect} are not available to a mod, and direct OpenGL
+ * calls draw nothing. Shapes are ARGB rectangles; a rounded corner is drawn by
+ * {@link Render#roundRect}, and a panel is a rounded surface with a one-pixel
+ * border of its own colour.</p>
  */
-public final class Render2D extends Gui {
+public final class Render2D {
 
-    private static final Render2D DELEGATE = new Render2D();
-
-    private static ScaledResolution resolution;
-    private static int resolutionWidth = -1;
-    private static int resolutionHeight = -1;
+    private static int clipDepth;
 
     private Render2D() {
     }
 
-    /**
-     * The screen resolution, measured once per resize rather than per call.
-     *
-     * <p>A {@code ScaledResolution} reads the window size, the scale factor and
-     * the game's settings; the HUD asks for the size of the screen several times
-     * in every frame, and constructing one per call was an object per frame for a
-     * number that only changes when the window does.</p>
-     */
-    private static ScaledResolution scaled() {
-        Minecraft mc = Minecraft.getMinecraft();
-        if (resolution == null || resolutionWidth != mc.displayWidth
-                || resolutionHeight != mc.displayHeight) {
-            resolution = new ScaledResolution(mc);
-            resolutionWidth = mc.displayWidth;
-            resolutionHeight = mc.displayHeight;
-        }
-        return resolution;
-    }
-
     public static int scaledWidth() {
-        return scaled().getScaledWidth();
+        return Render.guiWidth();
     }
 
     public static int scaledHeight() {
-        return scaled().getScaledHeight();
+        return Render.guiHeight();
     }
 
     public static void rect(int x, int y, int width, int height, int color) {
         if (width <= 0 || height <= 0) {
             return;
         }
-        DELEGATE.drawRect(x, y, x + width, y + height, color);
+        Render.rect(x, y, width, height, color);
     }
 
     /** A vertical gradient, top to bottom — the installer's button fill. */
@@ -64,20 +40,15 @@ public final class Render2D extends Gui {
         if (width <= 0 || height <= 0) {
             return;
         }
-        DELEGATE.drawGradientRect(x, y, x + width, y + height, top, bottom);
+        Render.gradient(x, y, width, height, top, bottom, true);
     }
 
-    /** A left-to-right gradient, drawn as narrow vertical slices. */
+    /** A left-to-right gradient, top to bottom of the surface untouched. */
     public static void horizontalGradient(int x, int y, int width, int height, int left, int right) {
         if (width <= 0 || height <= 0) {
             return;
         }
-        int step = Math.max(1, width / 32);
-        for (int dx = 0; dx < width; dx += step) {
-            int sliceWidth = Math.min(step, width - dx);
-            float t = (dx + (sliceWidth * 0.5F)) / width;
-            rect(x + dx, y, sliceWidth, height, Colors.mix(left, right, t));
-        }
+        Render.gradient(x, y, width, height, left, right, false);
     }
 
     /** A one-pixel hairline, the installer's {@code --line}. */
@@ -93,76 +64,83 @@ public final class Render2D extends Gui {
         rect(x + width - 1, y + 1, 1, height - 2, color);
     }
 
-    /**
-     * A filled rectangle with its corners cut back by a few pixels, row by row.
-     *
-     * <p>The ClickGUI's panel is the one surface that is not a plain rectangle:
-     * the reference rounds it by about four pixels. Each row's inset follows a
-     * quarter circle, so the corner is a curve rather than a staircase.</p>
-     */
+    /** A filled rectangle with its corners cut back by {@code radius} pixels. */
     public static void rounded(int x, int y, int width, int height, int radius, int color) {
         if (width <= 0 || height <= 0) {
             return;
         }
-        int r = Math.min(radius, Math.min(width / 2, height / 2));
-        if (r <= 0) {
-            rect(x, y, width, height, color);
-            return;
-        }
-        rect(x + r, y, width - (2 * r), height, color);
-        for (int i = 0; i < r; i++) {
-            int dy = r - i - 1;
-            int inset = r - (int) Math.round(Math.sqrt(((double) r * r) - ((double) dy * dy)));
-            rect(x + inset, y + i, width - (2 * inset), 1, color);
-            rect(x + inset, y + height - 1 - i, width - (2 * inset), 1, color);
-        }
+        Render.roundRect(x, y, width, height, Math.max(0, radius), color);
     }
 
     /** A rounded surface with a one-pixel border of its own colour. */
     public static void panel(int x, int y, int width, int height, int radius, int fill, int border) {
+        if (width <= 0 || height <= 0) {
+            return;
+        }
         rounded(x, y, width, height, radius, border);
-        rounded(x + 1, y + 1, width - 2, height - 2, Math.max(0, radius - 1), fill);
+        if (width > 2 && height > 2) {
+            rounded(x + 1, y + 1, width - 2, height - 2, Math.max(0, radius - 1), fill);
+        }
     }
 
     /**
      * The accent glow the installer puts under the logo and the primary button:
-     * a few stacked translucent rectangles, widening outwards.
+     * a few stacked translucent rounded surfaces, widening outwards.
      */
     public static void glow(int x, int y, int width, int height, int color) {
         int spread = 3;
+        int radius = Math.min(8, Math.min(width, height) / 2);
         for (int i = spread; i >= 1; i--) {
             int alpha = (int) ((color >>> 24) * (0.12F * (spread - i + 1)));
-            rect(x - i, y - i, width + (i * 2), height + (i * 2), Colors.alpha(color, alpha));
+            rounded(x - i, y - i, width + (i * 2), height + (i * 2),
+                    radius + i, Colors.alpha(color, alpha));
         }
     }
 
     /**
      * Clips subsequent drawing to a rectangle, in scaled GUI coordinates.
      *
-     * <p>The rectangle is clamped to the screen first: a scissor box that reaches
-     * past an edge produces a clip region the driver need not honour, which
-     * shows up as a panel that draws outside its own bounds.</p>
+     * <p>The rectangle is clamped to the screen first: a clip that reaches past
+     * an edge is a clipped surface at the wrong place. Nested calls share one
+     * clip because the renderer keeps a single clip stack; the outer rectangle
+     * stays in force until the last matching {@link #scissorEnd()}.</p>
      */
     public static void scissorStart(int x, int y, int width, int height) {
-        Minecraft mc = Minecraft.getMinecraft();
-        ScaledResolution resolution = scaled();
-        int factor = Math.max(1, resolution.getScaleFactor());
-        int screenWidth = resolution.getScaledWidth();
-        int screenHeight = resolution.getScaledHeight();
-
+        if (clipDepth++ > 0) {
+            return;
+        }
+        int screenWidth = scaledWidth();
+        int screenHeight = scaledHeight();
         int x0 = Math.max(0, Math.min(screenWidth, x));
         int y0 = Math.max(0, Math.min(screenHeight, y));
-        int x1 = Math.max(0, Math.min(screenWidth, x + width));
-        int y1 = Math.max(0, Math.min(screenHeight, y + height));
-        int clippedWidth = Math.max(0, x1 - x0);
-        int clippedHeight = Math.max(0, y1 - y0);
-        int glY = mc.displayHeight - ((y0 + clippedHeight) * factor);
-
-        GL11.glEnable(GL11.GL_SCISSOR_TEST);
-        GL11.glScissor(x0 * factor, glY, clippedWidth * factor, clippedHeight * factor);
+        int x1 = Math.max(x0, Math.min(screenWidth, x + width));
+        int y1 = Math.max(y0, Math.min(screenHeight, y + height));
+        Render.clip(x0, y0, x1 - x0, y1 - y0);
     }
 
     public static void scissorEnd() {
-        GL11.glDisable(GL11.GL_SCISSOR_TEST);
+        if (clipDepth <= 0) {
+            return;
+        }
+        if (--clipDepth == 0) {
+            Render.unclip();
+        }
+    }
+
+    /** Pushes the current transform, then translates by {@code (x, y)}. */
+    public static void push() {
+        Render.push();
+    }
+
+    public static void translate(float x, float y) {
+        Render.translate(x, y);
+    }
+
+    public static void scale(float factor) {
+        Render.scale(factor);
+    }
+
+    public static void pop() {
+        Render.pop();
     }
 }

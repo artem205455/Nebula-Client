@@ -8,14 +8,15 @@ import java.util.Map;
  * menu's buttons and the HUD's own icons.
  *
  * <p>Each icon is an 8 × 8 bitmap written as text, so it is reviewable in a diff
- * and needs no texture file: Minecraft 1.8.9 can draw a texture, but a mod that
- * ships nine PNGs for nine icons is nine files to keep in step with the cards.
- * One pixel of the bitmap is one GUI pixel; at the card's 12 px the icon is
- * scaled by repeating each pixel, which keeps it crisp instead of blurred.</p>
+ * and needs no texture file. One pixel of the bitmap is one GUI pixel; at the
+ * card's 12 px the icon is scaled by integer edge coverage, which keeps it
+ * crisp instead of blurred.</p>
  *
- * <p>The bitmap is parsed once per icon, not once per frame: an icon drawn in
- * every frame used to walk seven strings and their characters to find the same
- * pixels again.</p>
+ * <p>Every lit pixel is one rectangle drawn through the Stein drawing API
+ * ({@link com.nebula.client.rendering.Render2D#rect}). An icon has at most a few
+ * dozen lit pixels, and the bitmap is parsed once per icon, not once per frame.
+ * The old OpenGL quad batch is gone: under Stein GFX a mod may not call
+ * fixed-function OpenGL.</p>
  */
 public final class Glyphs {
 
@@ -58,11 +59,11 @@ public final class Glyphs {
             "..####..", ".#....#.", "#...#..#", "#...#..#",
             "#...####", ".#....#.", "..####..", "........"});
         put("chip", new String[]{
-            "..#..#..", "########", "#.#..#.#", "#......#",
-            "#.#..#.#", "########", "..#..#..", "........"});
+            "..#..#..", "..####..", "########", "#.####.#",
+            "#.####.#", "########", "..####..", "..#..#.."});
         put("keyboard", new String[]{
-            "########", "#.#.#..#", "#......#", "#.##.#.#",
-            "#......#", "#.#..#.#", "########", "........"});
+            ".######.", "#......#", "#.##.##.", "#......#",
+            "#..##..#", "#......#", ".######.", "........"});
         put("magnifier", new String[]{
             "..####..", ".#....#.", "#......#", "#......#",
             ".#....#.", "..####..", "....##..", "......##"});
@@ -154,21 +155,30 @@ public final class Glyphs {
         ICONS.put(id, pixels);
     }
 
-    /** Draws the icon for an id at (x, y), {@link #SIZE} pixels square. */
+    /** Draws an 8x8 icon in one OpenGL batch, preserving the caller's state. */
     public static void draw(String id, int x, int y, int colour) {
-        int[] pixels = icon(id);
-        for (int i = 0; i < pixels.length; i += 2) {
-            Render2D.rect(x + pixels[i], y + pixels[i + 1], 1, 1, colour);
-        }
+        draw(id, x, y, SIZE, colour);
     }
 
-    /** Draws the same icon at an arbitrary size, as whole pixel blocks. */
+    /**
+     * Draws an 8x8 icon into exact bounds. Every source pixel is mapped with
+     * integer edge coverage, so 7px, 12px and 18px requests retain their bounds
+     * without stretching the whole icon to a rounded integer scale.
+     */
     public static void draw(String id, int x, int y, int size, int colour) {
-        int scale = Math.max(1, size / SIZE);
+        if (size <= 0) {
+            return;
+        }
         int[] pixels = icon(id);
         for (int i = 0; i < pixels.length; i += 2) {
-            Render2D.rect(x + (pixels[i] * scale), y + (pixels[i + 1] * scale),
-                    scale, scale, colour);
+            int left = (pixels[i] * size) / SIZE;
+            int top = (pixels[i + 1] * size) / SIZE;
+            int right = ((pixels[i] + 1) * size) / SIZE;
+            int bottom = ((pixels[i + 1] + 1) * size) / SIZE;
+            if (right <= left || bottom <= top) {
+                continue;
+            }
+            Render2D.rect(x + left, y + top, right - left, bottom - top, colour);
         }
     }
 

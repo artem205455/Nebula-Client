@@ -1,7 +1,7 @@
 package com.nebula.client.rendering;
 
-import net.minecraft.client.renderer.GlStateManager;
-import org.lwjgl.opengl.GL11;
+import dev.xavier.stein.loader.api.Mesh;
+import dev.xavier.stein.loader.api.Render;
 
 /**
  * The Nebula mark, in the game.
@@ -15,14 +15,16 @@ import org.lwjgl.opengl.GL11;
  * new mark is invented; the SVG travels with the client so the two can be
  * compared.</p>
  *
- * <p>A vector port rather than a texture because Minecraft 1.8.9 bundles no SVG
- * rasteriser. If the PNG is ever shipped at
- * {@code assets/nebula/textures/logo.png}, it can be drawn with the game's own
- * texture path in place of {@link #draw}.</p>
+ * <p>The mark is one static mesh of three coloured quads, built once and drawn
+ * through Stein GFX at any transform ({@link Render#mesh}). The old
+ * fixed-function {@code glBegin(GL_QUADS)} is gone: under Stein GFX a mod that
+ * calls OpenGL directly may draw nothing.</p>
  */
 public final class BrandMark {
 
     private static final float VB = 1024.0F;
+
+    private static Mesh mesh;
 
     private BrandMark() {
     }
@@ -32,69 +34,50 @@ public final class BrandMark {
         if (size <= 0.0F) {
             return;
         }
-        float unit = size / VB;
-        begin();
-
-        // The lit right face, cyan at the apex and the accent at the base.
-        quad(x, y, unit,
-                512, 56, 0xFF6FE3FF,
-                952, 968, 0xFF168CFF,
-                676, 968, 0xFF168CFF,
-                512, 616, 0xFF35B8FF);
-        // The shaded left face.
-        quad(x, y, unit,
-                512, 56, 0xFF35B8FF,
-                512, 616, 0xFF168CFF,
-                348, 968, 0xFF0B3E86,
-                72, 968, 0xFF0B3E86);
-        // The crossbar, the one lit stroke across the mark.
-        quad(x, y, unit,
-                348, 968, 0xFF168CFF,
-                512, 616, 0xFF35B8FF,
-                676, 968, 0xFF168CFF,
-                512, 928, 0xFF6FE3FF);
-
-        end();
+        Render.push();
+        try {
+            Render.translate(x, y);
+            Render.scale(size);
+            Render.mesh(mesh());
+        } finally {
+            Render.pop();
+        }
     }
 
-    private static void begin() {
-        GlStateManager.disableTexture2D();
-        GlStateManager.enableBlend();
-        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
-        GlStateManager.shadeModel(7425);
+    private static Mesh mesh() {
+        if (mesh == null || mesh.isReleased()) {
+            Mesh.Builder builder = Mesh.builder(Mesh.Primitive.QUADS, Mesh.Format.COLOR);
+            // The lit right face, cyan at the apex and the accent at the base.
+            quad(builder,
+                    512, 56, 0xFF6FE3FF,
+                    952, 968, 0xFF168CFF,
+                    676, 968, 0xFF168CFF,
+                    512, 616, 0xFF35B8FF);
+            // The shaded left face.
+            quad(builder,
+                    512, 56, 0xFF35B8FF,
+                    512, 616, 0xFF168CFF,
+                    348, 968, 0xFF0B3E86,
+                    72, 968, 0xFF0B3E86);
+            // The crossbar, the one lit stroke across the mark.
+            quad(builder,
+                    348, 968, 0xFF168CFF,
+                    512, 616, 0xFF35B8FF,
+                    676, 968, 0xFF168CFF,
+                    512, 928, 0xFF6FE3FF);
+            mesh = builder.build();
+        }
+        return mesh;
     }
 
-    private static void end() {
-        // Back to the state every vanilla screen expects: smooth shading and the
-        // font texture available.
-        GlStateManager.shadeModel(7425);
-        GlStateManager.enableTexture2D();
-        GlStateManager.enableBlend();
-        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
-    }
-
-    private static void quad(float originX, float originY, float unit,
+    private static void quad(Mesh.Builder builder,
             float ax, float ay, int aColour,
             float bx, float by, int bColour,
             float cx, float cy, int cColour,
             float dx, float dy, int dColour) {
-        GL11.glBegin(GL11.GL_QUADS);
-        colour(aColour);
-        GL11.glVertex2f(originX + (ax * unit), originY + (ay * unit));
-        colour(bColour);
-        GL11.glVertex2f(originX + (bx * unit), originY + (by * unit));
-        colour(cColour);
-        GL11.glVertex2f(originX + (cx * unit), originY + (cy * unit));
-        colour(dColour);
-        GL11.glVertex2f(originX + (dx * unit), originY + (dy * unit));
-        GL11.glEnd();
-    }
-
-    private static void colour(int argb) {
-        float a = (argb >>> 24) / 255.0F;
-        float r = ((argb >> 16) & 0xFF) / 255.0F;
-        float g = ((argb >> 8) & 0xFF) / 255.0F;
-        float b = (argb & 0xFF) / 255.0F;
-        GL11.glColor4f(r, g, b, a);
+        builder.vertex(ax / VB, ay / VB, 0.0D).color(aColour);
+        builder.vertex(bx / VB, by / VB, 0.0D).color(bColour);
+        builder.vertex(cx / VB, cy / VB, 0.0D).color(cColour);
+        builder.vertex(dx / VB, dy / VB, 0.0D).color(dColour);
     }
 }

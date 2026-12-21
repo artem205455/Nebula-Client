@@ -4,15 +4,13 @@ import com.nebula.client.config.ConfigManager;
 import com.nebula.client.config.ProfileManager;
 import com.nebula.client.cosmetics.CosmeticsManager;
 import com.nebula.client.events.EventBus;
-import com.nebula.client.events.ForgeBridge;
 import com.nebula.client.events.GameTickEvent;
 import com.nebula.client.events.Render2DEvent;
+import com.nebula.client.events.SteinBridge;
 import com.nebula.client.hud.HudManager;
 import com.nebula.client.modules.ModuleManager;
 import com.nebula.client.optimization.FrameClock;
 import com.nebula.client.optimization.OptimizationManager;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.fml.common.FMLCommonHandler;
 
 /**
  * The client, assembled once.
@@ -20,8 +18,8 @@ import net.minecraftforge.fml.common.FMLCommonHandler;
  * <p>Construction order is a dependency order and is the only place it is
  * written down: the clock and the optimisations exist before the modules that
  * read them, the modules exist before the HUD that draws them, the config exists
- * before anything is loaded from disk, and Forge is registered last so no event
- * can arrive before the client is whole.</p>
+ * before anything is loaded from disk, and the event bridge is registered last
+ * so no event can arrive before the client is whole.</p>
  */
 public final class Client {
 
@@ -83,15 +81,10 @@ public final class Client {
         events.subscribe(GameTickEvent.class, event -> clicks.sample());
         events.subscribe(GameTickEvent.class, this::onTick);
 
-        keybinds.register();
-        // Forge answers two buses and this launcher needs both. The game's
-        // events — a screen opening, the overlay, chat — are posted on
-        // MinecraftForge's; a client tick is posted on FML's own bus, which is
-        // why registering only the first left Right Shift unanswered: no tick
-        // arrived, so nothing polled the key.
-        ForgeBridge bridge = new ForgeBridge(events);
-        MinecraftForge.EVENT_BUS.register(bridge);
-        FMLCommonHandler.instance().bus().register(bridge);
+        // The Loader's events — a tick, the HUD frame, chat and the screen
+        // opening — are translated here into the client's own bus, so no module
+        // imports stein's event classes.
+        new SteinBridge(events).register();
 
         if (config.isFirstRun()) {
             modules.applyFirstRunDefaults();
@@ -112,6 +105,10 @@ public final class Client {
         // The product is free: no ticket stands between a player and the
         // cosmetics, and nothing here can refuse to draw them.
         cosmetics.tick();
+    }
+
+    public boolean bootstrapped() {
+        return bootstrapped;
     }
 
     public EventBus events() {

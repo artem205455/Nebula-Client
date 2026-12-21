@@ -1,9 +1,10 @@
 name: CI
 
-# Two required checks:
-#   build — compiles the mod with the toolchain 1.8.9 requires, assembles the
-#           client package the launcher installs, and verifies its structure
-#   test  — the structural checks in nebulaVerify plus checkBrandVersion
+# Two required checks, both on GitHub-hosted runners:
+#   build — compiles the mod with JDK 25 and the Stein SDK and packs
+#           build/libs/NebulaClient.steinmod, the file Stein Loader loads
+#   test  — the structural checks in nebulaVerify and every pure check that
+#           needs no Minecraft client
 on:
   push:
     branches: [main]
@@ -20,81 +21,60 @@ concurrency:
 jobs:
   build:
     name: build
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      # Nothing here pushes to the repository, so the checkout does not keep
-      # the token in the working tree's git configuration.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
-      # Minecraft 1.8.9 and ForgeGradle 2.1 only run on Java 8.
+      # The mod is Java 25 (the game on Stein Bridge runs on Java 25 and
+      # LWJGL 3); the old Forge toolchain (Java 8) is no longer used.
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
-          java-version: "8"
+          java-version: "25"
 
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-        with:
-          gradle-version: "2.14.1"
 
-      # A javac failure prints its errors before a long Gradle stack trace, which
-      # buries them at the bottom of the log. Re-emit every compiler error as an
-      # annotation, so it shows on the pull request and at the end of the log.
-      - name: Build the mod jar
-        run: |
-          set +e
-          gradle build --no-daemon --console=plain > build.log 2>&1
-          status=$?
-          if [ "$status" -ne 0 ]; then
-            echo "::error::gradle build failed"
-            grep -E '^\S+\.java:[0-9]+: error:' build.log | head -n 40 | while IFS= read -r line; do
-              file=$(printf '%s' "$line" | sed -E 's#^.*/src/#src/#; s#:[0-9]+: error:.*##')
-              lineno=$(printf '%s' "$line" | sed -E 's#^.*\.java:([0-9]+): error:.*#\1#')
-              message=$(printf '%s' "$line" | sed -E 's#^.*\.java:[0-9]+: error: ##')
-              echo "::error file=$file,line=$lineno::$message"
-            done
-            echo "----- compiler errors -----"
-            grep -E '\.java:[0-9]+: error:' build.log | head -n 60 || true
-            echo "----- end of log -----"
-            tail -n 25 build.log || true
-            exit 1
-          fi
-
-      # Both artefacts a release publishes, with every check that can be made
-      # without the game: the jar, the package, the ZIP, and the source layout.
-      - name: Assemble the artefacts
-        run: gradle nebulaVerify --no-daemon --console=plain
-
-      # The production artefacts are the reobfuscated mod jar and the ZIP that
-      # carries it: the files the release workflow publishes and checks.
-      - name: Stage the artefacts
+      # The Stein Gradle plugin downloads stein-sdk.jar, the MCP mappings from
+      # Forge's maven and — when no 1.8.9 installation is present — the game
+      # jar and its libraries from Mojang's metadata, all checked by SHA-1.
+      - name: Build the Stein mod
+        shell: bash
         run: |
           set -euo pipefail
-          version=$(sed -n 's/^nebula_version=//p' gradle.properties)
-          test -f build/dist/1.8.9.jar
-          test -f "build/dist/nebula-client-${version}.zip"
-          mkdir -p dist
-          cp build/dist/1.8.9.jar dist/1.8.9.jar
-          cp "build/dist/nebula-client-${version}.zip" dist/
-          ls -la dist
+          bash gradlew build --no-daemon --console=plain --stacktrace
+          test -f build/libs/NebulaClient.steinmod
 
-      - name: Keep the artefacts
+      - name: Stage the mod
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp build/libs/NebulaClient.steinmod dist/
+          sha256sum dist/NebulaClient.steinmod > dist/NebulaClient.steinmod.sha256
+          ls -la dist
+          sha256sum -c dist/NebulaClient.steinmod.sha256
+
+      # Artifact storage is metered: a quota exhausted by other runs must not
+      # turn a green build red, so the upload is allowed to fail softly.
+      - name: Keep the mod
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: nebula-client
+          name: nebula-client-steinmod
           path: |
-            dist/1.8.9.jar
-            dist/nebula-client-*.zip
-            build/client/nebula-files.json
+            dist/NebulaClient.steinmod
+            dist/NebulaClient.steinmod.sha256
           if-no-files-found: error
+          retention-days: 3
 
   test:
     name: test
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      # Nothing here pushes to the repository, so the checkout does not keep
-      # the token in the working tree's git configuration.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
@@ -102,37 +82,31 @@ jobs:
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
-          java-version: "8"
+          java-version: "25"
 
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-        with:
-          gradle-version: "2.14.1"
 
-      # There is no JUnit harness that runs without a Minecraft client, so the
-      # checks that do not need the game run here: every source file in the
-      # package it declares, a release jar that carries the mod and not the game,
-      # and a checksum manifest that describes the jar beside it.
+      # nebulaVerify: package layout, no Forge and no direct OpenGL, the packed
+      # .steinmod's entry point, manifest, Controls translations and assets.
       - name: Structural checks
-        run: gradle nebulaVerify --no-daemon --console=plain
+        shell: bash
+        run: bash gradlew nebulaVerify checkBrandVersion --no-daemon --console=plain
 
-      # The brand version is checked by the build already; running it on its own
-      # keeps the failure readable when someone bumps only one of the two places.
-      - name: Version agreement
-        run: gradle checkBrandVersion --no-daemon --console=plain
-
-      # The cosmetics logic that runs without the game: a legacy 64x32 skin is
-      # widened to the 64x64 shape the game draws, and one batch carries at
-      # most the contract's 64 UUIDs.
-      - name: Cosmetics checks
-        run: gradle nebulaCosmeticsCheck --no-daemon --console=plain
-
-      # The clicks-per-second counter, driven by a clock and a mouse the check
-      # controls: the sliding window, the edges, the two buttons apart and the
-      # window a screen clears.
-      - name: Clicks checks
-        run: gradle nebulaClicksCheck --no-daemon --console=plain
-
-      # Every setting type written and read back, and a damaged value proved to
-      # fall back to its default rather than throwing.
-      - name: Settings checks
-        run: gradle nebulaSettingsCheck --no-daemon --console=plain
+      # The pure checks: each is one main class run on the JVM, not a JUnit
+      # test, because this project has no JUnit harness. They load our compiled
+      # classes and the named game jar, but start no game and need no display.
+      - name: Headless checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash gradlew --no-daemon --console=plain \
+            nebulaAnimationsCheck \
+            nebulaFontCheck \
+            nebulaFrameClockCheck \
+            nebulaHudPlacementCheck \
+            nebulaHudStateCheck \
+            nebulaClicksCheck \
+            nebulaKeyNamesCheck \
+            nebulaSettingsCheck \
+            nebulaCosmeticsCheck \
+            nebulaNetworkCheck

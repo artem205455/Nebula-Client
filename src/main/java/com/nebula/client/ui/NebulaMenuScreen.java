@@ -12,7 +12,6 @@ import com.nebula.client.rendering.Colors;
 import com.nebula.client.rendering.Fonts;
 import com.nebula.client.rendering.Glyphs;
 import com.nebula.client.rendering.Render2D;
-import java.io.IOException;
 import java.util.List;
 import net.minecraft.client.gui.GuiScreen;
 import org.lwjgl.input.Keyboard;
@@ -123,7 +122,7 @@ public final class NebulaMenuScreen extends UiScreen {
     }
 
     @Override
-    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
+    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
         if (mouseButton != 0) {
             return;
         }
@@ -146,7 +145,7 @@ public final class NebulaMenuScreen extends UiScreen {
     }
 
     @Override
-    protected void keyTyped(char typedChar, int keyCode) throws IOException {
+    protected void keyTyped(char typedChar, int keyCode) {
         Keybinds keybinds = Client.get().keybinds();
         if (keyCode == Keyboard.KEY_ESCAPE
                 || (keybinds != null && keyCode == keybinds.clickGuiKeyCode())) {

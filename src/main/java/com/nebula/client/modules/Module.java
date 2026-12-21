@@ -12,9 +12,9 @@ import java.util.List;
  * One thing the client can do, switchable from the ClickGUI.
  *
  * <p>A module owns its settings and its own state machine; it does not own a
- * screen, a file, or a Forge event. Everything it reacts to arrives through the
- * client's bus or through the manager's tick, which keeps a module small and
- * makes the whole set testable and loadable in any order.</p>
+ * screen, a file, or a Loader event. Everything it reacts to arrives through
+ * the client's bus or through the manager's tick, which keeps a module small
+ * and makes the whole set testable and loadable in any order.</p>
  */
 public abstract class Module {
 
@@ -25,7 +25,7 @@ public abstract class Module {
     private final List<Setting> settings = new ArrayList<Setting>();
     private final List<Setting> readOnlySettings = Collections.unmodifiableList(settings);
 
-    /** The client's bus, so a module can listen without touching Forge. */
+    /** The client's bus, so a module can listen without touching Stein's events. */
     protected final EventBus events;
 
     private boolean enabled;

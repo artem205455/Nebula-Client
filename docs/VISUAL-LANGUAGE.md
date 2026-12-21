@@ -37,11 +37,12 @@ menu, the main menu, the ClickGUI header and the installer show one mark.
 
 ## Typography
 
-Two faces exist, and Client settings switches between them: `Nebula font`, the
-product's own bitmap face in `rendering/NebulaFont`, and `Minecraft font`, the
-game's own. The Nebula face is the default because it is the only one of the two
-that carries Cyrillic; a character it lacks is drawn with the game's font at the
-same cursor, so a missing glyph is a fallback rather than a hole.
+Two faces exist, and Client settings switches between them: `Nebula font`, Stein's
+interface face (`Typeface.TEXT` through `Render.text`), and `Minecraft font`, the
+game's own font (`Render.text` with its shadow flag). Stein's face is the
+default; both are drawn by Stein GFX on OpenGL, and the old bitmap atlas is
+gone. `Fonts` scales Stein's face to the 18-pixel line height the layouts were
+designed for and keeps the same width, truncation and label rules.
 
 Both faces keep the installer's *rules*; its Segoe UI cannot come along, because
 1.8.9 has no font renderer that loads a TrueType file.
@@ -49,7 +50,7 @@ Both faces keep the installer's *rules*; its Segoe UI cannot come along, because
 | Installer | Here |
 | --- | --- |
 | 11 px uppercase, letter-spaced, `--dim` — `.label`, `.brand-name` | `Fonts.label()`: same case, same role, same colour |
-| 13–15 px UI text, `--text` | `Fonts.text()` at the game's 9 px line height |
+| 13–15 px UI text, `--text` | `Fonts.text()` at the 18 px interface line height |
 | One accent underline under the wordmark | the same 1 px accent rule under `NEBULA` and the watermark |
 | No italics, no weights below 600 | uppercase and colour carry the hierarchy instead |
 
@@ -101,9 +102,10 @@ a shaded left face and the crossbar across them — the product's mark, in the
 Nothing is redrawn by eye: `brand/logo.png` is the authoritative mark, the SVG is
 a vector of it, and the drawing is the SVG's own coordinates.
 
-The mark is drawn as three quads, not as a texture, because Minecraft 1.8.9 bundles
-no SVG rasteriser: the shape scales to the 18 px of the menu and the 42 px of the
-main menu without a second asset to keep in step.
+The mark is drawn as one static `Mesh` of three coloured quads through Stein GFX
+(`Render.mesh`), not as fixed-function OpenGL and not as a texture, because
+Minecraft 1.8.9 bundles no SVG rasteriser: the shape scales to the 18 px of the
+menu and the 42 px of the main menu without a second asset to keep in step.
 
 There is one mark. The round mark of the previous client is not drawn anywhere,
 and a screen that showed it beside this one would be two products.

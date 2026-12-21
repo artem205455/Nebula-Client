@@ -25,7 +25,7 @@ concurrency:
 jobs:
   gitleaks:
     name: gitleaks
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ubuntu-latest
     # The action lists the pull request's own commits to scan them: that is a
     # read of `pull-requests`, and it writes nothing.
     permissions:

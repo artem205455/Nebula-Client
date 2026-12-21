@@ -8,7 +8,6 @@ import com.nebula.client.rendering.BrandMark;
 import com.nebula.client.rendering.Colors;
 import com.nebula.client.rendering.Fonts;
 import com.nebula.client.rendering.Render2D;
-import java.io.IOException;
 import java.util.List;
 import net.minecraft.client.gui.GuiScreen;
 import org.lwjgl.input.Keyboard;
@@ -62,15 +61,31 @@ public final class HudEditorScreen extends GuiScreen {
     }
 
     private int screenWidth(HudModule module) {
-        return HudPlacement.toScreen(module.getScaledWidth(), hudScale());
+        return Math.round(module.getWidth() * module.getScale() * hudScale());
     }
 
     private int screenHeight(HudModule module) {
-        return HudPlacement.toScreen(module.getScaledHeight(), hudScale());
+        return Math.round(module.getHeight() * module.getScale() * hudScale());
+    }
+
+    private int railWidth() {
+        return Math.max(100, Math.min(RAIL_WIDTH, (width - 190) / 2));
+    }
+
+    private int panelWidth() {
+        return Math.max(150, Math.min(PANEL_WIDTH, width - railWidth() - 54));
+    }
+
+    private int buttonWidth() {
+        return Math.max(56, Math.min(BUTTON_WIDTH, (width - 52) / 4));
+    }
+
+    private int buttonTotal() {
+        return (buttonWidth() * 4) + (BUTTON_GAP * 3);
     }
 
     private int propertyX() {
-        return Math.max(RAIL_X + RAIL_WIDTH + 12, width - PANEL_WIDTH - 14);
+        return Math.max(RAIL_X + railWidth() + 12, width - panelWidth() - 14);
     }
 
     private int propertyY() {
@@ -80,7 +95,7 @@ public final class HudEditorScreen extends GuiScreen {
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         float dt = Client.get().config().interfaceSettings().isAnimating()
-                ? Animations.frameDelta() : 1.0F;
+                ? Animations.screenDelta() : 1.0F;
         fade = Animations.approach(fade, closing ? 0.0F : 1.0F,
                 1.0F / Animations.FADE, dt);
         if (closing && fade <= 0.01F) {
@@ -88,15 +103,20 @@ public final class HudEditorScreen extends GuiScreen {
             return;
         }
 
-        Render2D.rect(0, 0, width, height, Colors.alpha(Colors.BG,
-                Math.round(0xB8 * fade)));
-        drawCanvasGrid();
-        Client.get().hud().drawAll();
-        drawHeader();
-        drawElementRail();
-        drawSelection();
-        drawProperties(mouseX, mouseY);
-        drawFooter(mouseX, mouseY);
+        Render2D.push();
+        try {
+            Render2D.rect(0, 0, width, height, Colors.alpha(Colors.BG,
+                    Math.round(0xB8 * fade)));
+            drawCanvasGrid();
+            Client.get().hud().drawAll();
+            drawHeader();
+            drawElementRail();
+            drawSelection();
+            drawProperties(mouseX, mouseY);
+            drawFooter(mouseX, mouseY);
+        } finally {
+            Render2D.pop();
+        }
     }
 
     private void drawHeader() {
@@ -110,8 +130,8 @@ public final class HudEditorScreen extends GuiScreen {
     }
 
     private void drawCanvasGrid() {
-        int left = RAIL_X + RAIL_WIDTH + 18;
-        int right = width - PANEL_WIDTH - 18;
+        int left = RAIL_X + railWidth() + 18;
+        int right = width - panelWidth() - 18;
         int top = 64;
         int bottom = height - 64;
         if (right <= left || bottom <= top) {
@@ -129,7 +149,7 @@ public final class HudEditorScreen extends GuiScreen {
     private void drawElementRail() {
         List<HudModule> elements = Client.get().modules().hud();
         int panelHeight = Math.min(height - 140, 50 + elements.size() * RAIL_ROW);
-        Render2D.panel(RAIL_X, RAIL_Y, RAIL_WIDTH, panelHeight, 8,
+        Render2D.panel(RAIL_X, RAIL_Y, railWidth(), panelHeight, 8,
                 Colors.PANEL, Colors.LINE);
         Fonts.textScaled("HUD ELEMENTS", RAIL_X + 14, RAIL_Y + 10,
                 Colors.DIM, false, 1.0F);
@@ -139,15 +159,16 @@ public final class HudEditorScreen extends GuiScreen {
             int y = rowY(i);
             boolean active = module == selected;
             if (active) {
-                Render2D.rounded(RAIL_X + 6, y, RAIL_WIDTH - 12, RAIL_ROW - 2,
+                Render2D.rounded(RAIL_X + 6, y, railWidth() - 12, RAIL_ROW - 2,
                         5, Colors.SURFACE_HOVER);
                 Render2D.rect(RAIL_X + 6, y + 4, 2, RAIL_ROW - 10, Colors.accent());
             }
             int colour = active ? Colors.TEXT
                     : (module.isEnabled() ? Colors.DIM : Colors.alpha(Colors.DIM, 0x88));
-            Fonts.textScaled(Fonts.truncateScaled(module.getName(), 140, 1.05F),
+            Fonts.textScaled(Fonts.truncateScaled(module.getName(),
+                    Math.max(1, railWidth() - 60), 1.05F),
                     RAIL_X + 16, y + 6, colour, false, 1.05F);
-            switchPill(RAIL_X + RAIL_WIDTH - 42, y + 6,
+            switchPill(RAIL_X + railWidth() - 42, y + 6,
                     module.isEnabled() ? 1.0F : 0.0F);
         }
     }
@@ -169,7 +190,10 @@ public final class HudEditorScreen extends GuiScreen {
             int w = screenWidth(module);
             int h = screenHeight(module);
             int border = active ? Colors.accent() : Colors.alpha(Colors.LINE, 0xCC);
-            Render2D.outline(x - 2, y - 2, w + 4, h + 4, border);
+            int padding = Client.get().config().interfaceSettings().isHudBackground()
+                    ? Math.round(HudManager.padding() * module.getScale() * hudScale()) : 0;
+            Render2D.outline(x - padding - 1, y - padding - 1,
+                    w + padding * 2 + 2, h + padding * 2 + 2, border);
             if (active) {
                 Render2D.rounded(x + w - (HANDLE / 2), y + h - (HANDLE / 2),
                         HANDLE, HANDLE, 3, Colors.accentSoft());
@@ -192,7 +216,7 @@ public final class HudEditorScreen extends GuiScreen {
         int x = propertyX();
         int y = propertyY();
         int panelHeight = PANEL_HEADER + (ROWS.length * PANEL_ROW) + 14;
-        Render2D.panel(x, y, PANEL_WIDTH, panelHeight, 8, Colors.PANEL, Colors.LINE);
+        Render2D.panel(x, y, panelWidth(), panelHeight, 8, Colors.PANEL, Colors.LINE);
         Fonts.textScaled("POSITION & SCALE", x + 14, y + 10,
                 Colors.DIM, false, 1.0F);
         if (selected == null) {
@@ -202,7 +226,7 @@ public final class HudEditorScreen extends GuiScreen {
         }
         for (int i = 0; i < ROWS.length; i++) {
             drawPropertyRow(i, x + 14, y + PANEL_HEADER + (i * PANEL_ROW),
-                    PANEL_WIDTH - 28, mouseX, mouseY);
+                    panelWidth() - 28, mouseX, mouseY);
         }
     }
 
@@ -253,11 +277,19 @@ public final class HudEditorScreen extends GuiScreen {
     }
 
     private float maxX() {
-        return Math.max(24.0F, (Render2D.scaledWidth() / hudScale()) - 24.0F);
+        if (selected == null) {
+            return 1.0F;
+        }
+        return Math.max(2.0F, (Render2D.scaledWidth() / hudScale())
+                - selected.getScaledWidth() - HudManager.padding());
     }
 
     private float maxY() {
-        return Math.max(24.0F, (Render2D.scaledHeight() / hudScale()) - 24.0F);
+        if (selected == null) {
+            return 1.0F;
+        }
+        return Math.max(2.0F, (Render2D.scaledHeight() / hudScale())
+                - selected.getScaledHeight() - HudManager.padding());
     }
 
     private void applyRow(int index, float fraction) {
@@ -282,7 +314,7 @@ public final class HudEditorScreen extends GuiScreen {
         }
         int x = propertyX();
         int y = propertyY();
-        if (mouseX < x || mouseX > x + PANEL_WIDTH
+        if (mouseX < x || mouseX > x + panelWidth()
                 || mouseY < y + PANEL_HEADER
                 || mouseY > y + PANEL_HEADER + (ROWS.length * PANEL_ROW)) {
             return -1;
@@ -292,35 +324,39 @@ public final class HudEditorScreen extends GuiScreen {
 
     private float propertyFraction(int row, int mouseX) {
         int x = propertyX() + 14 + 62;
-        int trackWidth = PANEL_WIDTH - 28 - 62 - 52;
+        int trackWidth = panelWidth() - 28 - 62 - 52;
         return trackWidth <= 0 ? 0.0F : (float) (mouseX - x) / trackWidth;
     }
 
     private void drawFooter(int mouseX, int mouseY) {
-        Fonts.textScaled("DRAG  MOVE     CORNER  RESIZE     ARROWS  PRECISE POSITION",
-                RAIL_X, height - 48, Colors.DIM, false, 1.0F);
-        int total = (BUTTON_WIDTH * 4) + (BUTTON_GAP * 3);
+        if (width >= 600) {
+            Fonts.textScaled("DRAG  MOVE     CORNER  RESIZE     ARROWS  PRECISE POSITION",
+                    RAIL_X, height - 48, Colors.DIM, false, 1.0F);
+        }
+        int buttonWidth = buttonWidth();
+        int total = buttonTotal();
         int x = width - total - 14;
         int y = height - BUTTON_HEIGHT - 12;
         button("RESET", x, y, mouseX, mouseY, false);
-        button("SCALE", x + BUTTON_WIDTH + BUTTON_GAP, y, mouseX, mouseY, false);
-        button("DEFAULTS", x + ((BUTTON_WIDTH + BUTTON_GAP) * 2), y, mouseX, mouseY, false);
-        button("DONE", x + ((BUTTON_WIDTH + BUTTON_GAP) * 3), y, mouseX, mouseY, true);
+        button("SCALE", x + buttonWidth + BUTTON_GAP, y, mouseX, mouseY, false);
+        button("DEFAULTS", x + ((buttonWidth + BUTTON_GAP) * 2), y, mouseX, mouseY, false);
+        button("DONE", x + ((buttonWidth + BUTTON_GAP) * 3), y, mouseX, mouseY, true);
     }
 
     private void button(String label, int x, int y, int mouseX, int mouseY, boolean primary) {
-        boolean over = mouseX >= x && mouseX <= x + BUTTON_WIDTH
+        int buttonWidth = buttonWidth();
+        boolean over = mouseX >= x && mouseX <= x + buttonWidth
                 && mouseY >= y && mouseY <= y + BUTTON_HEIGHT;
         if (primary) {
-            Render2D.gradient(x, y, BUTTON_WIDTH, BUTTON_HEIGHT,
+            Render2D.gradient(x, y, buttonWidth, BUTTON_HEIGHT,
                     Colors.accent(), Colors.accentStrong());
         } else {
-            Render2D.rounded(x, y, BUTTON_WIDTH, BUTTON_HEIGHT, 6,
+            Render2D.rounded(x, y, buttonWidth, BUTTON_HEIGHT, 6,
                     over ? Colors.SURFACE_HOVER : Colors.SURFACE);
-            Render2D.outline(x, y, BUTTON_WIDTH, BUTTON_HEIGHT,
+            Render2D.outline(x, y, buttonWidth, BUTTON_HEIGHT,
                     over ? Colors.alpha(Colors.accent(), 0x88) : Colors.LINE);
         }
-        Fonts.centeredScaled(label, x + (BUTTON_WIDTH / 2), y + 9,
+        Fonts.centeredScaled(label, x + (buttonWidth / 2), y + 9,
                 primary ? 0xFFFFFFFF : (over ? Colors.TEXT : Colors.DIM), false, 1.0F);
     }
 
@@ -333,7 +369,7 @@ public final class HudEditorScreen extends GuiScreen {
     }
 
     private int railRow(int mouseX, int mouseY) {
-        if (mouseX < RAIL_X || mouseX > RAIL_X + RAIL_WIDTH) {
+        if (mouseX < RAIL_X || mouseX > RAIL_X + railWidth()) {
             return -1;
         }
         List<HudModule> elements = Client.get().modules().hud();
@@ -373,7 +409,7 @@ public final class HudEditorScreen extends GuiScreen {
     }
 
     @Override
-    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
+    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
         if (mouseButton != 0) {
             return;
         }
@@ -392,7 +428,7 @@ public final class HudEditorScreen extends GuiScreen {
         int rail = railRow(mouseX, mouseY);
         if (rail >= 0) {
             HudModule module = Client.get().modules().hud().get(rail);
-            if (mouseX >= RAIL_X + RAIL_WIDTH - 48) {
+            if (mouseX >= RAIL_X + railWidth() - 48) {
                 module.toggle();
                 Dirty.mark();
                 return;
@@ -420,13 +456,14 @@ public final class HudEditorScreen extends GuiScreen {
     }
 
     private boolean clickButtons(int mouseX, int mouseY) {
-        int total = (BUTTON_WIDTH * 4) + (BUTTON_GAP * 3);
+        int buttonWidth = buttonWidth();
+        int total = buttonTotal();
         int x = width - total - 14;
         int y = height - BUTTON_HEIGHT - 12;
         if (mouseY < y || mouseY > y + BUTTON_HEIGHT) {
             return false;
         }
-        if (mouseX >= x && mouseX <= x + BUTTON_WIDTH) {
+        if (mouseX >= x && mouseX <= x + buttonWidth) {
             if (selected != null) {
                 selected.resetPlacement();
                 Client.get().hud().clamp(selected);
@@ -434,8 +471,8 @@ public final class HudEditorScreen extends GuiScreen {
             save();
             return true;
         }
-        int scaleX = x + BUTTON_WIDTH + BUTTON_GAP;
-        if (mouseX >= scaleX && mouseX <= scaleX + BUTTON_WIDTH) {
+        int scaleX = x + buttonWidth + BUTTON_GAP;
+        if (mouseX >= scaleX && mouseX <= scaleX + buttonWidth) {
             if (selected != null) {
                 selected.setScale(1.0F);
                 Client.get().hud().clamp(selected);
@@ -443,8 +480,8 @@ public final class HudEditorScreen extends GuiScreen {
             save();
             return true;
         }
-        int defaultsX = x + ((BUTTON_WIDTH + BUTTON_GAP) * 2);
-        if (mouseX >= defaultsX && mouseX <= defaultsX + BUTTON_WIDTH) {
+        int defaultsX = x + ((buttonWidth + BUTTON_GAP) * 2);
+        if (mouseX >= defaultsX && mouseX <= defaultsX + buttonWidth) {
             List<HudModule> elements = Client.get().modules().hud();
             for (int i = 0; i < elements.size(); i++) {
                 HudModule element = elements.get(i);
@@ -454,8 +491,8 @@ public final class HudEditorScreen extends GuiScreen {
             save();
             return true;
         }
-        int doneX = x + ((BUTTON_WIDTH + BUTTON_GAP) * 3);
-        if (mouseX >= doneX && mouseX <= doneX + BUTTON_WIDTH) {
+        int doneX = x + ((buttonWidth + BUTTON_GAP) * 3);
+        if (mouseX >= doneX && mouseX <= doneX + buttonWidth) {
             save();
             closing = true;
             return true;
@@ -517,7 +554,7 @@ public final class HudEditorScreen extends GuiScreen {
     }
 
     @Override
-    public void handleMouseInput() throws IOException {
+    public void handleMouseInput() {
         super.handleMouseInput();
         int wheel = Mouse.getEventDWheel();
         if (wheel == 0 || selected == null) {
@@ -533,7 +570,7 @@ public final class HudEditorScreen extends GuiScreen {
     }
 
     @Override
-    protected void keyTyped(char typedChar, int keyCode) throws IOException {
+    protected void keyTyped(char typedChar, int keyCode) {
         if (selected != null && dragging == null && arrow(keyCode)) {
             return;
         }

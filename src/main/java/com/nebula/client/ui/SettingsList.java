@@ -5,7 +5,6 @@ import com.nebula.client.rendering.Animations;
 import com.nebula.client.rendering.Colors;
 import com.nebula.client.rendering.Fonts;
 import com.nebula.client.rendering.Render2D;
-import net.minecraft.client.renderer.GlStateManager;
 
 /**
  * One setting, drawn the same way in the ClickGUI and on the client settings
@@ -70,12 +69,15 @@ public final class SettingsList {
     public static void drawScaled(Setting setting, int x, int y, int width,
             int mouseX, int mouseY, float dt, float scale) {
         float factor = safeScale(scale);
-        GlStateManager.pushMatrix();
-        GlStateManager.translate((float) x, (float) y, 0.0F);
-        GlStateManager.scale(factor, factor, 1.0F);
-        draw(setting, 0, 0, Math.max(1, Math.round(width / factor)),
-                Math.round((mouseX - x) / factor), Math.round((mouseY - y) / factor), dt);
-        GlStateManager.popMatrix();
+        Render2D.push();
+        try {
+            Render2D.translate(x, y);
+            Render2D.scale(factor);
+            draw(setting, 0, 0, Math.max(1, Math.round(width / factor)),
+                    Math.round((mouseX - x) / factor), Math.round((mouseY - y) / factor), dt);
+        } finally {
+            Render2D.pop();
+        }
     }
 
     public static boolean containsScaled(int x, int y, int width,
@@ -102,7 +104,7 @@ public final class SettingsList {
         if (Float.isNaN(scale) || Float.isInfinite(scale)) {
             return 1.0F;
         }
-        return Math.max(0.75F, Math.min(2.25F, scale));
+        return Math.max(0.25F, Math.min(2.25F, scale));
     }
 
     public static boolean click(Setting setting, int x, int y, int width, int mouseX, int mouseY) {

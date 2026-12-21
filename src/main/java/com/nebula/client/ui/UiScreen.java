@@ -3,7 +3,6 @@ package com.nebula.client.ui;
 import com.nebula.client.rendering.Animations;
 import com.nebula.client.rendering.Colors;
 import com.nebula.client.rendering.Render2D;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -56,14 +55,14 @@ public abstract class UiScreen extends GuiScreen {
 
     /** Advances the screen fade and returns the frame delta to pass down. */
     protected float frameDelta() {
-        float dt = Animations.frameDelta();
+        float dt = Animations.screenDelta();
         float speed = 1.0F / Animations.FADE;
         fade = Animations.approach(fade, 1.0F, speed, dt);
         return dt;
     }
 
     @Override
-    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
+    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
         if (mouseButton != 0) {
             return;
         }
@@ -75,7 +74,7 @@ public abstract class UiScreen extends GuiScreen {
     }
 
     @Override
-    protected void keyTyped(char typedChar, int keyCode) throws IOException {
+    protected void keyTyped(char typedChar, int keyCode) {
         if (keyCode == Keyboard.KEY_ESCAPE) {
             minecraft().displayGuiScreen(parent);
         }

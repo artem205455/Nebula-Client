@@ -1,12 +1,12 @@
 # Architecture
 
-One Forge mod, ten packages, and a dependency arrow that only ever points in one
-direction. Nothing is constructed in two places, and no subsystem knows how the
-others are built.
+One Stein Loader mod, ten packages, and a dependency arrow that only ever points
+in one direction. Nothing is constructed in two places, and no subsystem knows
+how the others are built.
 
 ```
               ┌────────────────────────────────────────────┐
-              │ Forge: @Mod, FMLInitializationEvent        │  Nebula.java
+              │ Stein Loader: SteinMod, GameStarting …      │  Nebula.java
               └───────────────────┬────────────────────────┘
                                   │ bootstrap()
               ┌───────────────────▼────────────────────────┐
@@ -26,20 +26,26 @@ others are built.
 
 ## Why it is split this way
 
-**`Nebula.java` is the only class Forge knows about.** It does one thing per
-lifecycle event: assemble the client, then start a checksum pass on another
-thread. Forge types appear in two other files — `ForgeBridge`, which listens, and
-`Module`'s subclasses, which do not.
+**`Nebula.java` is the only class Stein Loader knows about.** It implements
+`SteinMod` and does one thing per lifecycle event: assemble the client before
+the game starts, register the Controls keys after the game has read options.txt,
+then start a checksum pass on another thread. Stein types appear in one other
+file — `SteinBridge`, which listens to the Loader's typed events.
 
-**`ForgeBridge` is the only listener.** Forge events stop there and come out as
-five client events: a tick, a frame, a chat line, a GUI opening. This is not a
+**`SteinBridge` is the only listener.** Loader events stop there and come out as
+four client events: a tick, a frame, a chat line, a screen opening. This is not a
 competing event system; it is the translation layer, so a module that wants the
-clock never imports `net.minecraftforge.fml.common.gameevent`.
+clock never imports `dev.xavier.stein.loader.api.event`.
 
 **`Module` is state and hooks, not a screen and not a file.** A module owns its
 settings and its on/off state. It does not own a config entry, a ClickGUI row, or
-a Forge handler: `ModuleState` writes it, `CategoryPanel` draws it, `ModuleManager`
+a Loader listener: `ModuleState` writes it, `CategoryPanel` draws it, `ModuleManager`
 ticks it. Adding a module is one file plus one line in the manager.
+
+**`rendering` draws through Stein GFX only.** `Render2D` is the one class that
+calls `Render`; `Fonts`, `Glyphs` and `BrandMark` build on it. Stein GFX runs on
+OpenGL — the project forces the OpenGL backend — and nothing here calls OpenGL,
+`GlStateManager` or `Tessellator`. See [GRAPHICS.md](GRAPHICS.md).
 
 **`optimization` is consulted, not obeyed.** The switches live in one object so
 "is the HUD cache on?" has exactly one answer. A module turns a switch on and
@@ -51,14 +57,15 @@ off in `onEnable`/`onDisable`; nothing else writes to it.
 `File`.
 
 **`rendering` has no opinion about the game.** Flat rectangles, gradients,
-hairlines, text, a scissor, and the mark. Every screen is written in those terms,
-which is why the ClickGUI, the HUD and the main menu cannot drift apart.
+hairlines, text, a clip rectangle and the mark — all described to Stein GFX
+(`Render`, `Mesh`), which draws them on OpenGL. Every screen is written in those
+terms, which is why the ClickGUI, the HUD and the main menu cannot drift apart.
 
 ## The event flow, end to end
 
 ```
-Forge TickEvent.ClientTickEvent (END)
-        │  ForgeBridge
+Stein Loader ClientTick.End
+        │  SteinBridge
         ▼
    GameTickEvent ──► Client.onTick
                         ├─ ModuleManager.tick()      every enabled module, throttled
@@ -67,12 +74,15 @@ Forge TickEvent.ClientTickEvent (END)
                         ├─ ConfigManager.tick()      debounced autosave
                         └─ CosmeticsManager.tick()   what the players show
 
-Forge RenderGameOverlayEvent.Post (ALL)
-        │  ForgeBridge
+Stein Loader HudDraw.Top
+        │  SteinBridge
         ▼
    Render2DEvent ──► FrameClock (FPS)
                 └─► HudManager.drawAll()
 ```
+
+`SteinBridge` also listens to `ChatReceived` (a chat line, replaceable) and
+`ScreenOpen` (the vanilla main menu is replaced by `NebulaMainMenu`).
 
 ## The tick model
 
@@ -129,11 +139,13 @@ to the menu on its own key and closes on Esc.
 
 ## The text model
 
-Two faces draw every string: `NebulaFont`, a 5 × 7 bitmap face that the client
-draws itself and the only one of the two that carries Cyrillic, and the game's own
-`FontRenderer`. `Fonts` selects between them and draws a run of characters the
-Nebula face carries as one OpenGL batch; a character it lacks is drawn by the game's
-font at the same cursor, so a missing glyph is a fallback rather than a hole.
+Two faces draw every string, and Client settings switches between them: Stein's
+interface face (`Typeface.TEXT` through `Render.text`) and the game's own font
+(`Render.text` with its shadow flag). Both are drawn by Stein GFX on OpenGL; the
+old Nebula bitmap face and its OpenGL atlas are gone. `Fonts` keeps the same
+widths, truncated labels and 18-pixel line-height contract the layouts were
+designed for, and scales Stein's face so one line is 18 pixels high whatever
+height the face answers at scale 1.
 
 Widths and truncated labels are cached, because a HUD line measures itself every
 frame and the same string is measured again and again.
@@ -198,10 +210,10 @@ drawn is the answer in memory, and that answer is a minute old or less.
 
 ## Known limits
 
-* There is no in-game test suite: `gradle nebulaVerify` checks the source layout,
-  the jar's contents and the client package's checksum manifest, and `runClient`
-  is still the only way to see the interface. The README's Tests section says what
-  CI proves and what stays manual.
+* There is no in-game test suite: `gradle nebulaVerify` checks the source layout
+  and the packed `.steinmod`, the headless main classes check the pure logic, and
+  `runClient` is still the only way to see the interface. The README's Tests
+  section says what CI proves and what stays manual.
 * The HUD is drawn after the game's own overlay and before any screen, so a
   ClickGUI draws over it. That is the normal order and it is deliberate.
 * `Zoom` writes `gameSettings.fovSetting` while the key is held and restores it

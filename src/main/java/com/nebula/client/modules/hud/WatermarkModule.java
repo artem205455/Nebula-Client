@@ -57,7 +57,8 @@ public final class WatermarkModule extends HudModule {
     }
 
     private int markWidth() {
-        return mark.getValue() ? 16 : 0;
+        // BrandMark is drawn at 18px and reserves 24px before the wordmark.
+        return mark.getValue() ? 24 : 0;
     }
 
     private String label() {

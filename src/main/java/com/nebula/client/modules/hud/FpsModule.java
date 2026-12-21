@@ -40,7 +40,9 @@ public final class FpsModule extends HudModule {
 
     @Override
     public int getWidth() {
-        return HudText.singleWidth(text);
+        String widest = format.getIndex() == 1 ? "FPS 9999"
+                : (format.getIndex() == 2 ? "9999" : "9999 FPS");
+        return HudText.singleWidth(widest);
     }
 
     @Override

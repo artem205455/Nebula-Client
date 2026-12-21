@@ -22,6 +22,14 @@ public final class HudPlacementCheck {
                 HudPlacement.clampOrigin(190, 30, 200, 2) == 168);
         check("an oversized element stays anchored at the inset",
                 HudPlacement.clampOrigin(100, 300, 200, 2) == 2);
+        check("rectangles intersect when their areas overlap",
+                HudPlacement.overlaps(0, 0, 20, 20, 10, 10, 20, 20, 0));
+        check("the configured gap is enforced",
+                HudPlacement.overlaps(0, 0, 20, 20, 23, 0, 20, 20, 4));
+        check("rectangles at the exact gap do not collide",
+                !HudPlacement.overlaps(0, 0, 20, 20, 24, 0, 20, 20, 4));
+        check("separated rectangles remain independent",
+                !HudPlacement.overlaps(0, 0, 20, 20, 30, 30, 20, 20, 4));
         System.out.println("nebula-hud-placement: " + checks + " checks passed");
     }
 

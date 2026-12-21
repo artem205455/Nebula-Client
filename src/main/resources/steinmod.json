@@ -1,0 +1,9 @@
+{
+  "id": "nebula",
+  "name": "Nebula Client",
+  "version": "1.1.0",
+  "author": "Nebula",
+  "description": "Nebula Client for Minecraft 1.8.9 on Stein Loader: its own main menu and ClickGUI, a configurable HUD, profiles and client-side modules. No combat modules and no cheats.",
+  "entry": "com.nebula.client.Nebula",
+  "loader": "0.2.0"
+}

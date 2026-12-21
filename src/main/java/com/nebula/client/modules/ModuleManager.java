@@ -14,6 +14,7 @@ import com.nebula.client.modules.performance.HudOptimizerModule;
 import com.nebula.client.modules.performance.TickThrottleModule;
 import com.nebula.client.modules.utility.ChatTimestampsModule;
 import com.nebula.client.modules.visual.ZoomModule;
+import dev.xavier.stein.loader.api.Keys;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -23,7 +24,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
-import org.lwjgl.input.Keyboard;
 
 /**
  * Every module, in one list, plus the two loops that drive them: a tick and a
@@ -90,7 +90,7 @@ public final class ModuleManager {
     public void applyFirstRunDefaults() {
         Module zoom = byId.get("zoom");
         if (zoom != null) {
-            zoom.setKey(Keyboard.KEY_C);
+            zoom.setKey(Keys.KEY_C);
         }
     }
 
@@ -162,11 +162,11 @@ public final class ModuleManager {
         for (int i = 0; i < modules.size(); i++) {
             Module module = modules.get(i);
             int key = module.getKey();
-            if (key <= 0 || key >= Keyboard.KEYBOARD_SIZE) {
+            if (key <= 0 || key >= 256) {
                 continue;
             }
             Integer boxed = Integer.valueOf(key);
-            boolean down = !screenOpen && Keyboard.isKeyDown(key);
+            boolean down = !screenOpen && Keys.isDown(key);
             boolean wasDown = heldKeys.contains(boxed);
 
             if (down && !wasDown) {
