@@ -226,6 +226,9 @@ def steinClasses = tasks.register('steinClasses', Sync) {
     group = "stein"
     dependsOn tasks.named('classes')
     into layout.buildDirectory.dir('stein-classes')
+    // The standard library's META-INF files are unpacked next to the mod's own;
+    // the mod's run-time metadata is not needed twice, and none is a game class.
+    duplicatesStrategy = org.gradle.api.file.DuplicatesStrategy.EXCLUDE
     from sourceSets.main.output.classesDirs
     from({ modRuntime.files.collect { zipTree(it) } })
 }
