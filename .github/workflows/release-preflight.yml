@@ -3,9 +3,9 @@ name: Release preflight
 # Everything `release.yml` does, except publishing it.
 #
 # Builds the Stein mod, checks its structure, signs client-manifest.json for
-# NebulaClient.steinmod with a throwaway key generated for this run, reads the
-# signature back and uploads the mod as a short-lived Actions artifact. It never
-# reads the production signing key and cannot publish a release.
+# NebulaClient.steinmod with a throwaway key generated for this run and reads
+# the signature back. It never reads the production signing key and cannot
+# publish a release, and it uploads nothing to Actions Artifacts.
 
 on:
   pull_request:
@@ -176,22 +176,9 @@ jobs:
           sha256sum dist/NebulaClient.steinmod > dist/NebulaClient.steinmod.sha256
           cat dist/NebulaClient.steinmod.sha256
 
-      - name: Upload manual test build
-        continue-on-error: true
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: nebula-client-stein-preflight-${{ github.sha }}
-          path: |
-            dist/NebulaClient.steinmod
-            dist/NebulaClient.steinmod.sha256
-            dist/client-manifest.json
-          if-no-files-found: error
-          retention-days: 3
-
       - name: What this preflight did not do
         shell: bash
         run: |
           echo "no release was created, no tag was moved, no GitHub release asset was published,"
-          echo "and no production signing key was read: release.yml is the only"
-          echo "workflow that publishes the client. The short-lived Actions test artifact"
-          echo "is only for manual verification and expires after seven days."
+          echo "no Actions artifact was uploaded, and no production signing key was read:"
+          echo "release.yml is the only workflow that publishes the client."

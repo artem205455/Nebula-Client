@@ -57,18 +57,10 @@ jobs:
           ls -la dist
           sha256sum -c dist/NebulaClient.steinmod.sha256
 
-      # Artifact storage is metered: a quota exhausted by other runs must not
-      # turn a green build red, so the upload is allowed to fail softly.
-      - name: Keep the mod
-        continue-on-error: true
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: nebula-client-steinmod
-          path: |
-            dist/NebulaClient.steinmod
-            dist/NebulaClient.steinmod.sha256
-          if-no-files-found: error
-          retention-days: 3
+      # No Actions artifact is uploaded: the build job compiles the mod, stages
+      # it and prints its SHA-256, and nothing is kept between runs. release.yml
+      # publishes the same file to GitHub Releases when a client-v* tag is
+      # pushed.
 
   test:
     name: test
