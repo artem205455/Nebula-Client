@@ -1,5 +1,9 @@
 name: Runner maintenance
 
+# Kept for the legacy self-hosted runner's cache folder, but on a GitHub-hosted
+# runner: no job in this repository depends on a self-hosted runner any more.
+# The cleanup is safe when the folder does not exist.
+
 on:
   schedule:
     - cron: "17 3 * * *"
@@ -15,7 +19,7 @@ concurrency:
 jobs:
   maintenance:
     name: Safe runner cleanup and disk health
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       # Run before checkout so stale temp files can be reclaimed even when
@@ -65,7 +69,9 @@ jobs:
           echo "===== Inodes ====="
           df -i "$HOME" /tmp || true
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Detailed maintenance report
         shell: bash
