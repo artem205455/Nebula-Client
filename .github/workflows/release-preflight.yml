@@ -45,14 +45,14 @@ jobs:
         run: |
           set -euo pipefail
           declared="$(sed -n 's/^nebula_version=//p' gradle.properties)"
-          brand="$(sed -n 's/.*VERSION[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' src/main/java/com/nebula/client/core/Brand.java | head -n1)"
+          brand="$(sed -n 's/.*VERSION[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' src/main/kotlin/com/nebula/client/core/Brand.kt | head -n1)"
           mod="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' src/main/resources/steinmod.json | head -n1)"
           if [ -z "$declared" ] || [ -z "$brand" ] || [ -z "$mod" ]; then
-            echo "::error::cannot read the client version from gradle.properties, core/Brand.java or steinmod.json"
+            echo "::error::cannot read the client version from gradle.properties, core/Brand.kt or steinmod.json"
             exit 1
           fi
           if [ "$declared" != "$brand" ] || [ "$declared" != "$mod" ]; then
-            echo "::error::versions disagree: gradle.properties ${declared}, Brand.java ${brand}, steinmod.json ${mod}"
+            echo "::error::versions disagree: gradle.properties ${declared}, Brand.kt ${brand}, steinmod.json ${mod}"
             exit 1
           fi
           echo "client version: ${declared}"
