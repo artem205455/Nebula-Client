@@ -1,6 +1,6 @@
-package com.nebula.client.core;
+package com.nebula.client.core
 
-import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Keyboard
 
 /**
  * Compact labels for the key codes stored by Minecraft's KeyBinding objects.
@@ -8,47 +8,45 @@ import org.lwjgl.input.Keyboard;
  * buttons (button 0 is -100). Keeping this conversion in one place means HUD
  * labels always follow the configured binding instead of assuming WASD.
  */
-public final class KeyNames {
+object KeyNames {
 
-    private KeyNames() {
-    }
-
-    public static String label(int code) {
+    @JvmStatic
+    fun label(code: Int): String {
         if (code == 0) {
-            return "-";
+            return "-"
         }
         if (code < 0) {
-            int button = code + 100;
-            return button >= 0 ? "M" + (button + 1) : "?";
+            val button = code + 100
+            return if (button >= 0) "M" + (button + 1) else "?"
         }
         if (code == Keyboard.KEY_LSHIFT || code == Keyboard.KEY_RSHIFT) {
-            return "SHF";
+            return "SHF"
         }
         if (code == Keyboard.KEY_LCONTROL || code == Keyboard.KEY_RCONTROL) {
-            return "CTL";
+            return "CTL"
         }
         if (code == Keyboard.KEY_LMENU || code == Keyboard.KEY_RMENU) {
-            return "ALT";
+            return "ALT"
         }
         if (code == Keyboard.KEY_SPACE) {
-            return "SPC";
+            return "SPC"
         }
         if (code == Keyboard.KEY_UP) {
-            return "UP";
+            return "UP"
         }
         if (code == Keyboard.KEY_DOWN) {
-            return "DN";
+            return "DN"
         }
         if (code == Keyboard.KEY_LEFT) {
-            return "LT";
+            return "LT"
         }
         if (code == Keyboard.KEY_RIGHT) {
-            return "RT";
+            return "RT"
         }
-        String name = Keyboard.getKeyName(code);
-        if (name == null || name.length() == 0) {
-            return "?";
+        val name = Keyboard.getKeyName(code)
+        if (name == null || name.isEmpty()) {
+            return "?"
         }
-        return name.length() > 4 ? name.substring(0, 3) : name;
+        return if (name.length > 4) name.substring(0, 3) else name
     }
 }
