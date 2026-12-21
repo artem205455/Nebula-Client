@@ -44,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew build --no-daemon --console=plain --stacktrace
+          bash gradlew build --no-daemon --console=plain --stacktrace
           test -f build/libs/NebulaClient.steinmod
 
       - name: Stage the mod
@@ -86,7 +86,7 @@ jobs:
       # .steinmod's entry point, manifest, Controls translations and assets.
       - name: Structural checks
         shell: bash
-        run: ./gradlew nebulaVerify checkBrandVersion --no-daemon --console=plain
+        run: bash gradlew nebulaVerify checkBrandVersion --no-daemon --console=plain
 
       # The pure checks: each is one main class run on the JVM, not a JUnit
       # test, because this project has no JUnit harness. They load our compiled
@@ -95,7 +95,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew --no-daemon --console=plain \
+          bash gradlew --no-daemon --console=plain \
             nebulaAnimationsCheck \
             nebulaFontCheck \
             nebulaFrameClockCheck \

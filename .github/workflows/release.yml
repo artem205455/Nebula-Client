@@ -92,7 +92,7 @@ jobs:
         run: |
           set -euo pipefail
           version="${{ steps.meta.outputs.version }}"
-          ./gradlew build nebulaVerify --no-daemon --console=plain --stacktrace
+          bash gradlew build nebulaVerify --no-daemon --console=plain --stacktrace
           mod="build/libs/NebulaClient.steinmod"
           test -f "$mod"
           python3 - "$mod" "$version" <<'PY'
