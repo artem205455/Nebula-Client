@@ -25,7 +25,7 @@ class EventBus {
     }
 
     fun <T : Event> unsubscribe(type: Class<T>?, listener: Consumer<T>?) {
-        if (type == null) {
+        if (type == null || listener == null) {
             return
         }
         listeners[type]?.remove(listener)
