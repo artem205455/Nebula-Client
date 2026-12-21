@@ -20,7 +20,7 @@ import java.util.zip.ZipFile;
  * Stein Loader's boot for the Nebula runtime.
  *
  * <p>Nebula Client is not a file in the game's {@code mods} folder: it is installed
- * inside the Stein runtime, {@code versions/1.8.9-SteinLoader/nebula/NebulaClient.steinmod},
+ * inside the Stein runtime, {@code versions/1.8.9-SteinLoader/nebula/NebulaClient.jar},
  * and added here as a built-in mod. This class takes the place of the Loader's own
  * {@code dev.xavier.stein.loader.Boot} on the runtime class path; the launcher extracts
  * it from the client package before the game starts. The Loader's own discovery, its
@@ -39,7 +39,7 @@ public final class Boot implements ModSource {
 
     private static final String ID = "nebula";
     private static final String PROFILE = "1.8.9-SteinLoader";
-    private static final String CLIENT = "NebulaClient.steinmod";
+    private static final String CLIENT = "NebulaClient.jar";
 
     @Override
     public List<BootMod> discover(File gameDir) {

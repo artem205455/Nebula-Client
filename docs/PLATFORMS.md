@@ -32,7 +32,7 @@ Gradle plugin downloads the SDK, the mappings and the game's own files. The
 shipped artifact is `NebulaClient.steinmod`, not a native executable: the
 launcher verifies its SHA-256 against the signed client manifest and installs it
 inside the Stein runtime as
-`<gamedir>/versions/1.8.9-SteinLoader/nebula/NebulaClient.steinmod`, extracts
+`<gamedir>/versions/1.8.9-SteinLoader/nebula/NebulaClient.jar`, extracts
 its Stein Loader boot into `nebula/boot`, and Stein Loader loads the client as a
 built-in mod; Stein Bridge starts Minecraft 1.8.9 on Java 25 and LWJGL 3 with
 Stein GFX over OpenGL.

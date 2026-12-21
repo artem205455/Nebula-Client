@@ -20,7 +20,7 @@ side of that contract: what is written, by whom, and what an update may touch.
 | --- | --- | --- |
 | `<install dir>/Nebula.exe` | Nebula Installer (from the launcher's release) | no — that is the launcher's own update |
 | `<install dir>/.nebula/install.json` | Nebula Installer | no |
-| `<gamedir>/versions/1.8.9-SteinLoader/nebula/NebulaClient.steinmod` | **Nebula Launcher**, from the signed client release | **yes** |
+| `<gamedir>/versions/1.8.9-SteinLoader/nebula/NebulaClient.jar` | **Nebula Launcher**, from the signed client release | **yes** |
 | `<gamedir>/versions/1.8.9-SteinLoader/nebula/boot/` | **Nebula Launcher**, extracted from the client package | **yes** |
 | `<gamedir>/.nebula/client.json` | **Nebula Launcher** | yes (rewritten with the client) |
 | `<gamedir>/mods/` | the player | **never** |
@@ -49,7 +49,7 @@ NebulaClient.steinmod                  the mod itself, the file the manifest nam
 The manifest names the package (`package.format: "jar"`, published as it is;
 `package.url` is the asset above). The launcher installs it **inside the Stein
 runtime** as
-`<gamedir>/versions/1.8.9-SteinLoader/nebula/NebulaClient.steinmod` and never
+`<gamedir>/versions/1.8.9-SteinLoader/nebula/NebulaClient.jar` and never
 unpacks it or puts it in `mods/`. It extracts the client's Stein Loader boot
 (`${client package}/dev/xavier/stein/loader/Boot.class` and `Boot$Result.class`)
 into `<gamedir>/versions/1.8.9-SteinLoader/nebula/boot`, ahead of
@@ -75,7 +75,7 @@ The launcher verifies the release's SHA-256 (and its size, when the manifest
 states one) against the signed manifest, checks the file is a Stein mod
 (`steinmod.json` with id `nebula`, the entry class, and the embedded Stein
 Loader boot classes) before a byte is copied, and then installs
-`versions/1.8.9-SteinLoader/nebula/NebulaClient.steinmod`. Nothing else in the
+`versions/1.8.9-SteinLoader/nebula/NebulaClient.jar`. Nothing else in the
 game directory is touched, except that the launcher's old `mods/NebulaClient.steinmod`
 is removed when the client moves into the runtime. An installation that already
 holds the published client at the runtime path is not downloaded again: its
@@ -92,7 +92,7 @@ SHA-256 and size are compared with the manifest first.
 | `channel` | string | shown on the client settings screen |
 | `format` | string | `jar`, informational |
 | `sha256` | string | the release's digest, informational |
-| `mod` (or `jar`) | string | the client path, relative to the game directory — `versions/1.8.9-SteinLoader/nebula/NebulaClient.steinmod` |
+| `mod` (or `jar`) | string | the client path, relative to the game directory — `versions/1.8.9-SteinLoader/nebula/NebulaClient.jar` |
 | `jarSize`, `jarSha256` | int64, string | verifying the running mod |
 | `installedAt` | RFC 3339 | informational |
 | `launcherVersion` | string | which launcher installed it |
@@ -113,7 +113,7 @@ Stein Client:
 ```
 <gamedir>/versions/1.8.9-SteinLoader/1.8.9-SteinLoader.json   Stein profile
 <gamedir>/versions/1.8.9-SteinLoader/1.8.9-SteinLoader.jar    patched game jar
-<gamedir>/versions/1.8.9-SteinLoader/nebula/NebulaClient.steinmod   embedded client
+<gamedir>/versions/1.8.9-SteinLoader/nebula/NebulaClient.jar   embedded client
 <gamedir>/versions/1.8.9-SteinLoader/nebula/boot/               its Stein Loader Boot
 <gamedir>/libraries/dev/xavier/stein/steinbridge/…              Stein Bridge
 <gamedir>/libraries/dev/xavier/stein/steinloader/…              Stein Loader (core and API)
@@ -127,7 +127,7 @@ boot directory first and the patched game jar on the class path, the natives
 folder and the asset index. The boot directory carries
 `dev/xavier/stein/loader/Boot.class` before `steinloader.jar`, so the Loader's
 `Launch` loads the runtime's `ModSource`; it adds the embedded client as a
-built-in mod and the Loader adapts and loads it from `nebula/NebulaClient.steinmod`.
+built-in mod and the Loader adapts and loads it from `nebula/NebulaClient.jar`.
 The launcher adds `-Dsteinbridge.gfx.api=opengl`, so Stein GFX draws on OpenGL
 4.1+ core instead of Vulkan. The launcher leaves the player's own
 `versions/1.8.9/` and `libraries/` game files as they are: the patched jar is
