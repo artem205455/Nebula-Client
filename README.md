@@ -5,8 +5,13 @@ Loader** mod: its own main menu, a ClickGUI, a configurable HUD, profiles and a
 small set of client-side modules. It is Java 25, it draws through **Stein GFX**
 over **OpenGL**, and it needs no Forge and no Vulkan.
 
-The mod is `NebulaClient.steinmod`, in the game's `mods` folder. Stein Loader
-loads it and the game runs on Stein Bridge.
+The client is published as `NebulaClient.steinmod` and installed by Nebula
+Launcher **inside the Stein runtime**, not in the game's `mods` folder:
+`versions/1.8.9-SteinLoader/nebula/NebulaClient.steinmod`. Its Stein Loader
+boot (`dev.xavier.stein.loader.Boot`) is extracted beside it into
+`versions/1.8.9-SteinLoader/nebula/boot`, ahead of `steinloader.jar`, and adds
+the client to Stein Loader's built-in mods. The game starts on Stein Bridge.
+A development run may still copy the file into `mods/` with `installMod`.
 
 ```
 +-----------------------------  main menu  ------------------------------+
@@ -26,7 +31,7 @@ loads it and the game runs on Stein Bridge.
 
 | Requirement | Where |
 | --- | --- |
-| Runs on Stein Loader for Minecraft 1.8.9 | `steinmod.json`, `Nebula` |
+| Runs on Stein Loader for Minecraft 1.8.9, embedded in the runtime | `steinmod.json`, `Nebula`, `dev.xavier.stein.loader.Boot` |
 | Own main menu, replacing the vanilla one | `ui/NebulaMainMenu`, `events/SteinBridge` |
 | Compact menu on Right Shift: the mark, Mods and the HUD editor | `ui/NebulaMenuScreen` |
 | ClickGUI: one panel, tabs, search, category rail, card grid, pages | `clickgui/ClickGuiScreen` |
@@ -41,7 +46,7 @@ loads it and the game runs on Stein Bridge.
 | Settings that survive a restart | `config/ConfigManager` |
 | Interface settings: HUD scale, HUD background (off), shadow, accent, font, motion | `config/InterfaceSettings`, `ui/SettingsScreen` |
 | Safe performance switches | `modules/performance/`, `optimization/` |
-| Stein Loader integration | `Nebula`, `events/SteinBridge` |
+| Stein Loader integration and built-in boot | `Nebula`, `events/SteinBridge`, `dev/xavier/stein/loader/Boot` |
 | Install layout, integrity check, launcher handshake | `integrity/`, `docs/INSTALL-LAYOUT.md` |
 | Skins and capes of Nebula users, the game's own for everyone else | `cosmetics/` |
 | One outbound route: direct, Tor or auto, with the mode the launcher wrote | `net/`, `docs/NETWORK.md` |
@@ -123,21 +128,24 @@ settings at all says so once instead of showing an empty panel.
 │   ├── INSTALL-LAYOUT.md        where the mod and its settings live
 │   └── VISUAL-LANGUAGE.md       the palette and rules taken from the installer
 └── src/main/
-    ├── java/com/nebula/client/
-    │   ├── Nebula.java          SteinMod entry point, nothing else
-    │   ├── core/                Client, Brand, key binds, the dirty flag, logging
-    │   ├── events/              the client's bus, and the one Stein bridge
-    │   ├── modules/             Module, HudModule, settings, ModuleManager, all modules
-    │   ├── hud/                 HUD renderer and the HUD editor
-    │   ├── clickgui/            the one-panel ClickGUI: rail, search, card grid
-    │   ├── ui/                  screens, the compact menu, buttons, widgets, text field
-    │   ├── config/              settings.json, profiles, interface settings
-    │   ├── optimization/        frame clock, the switches themselves
-    │   ├── integrity/           install record and checksum verification
-    │   ├── cosmetics/           Nebula skins and capes, asked for and drawn
-    │   └── rendering/           palette, two faces, 2D drawing, icons, the mark
+    ├── java/
+    │   ├── com/nebula/client/
+    │   │   ├── Nebula.java          SteinMod entry point, nothing else
+    │   │   ├── core/                Client, Brand, key binds, the dirty flag, logging
+    │   │   ├── events/              the client's bus, and the one Stein bridge
+    │   │   ├── modules/             Module, HudModule, settings, ModuleManager, all modules
+    │   │   ├── hud/                 HUD renderer and the HUD editor
+    │   │   ├── clickgui/            the one-panel ClickGUI: rail, search, card grid
+    │   │   ├── ui/                  screens, the compact menu, buttons, widgets, text field
+    │   │   ├── config/              settings.json, profiles, interface settings
+    │   │   ├── optimization/        frame clock, the switches themselves
+    │   │   ├── integrity/           install record and checksum verification
+    │   │   ├── cosmetics/           Nebula skins and capes, asked for and drawn
+    │   │   └── rendering/           palette, two faces, 2D drawing, icons, the mark
+    │   └── dev/xavier/stein/loader/
+    │       └── Boot.java            Stein Loader's ModSource for the embedded client
     └── resources/
-        ├── steinmod.json        the mod manifest Stein Loader reads
+        ├── steinmod.json            the mod manifest Stein Loader reads
         └── assets/nebula/lang/  the Controls screen names
 ```
 
@@ -151,7 +159,7 @@ an older one cannot compile it.
 
 ```bash
 ./gradlew build                  # -> build/libs/NebulaClient.steinmod
-./gradlew installMod             # build, then copy into .minecraft/mods
+./gradlew installMod             # build, then copy into .minecraft/mods (development)
 ./gradlew runClient              # a development client with Stein and the mod loaded
 ./gradlew nebulaVerify           # the structural checks CI runs as part of `test`
 ./gradlew nebulaAnimationsCheck   # and the other headless checks, below
@@ -163,9 +171,12 @@ and this mod, with `-Dsteinbridge.gfx.api=opengl`. The game's own files are not
 changed.
 
 A release publishes two assets: `NebulaClient.steinmod` and the signed
-`client-manifest.json`. The manifest names the mod (`package.format: "jar"`, the
-mod itself published as it is), so the launcher installs the file as
-`<gamedir>/mods/NebulaClient.steinmod` and Stein Loader loads it.
+`client-manifest.json`. The manifest names the package (`package.format: "jar"`,
+published as it is), so Nebula Launcher installs it **inside the Stein runtime**
+as `<gamedir>/versions/1.8.9-SteinLoader/nebula/NebulaClient.steinmod`. It
+extracts the client's Stein Loader boot into the runtime's `boot` folder, ahead
+of `steinloader.jar`, and Stein Loader starts the client as a built-in mod from
+there. Nothing is installed in `mods/`.
 
 Details, including the failures you will see on the wrong toolchain, are in
 [docs/BUILD.md](docs/BUILD.md).
@@ -173,15 +184,20 @@ Details, including the failures you will see on the wrong toolchain, are in
 ## Where the client's files go
 
 ```
-<gamedir>/mods/NebulaClient.steinmod    owned by Nebula Launcher   replaced by an update
+<gamedir>/versions/1.8.9-SteinLoader/nebula/NebulaClient.steinmod
+                                         owned by Nebula Launcher   replaced by an update
+<gamedir>/versions/1.8.9-SteinLoader/nebula/boot/
+                                         extracted by the launcher  built-in Stein Loader boot
 <gamedir>/.nebula/client.json           owned by the launcher        read by this client
-<gamedir>/mods/ (every other file)      owned by the player         never touched by an update
+<gamedir>/mods/                          owned by the player         never touched by an update
 <gamedir>/config/nebula/                owned by this client        settings, profiles
 ```
 
-A client update replaces `mods/NebulaClient.steinmod` and the launcher's record
-and nothing else, so no setting, profile, world or screenshot is ever a target —
-and no mod of the player's in `mods/` is either.
+A client update replaces the embedded `.steinmod` and the launcher's record and
+nothing else, so no setting, profile, world or screenshot is ever a target — and
+no mod of the player's in `mods/` is either. An older copy at
+`mods/NebulaClient.steinmod` is the launcher's old file and is removed when the
+client moves into the runtime.
 
 ## Versions and updates
 

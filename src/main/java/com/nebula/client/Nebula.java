@@ -23,6 +23,11 @@ import dev.xavier.stein.loader.api.event.GameStopping;
 public final class Nebula implements SteinMod {
 
     public Nebula() {
+        // Embedded in the runtime, the client is a built-in component: once the Loader has
+        // started the mods, its state goes back to BUILTIN so the player cannot switch it off.
+        // Run from the mods folder (a development run), the Loader's own Boot has no such
+        // method; the embedded runtime's Boot does.
+        Events.on(GameStarting.class, e -> markBuiltIn());
         Events.on(
                 GameStarting.class,
                 e -> {
@@ -42,5 +47,14 @@ public final class Nebula implements SteinMod {
                         Client.get().config().flush();
                     }
                 });
+    }
+
+    /** Marks the embedded client as built in, when the runtime's Boot provides that. */
+    private static void markBuiltIn() {
+        try {
+            Class.forName("dev.xavier.stein.loader.Boot").getMethod("markBuiltIn").invoke(null);
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            // Launched from mods/ (a development run): the Loader's own Boot, no built-in.
+        }
     }
 }

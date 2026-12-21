@@ -4,15 +4,15 @@ Three repositories, three jobs, one direction:
 
 ```
 Nebula Installer  ──installs──►  Nebula Launcher  ──installs──►  Nebula Client
-                                 (Stein, Java 25,
-                                  Minecraft 1.8.9, the mod)
+                                 (Stein, Java 25,                (inside the Stein runtime)
+                                  Minecraft 1.8.9, the runtime)
 ```
 
 The installer installs the **launcher** and nothing else. The launcher installs
-and updates the **client**, prepares the Stein configuration (Stein Bridge,
-Stein Loader, Java 25 and the patched game) and starts the game with OpenGL as
-its graphics API. This document is the client's side of that contract: what is
-written, by whom, and what an update may touch.
+and updates the **client inside the Stein runtime**, prepares the Stein
+configuration (Stein Bridge, Stein Loader, Java 25 and the patched game) and
+starts the game with OpenGL as its graphics API. This document is the client's
+side of that contract: what is written, by whom, and what an update may touch.
 
 ## Who owns what
 
@@ -20,10 +20,11 @@ written, by whom, and what an update may touch.
 | --- | --- | --- |
 | `<install dir>/Nebula.exe` | Nebula Installer (from the launcher's release) | no — that is the launcher's own update |
 | `<install dir>/.nebula/install.json` | Nebula Installer | no |
-| `<gamedir>/mods/NebulaClient.steinmod` | **Nebula Launcher**, from the signed client release | **yes** |
-| `<gamedir>/.nebula/client.json` | **Nebula Launcher** | yes (rewritten with the mod) |
-| `<gamedir>/mods/` (every other file) | the player | **never** |
-| `<gamedir>/versions/1.8.9-SteinLoader/` | **Nebula Launcher**, with Stein Bridge/Loader | never (not in a client release) |
+| `<gamedir>/versions/1.8.9-SteinLoader/nebula/NebulaClient.steinmod` | **Nebula Launcher**, from the signed client release | **yes** |
+| `<gamedir>/versions/1.8.9-SteinLoader/nebula/boot/` | **Nebula Launcher**, extracted from the client package | **yes** |
+| `<gamedir>/.nebula/client.json` | **Nebula Launcher** | yes (rewritten with the client) |
+| `<gamedir>/mods/` | the player | **never** |
+| `<gamedir>/versions/1.8.9-SteinLoader/` | **Nebula Launcher**, with Stein Bridge/Loader and this client | never (not in a client release) |
 | `<gamedir>/libraries/`, `assets/` | **Nebula Launcher / Stein installer** | never |
 | `<gamedir>/config/nebula/**` | **Nebula Client**, at runtime | **never** |
 | `<gamedir>/saves/`, `screenshots/`, `options.txt` | the game | **never** |
@@ -45,13 +46,22 @@ client-manifest.json                  the signed manifest (component client)
 NebulaClient.steinmod                  the mod itself, the file the manifest names
 ```
 
-The manifest names the mod (`package.format: "jar"`, the mod itself published as
-it is; `package.url` is the asset above), so the launcher installs that file as
-`<gamedir>/mods/NebulaClient.steinmod` and never unpacks it. Stein Loader loads
-`.steinmod` files from the game's `mods` folder.
+The manifest names the package (`package.format: "jar"`, published as it is;
+`package.url` is the asset above). The launcher installs it **inside the Stein
+runtime** as
+`<gamedir>/versions/1.8.9-SteinLoader/nebula/NebulaClient.steinmod` and never
+unpacks it or puts it in `mods/`. It extracts the client's Stein Loader boot
+(`${client package}/dev/xavier/stein/loader/Boot.class` and `Boot$Result.class`)
+into `<gamedir>/versions/1.8.9-SteinLoader/nebula/boot`, ahead of
+`steinloader.jar` on the game's class path. That `Boot` implements Stein Loader's
+`ModSource`, adds the embedded client to the Loader as a built-in mod, and the
+Loader then adapts it to the Bridge and loads it as usual. Stein Loader starts
+`.steinmod` files from `mods/`; the embedded client reaches it through the
+Loader's own built-in path instead.
 
 `NebulaClient.steinmod` is the Nebula Client for Minecraft 1.8.9 on Stein
-Loader: a jar with `com/nebula/client/Nebula.class`, `steinmod.json`,
+Loader: a jar with `com/nebula/client/Nebula.class`,
+`dev/xavier/stein/loader/Boot.class`, `steinmod.json`,
 `assets/nebula/lang/en_US.lang`, its assets and **no** `net/minecraft/` classes.
 It is Java 25 and runs on Stein Bridge, not on Forge and not on Java 8.
 
@@ -63,11 +73,13 @@ old Forge layout (`1.8.9.jar`, `nebula-client-*.zip`) left under the rolling
 
 The launcher verifies the release's SHA-256 (and its size, when the manifest
 states one) against the signed manifest, checks the file is a Stein mod
-(`steinmod.json` with id `nebula` and the entry class) before a byte is copied,
-and then installs `mods/NebulaClient.steinmod`. Nothing else in the game
-directory is touched. An installation that already holds the published mod is
-not downloaded again: its SHA-256 and size are compared with the manifest
-first.
+(`steinmod.json` with id `nebula`, the entry class, and the embedded Stein
+Loader boot classes) before a byte is copied, and then installs
+`versions/1.8.9-SteinLoader/nebula/NebulaClient.steinmod`. Nothing else in the
+game directory is touched, except that the launcher's old `mods/NebulaClient.steinmod`
+is removed when the client moves into the runtime. An installation that already
+holds the published client at the runtime path is not downloaded again: its
+SHA-256 and size are compared with the manifest first.
 
 ## The launcher's record
 
@@ -80,7 +92,7 @@ first.
 | `channel` | string | shown on the client settings screen |
 | `format` | string | `jar`, informational |
 | `sha256` | string | the release's digest, informational |
-| `mod` (or `jar`) | string | the mod path, relative to the game directory — `mods/NebulaClient.steinmod` |
+| `mod` (or `jar`) | string | the client path, relative to the game directory — `versions/1.8.9-SteinLoader/nebula/NebulaClient.steinmod` |
 | `jarSize`, `jarSha256` | int64, string | verifying the running mod |
 | `installedAt` | RFC 3339 | informational |
 | `launcherVersion` | string | which launcher installed it |
@@ -101,6 +113,8 @@ Stein Client:
 ```
 <gamedir>/versions/1.8.9-SteinLoader/1.8.9-SteinLoader.json   Stein profile
 <gamedir>/versions/1.8.9-SteinLoader/1.8.9-SteinLoader.jar    patched game jar
+<gamedir>/versions/1.8.9-SteinLoader/nebula/NebulaClient.steinmod   embedded client
+<gamedir>/versions/1.8.9-SteinLoader/nebula/boot/               its Stein Loader Boot
 <gamedir>/libraries/dev/xavier/stein/steinbridge/…              Stein Bridge
 <gamedir>/libraries/dev/xavier/stein/steinloader/…              Stein Loader (core and API)
 <gamedir>/libraries/…                                          LWJGL 3 and the game's libraries
@@ -108,9 +122,14 @@ Stein Client:
 ```
 
 The game starts on Java 25 with main class
-`dev.xavier.stein.bridge.launch.Main`, the libraries and the patched game jar
-on the class path, the natives folder and the asset index. The launcher adds
-`-Dsteinbridge.gfx.api=opengl`, so Stein GFX draws on OpenGL 4.1+ core instead
-of Vulkan. The launcher leaves the player's own `versions/1.8.9/` and
-`libraries/` game files as they are: the patched jar is derived from the
-player's own game jar on the player's machine and is never redistributed.
+`dev.xavier.stein.bridge.launch.Main`, the libraries, the embedded client's
+boot directory first and the patched game jar on the class path, the natives
+folder and the asset index. The boot directory carries
+`dev/xavier/stein/loader/Boot.class` before `steinloader.jar`, so the Loader's
+`Launch` loads the runtime's `ModSource`; it adds the embedded client as a
+built-in mod and the Loader adapts and loads it from `nebula/NebulaClient.steinmod`.
+The launcher adds `-Dsteinbridge.gfx.api=opengl`, so Stein GFX draws on OpenGL
+4.1+ core instead of Vulkan. The launcher leaves the player's own
+`versions/1.8.9/` and `libraries/` game files as they are: the patched jar is
+derived from the player's own game jar on the player's machine and is never
+redistributed.

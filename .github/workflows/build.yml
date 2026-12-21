@@ -2,7 +2,7 @@ name: CI
 
 # Two required checks, both on GitHub-hosted runners:
 #   build — compiles the mod with JDK 25 and the Stein SDK and packs
-#           build/libs/NebulaClient.steinmod, the file Stein Loader loads
+#           build/libs/NebulaClient.steinmod, the embedded client package
 #   test  — the structural checks in nebulaVerify and every pure check that
 #           needs no Minecraft client
 on:
