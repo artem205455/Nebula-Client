@@ -405,8 +405,8 @@ public final class CosmeticsCheck {
      */
     private static void checkTheManagerEvictsTheCache() {
         try {
-            java.io.File source = new java.io.File("src/main/java/com/nebula/client/cosmetics/"
-                    + "CosmeticsManager.java");
+            java.io.File source = new java.io.File("src/main/kotlin/com/nebula/client/cosmetics/"
+                    + "CosmeticsManager.kt");
             String text = new String(java.nio.file.Files.readAllBytes(source.toPath()),
                     Charset.forName("UTF-8"));
             equal("the manager calls cache.retain()", true, text.contains("cache.retain()"));
