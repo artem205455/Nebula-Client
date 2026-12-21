@@ -2,21 +2,21 @@ package com.nebula.client.rendering;
 
 import java.util.HashMap;
 import java.util.Map;
-import org.lwjgl.opengl.GL11;
 
 /**
  * The marks the client draws: the ClickGUI's categories and cards, the small
  * menu's buttons and the HUD's own icons.
  *
  * <p>Each icon is an 8 × 8 bitmap written as text, so it is reviewable in a diff
- * and needs no texture file: Minecraft 1.8.9 can draw a texture, but a mod that
- * ships nine PNGs for nine icons is nine files to keep in step with the cards.
- * One pixel of the bitmap is one GUI pixel; at the card's 12 px the icon is
- * scaled by repeating each pixel, which keeps it crisp instead of blurred.</p>
+ * and needs no texture file. One pixel of the bitmap is one GUI pixel; at the
+ * card's 12 px the icon is scaled by integer edge coverage, which keeps it
+ * crisp instead of blurred.</p>
  *
- * <p>The bitmap is parsed once per icon, not once per frame: an icon drawn in
- * every frame used to walk seven strings and their characters to find the same
- * pixels again.</p>
+ * <p>Every lit pixel is one rectangle drawn through the Stein drawing API
+ * ({@link com.nebula.client.rendering.Render2D#rect}). An icon has at most a few
+ * dozen lit pixels, and the bitmap is parsed once per icon, not once per frame.
+ * The old OpenGL quad batch is gone: under Stein GFX a mod may not call
+ * fixed-function OpenGL.</p>
  */
 public final class Glyphs {
 
@@ -170,39 +170,15 @@ public final class Glyphs {
             return;
         }
         int[] pixels = icon(id);
-        float alpha = ((colour >>> 24) & 0xFF) / 255.0F;
-        float red = ((colour >>> 16) & 0xFF) / 255.0F;
-        float green = ((colour >>> 8) & 0xFF) / 255.0F;
-        float blue = (colour & 0xFF) / 255.0F;
-
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
-                | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT);
-        try {
-            GL11.glDisable(GL11.GL_TEXTURE_2D);
-            GL11.glEnable(GL11.GL_BLEND);
-            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-            GL11.glColor4f(red, green, blue, alpha);
-            GL11.glBegin(GL11.GL_QUADS);
-            for (int i = 0; i < pixels.length; i += 2) {
-                int left = (pixels[i] * size) / SIZE;
-                int top = (pixels[i + 1] * size) / SIZE;
-                int right = ((pixels[i] + 1) * size) / SIZE;
-                int bottom = ((pixels[i + 1] + 1) * size) / SIZE;
-                if (right <= left || bottom <= top) {
-                    continue;
-                }
-                float x0 = x + left;
-                float y0 = y + top;
-                float x1 = x + right;
-                float y1 = y + bottom;
-                GL11.glVertex2f(x0, y0);
-                GL11.glVertex2f(x0, y1);
-                GL11.glVertex2f(x1, y1);
-                GL11.glVertex2f(x1, y0);
+        for (int i = 0; i < pixels.length; i += 2) {
+            int left = (pixels[i] * size) / SIZE;
+            int top = (pixels[i + 1] * size) / SIZE;
+            int right = ((pixels[i] + 1) * size) / SIZE;
+            int bottom = ((pixels[i + 1] + 1) * size) / SIZE;
+            if (right <= left || bottom <= top) {
+                continue;
             }
-            GL11.glEnd();
-        } finally {
-            GL11.glPopAttrib();
+            Render2D.rect(x + left, y + top, right - left, bottom - top, colour);
         }
     }
 

@@ -1,8 +1,8 @@
 package com.nebula.client.core;
 
+import dev.xavier.stein.loader.api.Keys;
 import java.util.function.LongSupplier;
 import net.minecraft.client.Minecraft;
-import org.lwjgl.input.Mouse;
 
 /**
  * Clicks per second: the one counter the HUD, the keystrokes element and every
@@ -29,7 +29,7 @@ import org.lwjgl.input.Mouse;
  */
 public final class MouseClicks {
 
-    /** The left button, in the LWJGL numbering {@code Mouse.isButtonDown} takes. */
+    /** The left button, in the numbering {@code Keys.isMouseDown} takes. */
     public static final int LEFT = 0;
 
     /** The right button. */
@@ -52,9 +52,9 @@ public final class MouseClicks {
     private final LongSupplier clock;
     private final Buttons buttons;
 
-    /** The live one: the system clock and the real mouse. */
+    /** The live one: the system clock and the real mouse, read through Stein. */
     public MouseClicks() {
-        this(System::nanoTime, button -> Mouse.isButtonDown(button));
+        this(System::nanoTime, Keys::isMouseDown);
     }
 
     MouseClicks(LongSupplier clock, Buttons buttons) {

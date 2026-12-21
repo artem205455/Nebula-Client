@@ -13,7 +13,6 @@ import java.util.List;
 import net.minecraft.client.gui.GuiScreen;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
-import org.lwjgl.opengl.GL11;
 
 /** A canvas-based HUD editor with an element rail and a property inspector. */
 public final class HudEditorScreen extends GuiScreen {
@@ -105,9 +104,7 @@ public final class HudEditorScreen extends GuiScreen {
             return;
         }
 
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
-                | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT | GL11.GL_SCISSOR_BIT
-                | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_LIGHTING_BIT | GL11.GL_LINE_BIT);
+        Render2D.push();
         try {
             Render2D.rect(0, 0, width, height, Colors.alpha(Colors.BG,
                     Math.round(0xB8 * fade)));
@@ -119,7 +116,7 @@ public final class HudEditorScreen extends GuiScreen {
             drawProperties(mouseX, mouseY);
             drawFooter(mouseX, mouseY);
         } finally {
-            GL11.glPopAttrib();
+            Render2D.pop();
         }
     }
 

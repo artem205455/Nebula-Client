@@ -7,16 +7,18 @@ import com.nebula.client.rendering.BrandMark;
 import com.nebula.client.rendering.Colors;
 import com.nebula.client.rendering.Fonts;
 import com.nebula.client.rendering.Render2D;
+import dev.xavier.stein.loader.api.Panel;
 import java.util.List;
 import net.minecraft.client.gui.GuiMultiplayer;
 import net.minecraft.client.gui.GuiOptions;
 import net.minecraft.client.gui.GuiSelectWorld;
-import net.minecraftforge.fml.client.GuiModList;
 
 /**
  * Nebula's main menu. The left side is the product overview; the right side
  * keeps the familiar Minecraft actions in one compact, predictable column.
- * Every button still opens the original Minecraft/Forge screen.
+ * Every button opens a real screen: Singleplayer, Multiplayer, Options and
+ * Quit Game are the game's own, Profiles and Client are the client's, and Mods
+ * opens the Stein Loader panel where it lists the loaded mods.
  */
 public final class NebulaMainMenu extends UiScreen {
 
@@ -63,7 +65,7 @@ public final class NebulaMainMenu extends UiScreen {
                 .at(x, y, actualWidth).height(buttonHeight));
         y += buttonHeight + gap;
         buttons.add(new NebulaButton("MODS",
-                () -> minecraft().displayGuiScreen(new GuiModList(this)))
+                () -> Panel.open(this))
                 .at(x, y, actualWidth).height(buttonHeight));
         y += buttonHeight + gap;
         buttons.add(new NebulaButton("QUIT GAME",
@@ -82,7 +84,7 @@ public final class NebulaMainMenu extends UiScreen {
         Fonts.text("NEBULA", brandX + 54, brandY + 5, Colors.TEXT, false);
         Render2D.gradient(brandX + 54, brandY + 19, 48, 2,
                 Colors.accent(), Colors.accentStrong());
-        Fonts.label("MINECRAFT 1.8.9  /  FORGE", brandX + 54, brandY + 29, Colors.DIM);
+        Fonts.label("MINECRAFT 1.8.9  /  STEIN", brandX + 54, brandY + 29, Colors.DIM);
 
         if (width >= 620 && height >= 360) {
             drawOverview(mouseX, mouseY);

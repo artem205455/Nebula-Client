@@ -2,17 +2,10 @@ name: Release preflight
 
 # Everything `release.yml` does, except publishing it.
 #
-# `release.yml` resolves the version and checks it against `gradle.properties`,
-# builds the mod jar with the toolchain 1.8.9 requires, checks that the jar is the
-# mod itself, signs `client-manifest.json` for that jar and verifies what it
-# produced. This workflow runs the same steps, with a throwaway key generated for
-# this run only, so a pull request proves the release can be built, signed and
-# read back before a tag exists.
-#
-# It cannot publish a release: read-only permissions, no `gh release`, and the
-# production signing key (`CLIENT_SIGNING_KEY`) is never read here. It does upload
-# a short-lived Actions artifact for manual client testing, not a release asset. The last
-# step says what it skipped.
+# Builds the Stein mod, checks its structure, signs client-manifest.json for
+# NebulaClient.steinmod with a throwaway key generated for this run, reads the
+# signature back and uploads the mod as a short-lived Actions artifact. It never
+# reads the production signing key and cannot publish a release.
 
 on:
   pull_request:
@@ -28,197 +21,79 @@ concurrency:
 jobs:
   preflight:
     name: release-preflight
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
-      # Minecraft 1.8.9 and ForgeGradle 2.1 only run on Java 8.
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
-          java-version: "8"
+          java-version: "25"
 
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "2.14.1"
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
-      # The signing tool of the release is the installer's Go command, so the
-      # runner needs Go before the last step.
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version: "1.25.x"
           cache: false
 
-      # The runner image exports a GOROOT of its own, from another Go
-      # installation, and `go` uses that tree's tools: its `compile` then
-      # reports the version it was built with —
-      #     compile: version "go1.22.12" does not match go tool version "go1.25.14"
-      # — and every package fails before the tool is even reached. The toolchain
-      # setup-go installed is the one to use, so GOROOT and GOTOOLDIR are taken
-      # from it and passed to every later step.
-      - name: Use the toolchain setup-go installed
-        shell: bash
-        run: |
-          set -euo pipefail
-          unset GOROOT GOTOOLDIR GOFLAGS
-          echo "go version: $(go version)"
-          {
-            echo "GOROOT=$(go env GOROOT)"
-            echo "GOTOOLDIR=$(go env GOTOOLDIR)"
-            echo "GOCACHE=$(go env GOCACHE)"
-            echo "GOMODCACHE=$(go env GOMODCACHE)"
-          } >> "$GITHUB_ENV"
-          echo "GOROOT=$(go env GOROOT)"
-          echo "GOTOOLDIR=$(go env GOTOOLDIR)"
-
-      # The release takes the version from the tag and refuses when the tag and
-      # gradle.properties disagree. A pull request has no tag, so the two places
-      # this repository writes the version in are checked against each other.
       - name: Check the release configuration
         shell: bash
         run: |
           set -euo pipefail
           declared="$(sed -n 's/^nebula_version=//p' gradle.properties)"
           brand="$(sed -n 's/.*VERSION[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' src/main/java/com/nebula/client/core/Brand.java | head -n1)"
-          if [ -z "$declared" ] || [ -z "$brand" ]; then
-            echo "::error::cannot read the client version from gradle.properties or core/Brand.java"
+          mod="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' src/main/resources/steinmod.json | head -n1)"
+          if [ -z "$declared" ] || [ -z "$brand" ] || [ -z "$mod" ]; then
+            echo "::error::cannot read the client version from gradle.properties, core/Brand.java or steinmod.json"
             exit 1
           fi
-          if [ "$declared" != "$brand" ]; then
-            echo "::error::gradle.properties declares ${declared} but core/Brand.java says ${brand}"
+          if [ "$declared" != "$brand" ] || [ "$declared" != "$mod" ]; then
+            echo "::error::versions disagree: gradle.properties ${declared}, Brand.java ${brand}, steinmod.json ${mod}"
             exit 1
           fi
           echo "client version: ${declared}"
 
-      - name: Build the mod jar
-        run: gradle build --no-daemon --console=plain
-
-      # The ZIP is the second artefact a release publishes, so a preflight
-      # builds and checks it too: the jar at the path the launcher installs it
-      # to, and nothing of the older mods/ layout the contract refuses.
-      - name: Check the ZIP beside the jar
+      - name: Build and check the Stein mod
         shell: bash
         run: |
           set -euo pipefail
+          ./gradlew build nebulaVerify --no-daemon --console=plain --stacktrace
           version="$(sed -n 's/^nebula_version=//p' gradle.properties)"
-          gradle nebulaClientPackage nebulaVerifyClientPackage \
-            nebulaClientZip nebulaVerifyClientZip --no-daemon --console=plain
-          test -f build/dist/1.8.9.jar
-          test -f "build/dist/nebula-client-${version}.zip"
-          test -f build/client/.nebula/client/1.8.9.jar
-          test -f build/client/nebula-files.json
-          python3 - "$version" <<'PY'
-          import sys, zipfile
-          version = sys.argv[1]
-          package = f"build/dist/nebula-client-{version}.zip"
-          packed = zipfile.ZipFile(package)
-          entries = sorted(n for n in packed.namelist() if not n.endswith("/"))
-          if any(n.startswith("mods/") for n in entries):
-              raise SystemExit(f"{package} carries an entry of the older mods/ layout: {entries}")
-          if entries != [".nebula/client/1.8.9.jar", "nebula-files.json"]:
-              raise SystemExit(f"{package} carries {entries}, expected the jar and nebula-files.json")
-          jar = open("build/dist/1.8.9.jar", "rb").read()
-          if packed.read(".nebula/client/1.8.9.jar") != jar:
-              raise SystemExit(f"{package}: .nebula/client/1.8.9.jar is not build/dist/1.8.9.jar")
-          print(f"{package}: {entries}, the jar is build/dist/1.8.9.jar")
-          PY
-          extra="$(find build/client -name '*.jar' ! -path 'build/client/.nebula/client/1.8.9.jar')"
-          if [ -n "$extra" ]; then
-            echo "::error::the client package carries a second jar: ${extra}"
-            exit 1
-          fi
-          echo "the package carries the one jar and the manifest, and the ZIP carries that jar"
-
-      - name: Stage the released artefacts
-        shell: bash
-        run: |
-          set -euo pipefail
-          version="$(sed -n 's/^nebula_version=//p' gradle.properties)"
-          gradle nebulaClientJar --no-daemon --console=plain
-          # 1.8.9.jar, the mod under the name of the game it mods: the file the
-          # launcher installs into its own folder, and the one this preflight signs.
-          jar="build/dist/1.8.9.jar"
-          test -f "$jar"
-          python3 - "$jar" "$version" <<'PY'
-          import sys, zipfile
+          mod="build/libs/NebulaClient.steinmod"
+          test -f "$mod"
+          python3 - "$mod" "$version" <<'PY'
+          import json, sys, zipfile
           path, version = sys.argv[1], sys.argv[2]
           archive = zipfile.ZipFile(path)
           names = set(archive.namelist())
-          for required in ("com/nebula/client/Nebula.class", "mcmod.info"):
+          for required in ("com/nebula/client/Nebula.class", "steinmod.json",
+                           "assets/nebula/lang/en_US.lang"):
               if required not in names:
                   raise SystemExit(f"{path} does not contain {required}")
           if any(n.startswith("net/minecraft/") or n.startswith("net/minecraftforge/")
                  for n in names):
-              raise SystemExit(f"{path} bundles Minecraft classes")
-          if version not in archive.read("mcmod.info").decode("utf-8"):
-              raise SystemExit(f"{path}: mcmod.info does not name {version}")
+              raise SystemExit(f"{path} bundles game classes")
+          manifest = json.loads(archive.read("steinmod.json").decode("utf-8"))
+          if manifest.get("version") != version:
+              raise SystemExit(f"{path}: steinmod.json says {manifest.get('version')}, want {version}")
           print(f"{path}: {len(names)} entries, version {version}")
           PY
-          # The three assets a release carries: the manifest is signed over the
-          # jar, and the ZIP beside it carries the same file.
           mkdir -p dist
-          cp "$jar" "dist/1.8.9.jar"
-          cp "build/dist/nebula-client-${version}.zip" dist/
-          ls -la dist
+          cp "$mod" dist/NebulaClient.steinmod
 
-      # The signing tool is the manifest format's reference implementation and
-      # lives in the installer repository (its docs/RELEASE.md). This is the only
-      # step here that reaches another repository, it is read only, and the key
-      # it signs with is generated for this run and thrown away.
       - name: Check out the release tool
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: artem205455/Nebula-Installer
-          # `main` is the tool a release uses, and it cannot sign a jar yet: the
-          # installer's change is still an open pull request, and a repository
-          # variable is not part of this workflow's input. This is the commit that
-          # gives the manifest its format, and the one this preflight measures;
-          # RELEASE_TOOLS_REF replaces it, and `main` replaces it the day the
-          # change is merged.
-          ref: ${{ vars.RELEASE_TOOLS_REF || '194249ad0ed1807c069cfd82053be9beba6b870d' }}
+          ref: ${{ vars.RELEASE_TOOLS_REF || 'main' }}
           path: .release-tools
           token: ${{ secrets.NEBULA_SOURCE_TOKEN }}
           persist-credentials: false
 
-      # What was selected and what was actually checked out — a branch name and a
-      # commit, never a secret — and whether that tool can sign a jar at all.
-      - name: Report the release tool
-        shell: bash
-        run: |
-          set -euo pipefail
-          selected="${{ vars.RELEASE_TOOLS_REF }}"
-          echo "RELEASE_TOOLS_REF: ${selected:-unset}"
-          cd .release-tools
-          echo "release tool commit: $(git rev-parse HEAD)"
-          echo "release tool branch: $(git rev-parse --abbrev-ref HEAD)"
-          # The tool is built with its own dependency set (`cli.mod`), so the
-          # GUI's dependencies are not part of the graph of a command-line tool:
-          # a GUI library that needs a newer Go cannot stop this build.
-          echo "go version: $(go version)"
-          command="go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release manifest -h"
-          echo "command: ${command}"
-          output="$($command 2>&1 || true)"
-          if case "$output" in *"-format"*) true ;; *) false ;; esac; then
-            echo "release tool: it signs a jar"
-            exit 0
-          fi
-          # Anything the command printed and did not build is an error of the
-          # build: claiming the flag is missing would send a reader to the wrong
-          # place, because the tool never ran.
-          if [ -n "$output" ]; then
-            echo "::error::the release tool did not build: $(printf '%s' "$output" | head -n 1)"
-            printf '%s\n' "$output" | head -n 5
-            exit 1
-          fi
-          echo "::error::the release tool at $(git rev-parse --short HEAD) built but printed no flags"
-          exit 1
-
-      # Sign the manifest of the archive the release would publish, with a key
-      # that exists only in this run, and read it back. Nothing is uploaded and
-      # the production key is not read.
       - name: Sign and verify the manifest with a throwaway key
         shell: bash
         run: |
@@ -227,7 +102,7 @@ jobs:
           work="$RUNNER_TEMP/client-preflight"
           rm -rf "$work"
           mkdir -p "$work/keys"
-          url="https://installer.nebula.xyz.ci/client/stable/1.8.9.jar"
+          url="https://installer.nebula.xyz.ci:39079/client/stable/NebulaClient.steinmod"
           cd .release-tools
           go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release keygen -out "$work/keys" -key-id client-release-1
           go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release keygen -out "$work/other" -key-id other-release-1
@@ -235,19 +110,16 @@ jobs:
           go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release manifest \
             -component client -version "$version" -channel stable \
             -format jar \
-            -package "../dist/1.8.9.jar" \
+            -package "../dist/NebulaClient.steinmod" \
             -url "$url" -out ../dist/client-manifest.json \
             -key "$work/keys/client-release-1.key" -key-id client-release-1 \
             -notes "preflight ${version}"
 
           go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release verify \
             -manifest ../dist/client-manifest.json \
-            -package "../dist/1.8.9.jar" \
+            -package "../dist/NebulaClient.steinmod" \
             -pubkey "$work/keys/client-release-1.pub"
 
-          # The manifest describes what was built: the component, the version,
-          # the package address, and no entrypoint — a client release is a mod,
-          # not an application.
           grep -q '"component": "client"' ../dist/client-manifest.json
           grep -q '"format": "jar"' ../dist/client-manifest.json
           grep -q "\"version\": \"${version}\"" ../dist/client-manifest.json
@@ -257,43 +129,38 @@ jobs:
             exit 1
           fi
 
-          # The manifest describes the jar that was built: the address names it,
-          # and its size and SHA-256 are that file's own bytes.
-          python3 - "../dist/1.8.9.jar" "$version" <<'PY'
+          python3 - "../dist/NebulaClient.steinmod" "$version" <<'PY'
           import hashlib, json, sys, zipfile
           jar, version = sys.argv[1], sys.argv[2]
           package = json.load(open("../dist/client-manifest.json", encoding="utf-8"))["package"]
           data = open(jar, "rb").read()
           if package["format"] != "jar":
               raise SystemExit(f"format = {package['format']}, want jar")
-          if not package["url"].endswith("/1.8.9.jar"):
-              raise SystemExit(f"url = {package['url']}, want 1.8.9.jar")
+          if not package["url"].endswith("/NebulaClient.steinmod"):
+              raise SystemExit(f"url = {package['url']}, want NebulaClient.steinmod")
           if package["size"] != len(data):
               raise SystemExit(f"size = {package['size']}, file is {len(data)}")
           digest = hashlib.sha256(data).hexdigest()
           if package["sha256"] != digest:
               raise SystemExit(f"sha256 = {package['sha256']}, file is {digest}")
           names = set(zipfile.ZipFile(jar).namelist())
-          if "nebula-files.json" in names or any(n.startswith("mods/") for n in names):
-              raise SystemExit(f"{jar} is a client package, not the mod jar")
+          if "nebula-files.json" in names:
+              raise SystemExit(f"{jar} is a client package of the old layout, not the Stein mod")
           print(f"{jar}: {digest}, {len(data)} bytes, {len(names)} entries")
           PY
 
-          # A signature made with another key is refused: the check the release
-          # relies on is the public key, not the file name.
-          if go run ./cmd/nebula-release verify \
+          if go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release verify \
                -manifest ../dist/client-manifest.json \
-               -package "../dist/1.8.9.jar" \
+               -package "../dist/NebulaClient.steinmod" \
                -pubkey "$work/other/other-release-1.pub" >/dev/null 2>&1; then
             echo "::error::the manifest verified with another component's key"
             exit 1
           fi
           echo "a manifest signed with another key is refused"
 
-          # A client release that names an entrypoint is refused too.
-          if go run ./cmd/nebula-release manifest \
+          if go run -modfile=cmd/nebula-release/cli.mod ./cmd/nebula-release manifest \
                -component client -version "$version" \
-               -package "../dist/1.8.9.jar" \
+               -package "../dist/NebulaClient.steinmod" \
                -url "$url" -out "$work/bad.json" \
                -entrypoint Nebula.exe \
                -key "$work/keys/client-release-1.key" >/dev/null 2>&1; then
@@ -302,29 +169,24 @@ jobs:
           fi
           echo "a client release with an entrypoint is refused"
 
-      # A test build is useful only if the player can retrieve the exact bytes
-      # that passed the build. This is an Actions artifact, not a release asset.
-      - name: Write test JAR SHA-256
+      - name: Write test SHA-256
         shell: bash
         run: |
           set -euo pipefail
-          sha256sum dist/1.8.9.jar > dist/1.8.9.jar.sha256
-          cat dist/1.8.9.jar.sha256
+          sha256sum dist/NebulaClient.steinmod > dist/NebulaClient.steinmod.sha256
+          cat dist/NebulaClient.steinmod.sha256
 
       - name: Upload manual test build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: nebula-client-clickgui-test-${{ github.sha }}
+          name: nebula-client-stein-preflight-${{ github.sha }}
           path: |
-            dist/1.8.9.jar
-            dist/1.8.9.jar.sha256
-            dist/nebula-client-*.zip
+            dist/NebulaClient.steinmod
+            dist/NebulaClient.steinmod.sha256
             dist/client-manifest.json
           if-no-files-found: error
           retention-days: 7
 
-      # Says what this run did not do, so a reader of it is never left thinking
-      # a release happened.
       - name: What this preflight did not do
         shell: bash
         run: |

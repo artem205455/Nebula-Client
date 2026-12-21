@@ -28,8 +28,6 @@ import java.util.Locale;
 import java.util.Map;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
-import org.lwjgl.opengl.GL11;
-import net.minecraft.client.renderer.GlStateManager;
 
 /**
  * The module menu: one panel, centred over the game.
@@ -485,14 +483,10 @@ public final class ClickGuiScreen extends UiScreen {
             layoutCards();
         }
 
-        // The GUI combines vanilla Gui.drawRect calls, custom textured glyphs,
-        // the AWT font atlas and a vector logo. Restore the fixed-function state
-        // once around the whole frame so none of those primitives can leak
-        // blending, texture, depth, scissor or current-colour changes into HUD
-        // and vanilla overlay rendering.
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
-                | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT | GL11.GL_SCISSOR_BIT
-                | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_LIGHTING_BIT | GL11.GL_LINE_BIT);
+        // The panel is drawn entirely through the Stein drawing API. Each
+        // transform scope is paired in finally, so a primitive cannot leak a
+        // translation or scale into the next frame or the HUD.
+        Render2D.push();
         try {
             Render2D.rect(0, 0, width, height,
                     Colors.alpha(Colors.BG, Math.round(0xC8 * openProgress)));
@@ -520,7 +514,7 @@ public final class ClickGuiScreen extends UiScreen {
                         panelY + (panelH / 2) + 12, Colors.DIM, false, fontScale);
             }
         } finally {
-            GL11.glPopAttrib();
+            Render2D.pop();
         }
     }
 
@@ -586,15 +580,18 @@ public final class ClickGuiScreen extends UiScreen {
             Render2D.rect(cx + i, cy - i, crossPixel, crossPixel, cross);
         }
 
-        GlStateManager.pushMatrix();
-        GlStateManager.translate((float) searchX, (float) searchY, 0.0F);
-        GlStateManager.scale(fontScale, fontScale, 1.0F);
-        int searchLogicalWidth = Math.max(1, Math.round(searchW / fontScale));
-        int searchLogicalHeight = Math.max(8, Math.round(searchHeight() / fontScale));
-        int clearReserve = search.isEmpty() ? 0 : Math.round(22.0F * uiScale / fontScale);
-        search.draw(0, 0, searchLogicalWidth, searchActive,
-                searchLogicalHeight, clearReserve);
-        GlStateManager.popMatrix();
+        Render2D.push();
+        try {
+            Render2D.translate(searchX, searchY);
+            Render2D.scale(fontScale);
+            int searchLogicalWidth = Math.max(1, Math.round(searchW / fontScale));
+            int searchLogicalHeight = Math.max(8, Math.round(searchHeight() / fontScale));
+            int clearReserve = search.isEmpty() ? 0 : Math.round(22.0F * uiScale / fontScale);
+            search.draw(0, 0, searchLogicalWidth, searchActive,
+                    searchLogicalHeight, clearReserve);
+        } finally {
+            Render2D.pop();
+        }
 
         if (!search.isEmpty()) {
             int clearSizePx = clearSize();
@@ -754,10 +751,13 @@ public final class ClickGuiScreen extends UiScreen {
 
     private void drawSettings(int mouseX, int mouseY, float dt) {
         int slide = Math.round((1.0F - settingsProgress) * 16.0F * uiScale);
-        GlStateManager.pushMatrix();
-        GlStateManager.translate((float) slide, 0.0F, 0.0F);
-        drawSettingsContent(mouseX - slide, mouseY, dt);
-        GlStateManager.popMatrix();
+        Render2D.push();
+        try {
+            Render2D.translate(slide, 0.0F);
+            drawSettingsContent(mouseX - slide, mouseY, dt);
+        } finally {
+            Render2D.pop();
+        }
     }
 
     private void drawSettingsContent(int mouseX, int mouseY, float dt) {
@@ -826,11 +826,14 @@ public final class ClickGuiScreen extends UiScreen {
         Fonts.textScaled(Fonts.uppercase(setting.getLabel()), rowX, y + 3,
                 Colors.DIM, false, fontScale);
         if (editing) {
-            GlStateManager.pushMatrix();
-            GlStateManager.translate((float) fieldX, (float) (y - 1), 0.0F);
-            GlStateManager.scale(fontScale, fontScale, 1.0F);
-            textEditor.draw(0, 0, Math.max(1, Math.round(fieldWidth / fontScale)), true);
-            GlStateManager.popMatrix();
+            Render2D.push();
+            try {
+                Render2D.translate(fieldX, y - 1);
+                Render2D.scale(fontScale);
+                textEditor.draw(0, 0, Math.max(1, Math.round(fieldWidth / fontScale)), true);
+            } finally {
+                Render2D.pop();
+            }
             return;
         }
         boolean over = mouseX >= fieldX && mouseX <= fieldX + fieldWidth

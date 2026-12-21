@@ -1,42 +1,55 @@
 package com.nebula.client.rendering;
 
+import dev.xavier.stein.loader.api.Render;
+import dev.xavier.stein.loader.api.Typeface;
 import java.util.HashMap;
 import java.util.Map;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.FontRenderer;
-import net.minecraft.client.renderer.GlStateManager;
+import java.util.function.ToIntFunction;
 
 /**
  * Text, through one of two faces.
  *
  * <p>Two faces exist and the player picks between them in Client settings:
- * {@link NebulaFont}, the product's own bitmap face, and the game's
- * {@link FontRenderer}, which is never removed. The Nebula face is the default
- * because it is the only one of the two that carries Cyrillic; a character it does
- * not carry is drawn with the game's font at the same cursor, so a missing glyph
- * is a fallback rather than a hole.</p>
+ * Stein's own interface face ({@link Typeface#TEXT}), and the game's own font
+ * through the five-argument {@link Render#text}. Stein's face is the default
+ * because it is the product face: it is drawn by Stein GFX, so a screen or a HUD
+ * element never touches OpenGL to write a string.</p>
+ *
+ * <p>The old Nebula bitmap face and its OpenGL atlas are gone: under Stein GFX
+ * a mod that draws textured quads itself may draw nothing. The interface face
+ * is scaled so that one line keeps the 18-pixel line height the layouts were
+ * designed for, whatever height Stein's face answers at scale 1. Widths,
+ * truncation and labels are cached and measured against that same scale.</p>
  *
  * <p>Typography is the installer's <em>rules</em> either way: uppercase
- * micro-labels, a dim colour for secondary text, an accent for the one thing that
- * matters, and no text without a reason. Nothing here is bold, because neither
- * face has a weight.</p>
+ * micro-labels, a dim colour for secondary text, an accent for the one thing
+ * that matters, and no text without a reason. Nothing here is bold, because
+ * neither face has a weight.</p>
  */
 public final class Fonts {
 
-    /** The line height, in scaled GUI pixels; both faces share it. */
-    public static final int HEIGHT = NebulaSansFont.HEIGHT;
+    /** The line height, in scaled GUI pixels; the layouts are designed for it. */
+    public static final int HEIGHT = 18;
 
     /** The two faces, in the order Client settings offers them. */
     public static final String[] NAMES = {"Nebula font", "Minecraft font"};
 
     /** Above this many measured strings the tables are dropped; a HUD is far smaller. */
     private static final int CACHE_LIMIT = 512;
+
+    /** The game's font is drawn at 1.8× so it matches the interface line height. */
     private static final float GAME_FONT_SCALE = 1.8F;
+
+    private static final Typeface FACE = Typeface.TEXT;
 
     private static final Map<String, Integer> widths = new HashMap<String, Integer>();
     private static final Map<String, String> truncated = new HashMap<String, String>();
 
     private static boolean nebula = true;
+
+    /** The scale that makes Stein's face exactly {@link #HEIGHT} pixels high. */
+    private static float faceScale = 1.0F;
+    private static boolean faceScaleKnown;
 
     private Fonts() {
     }
@@ -55,33 +68,40 @@ public final class Fonts {
         return nebula;
     }
 
-    private static FontRenderer renderer() {
-        return Minecraft.getMinecraft().fontRendererObj;
+    private static float faceScale() {
+        if (!faceScaleKnown) {
+            // Render.fontHeight is valid only while the game is drawing; the
+            // first call happens from a frame, and the fallback keeps a bad
+            // answer from producing a zero scale.
+            float height = Render.textHeight(FACE, 1.0F);
+            if (height > 0.0F) {
+                faceScale = Math.max(0.5F, Math.min(4.0F, HEIGHT / height));
+                faceScaleKnown = true;
+            }
+        }
+        return faceScale;
     }
 
-    private static int gameWidth(String text) {
+    /** Width of one string at scale 1.0 of the chosen face. */
+    private static int baseWidth(String text) {
         if (text == null || text.isEmpty()) {
             return 0;
         }
-        FontRenderer font = renderer();
-        return font == null ? 0 : Math.round(font.getStringWidth(text) * GAME_FONT_SCALE);
+        if (nebula) {
+            return Math.round(Render.textWidth(text, FACE, faceScale()));
+        }
+        return Math.round(Render.textWidth(text) * GAME_FONT_SCALE);
     }
 
     public static int width(String text) {
         if (text == null || text.isEmpty()) {
             return 0;
         }
-        if (!nebula) {
-            return gameWidth(text);
-        }
         Integer cached = widths.get(text);
         if (cached != null) {
             return cached.intValue();
         }
-        int measured = 0;
-        for (int i = 0; i < text.length(); i++) {
-            measured += advance(text.charAt(i));
-        }
+        int measured = baseWidth(text);
         if (widths.size() >= CACHE_LIMIT) {
             widths.clear();
         }
@@ -89,85 +109,37 @@ public final class Fonts {
         return measured;
     }
 
-    /** One character's advance in the Nebula face, with the game's as fallback. */
-    private static int advance(char character) {
-        int advance = NebulaSansFont.advance(character);
-        if (advance >= 0) {
-            return advance;
-        }
-        return gameWidth(String.valueOf(character)) + 1;
-    }
-
     public static void text(String text, int x, int y, int color) {
         text(text, x, y, color, false);
     }
 
     public static void text(String text, int x, int y, int color, boolean shadow) {
+        drawAt(text, x, y, color, shadow, 1.0F);
+    }
+
+    /** Draws one line at {@code scale} relative to the 18-pixel interface size. */
+    private static void drawAt(String text, int x, int y, int color,
+            boolean shadow, float scale) {
         if (text == null || text.isEmpty()) {
             return;
         }
-        if (!nebula) {
-            FontRenderer font = renderer();
-            if (font == null) {
-                return;
+        if (nebula) {
+            float factor = faceScale() * safeScale(scale);
+            if (shadow) {
+                Render.text(text, x + 1, y + 1, shadowOf(color), FACE, factor);
             }
-            GlStateManager.pushMatrix();
-            try {
-                GlStateManager.translate((float) x, (float) y, 0.0F);
-                GlStateManager.scale(GAME_FONT_SCALE, GAME_FONT_SCALE, 1.0F);
-                if (shadow) {
-                    font.drawString(text, 1, 1, shadowOf(color));
-                }
-                font.drawString(text, 0, 0, color);
-            } finally {
-                GlStateManager.popMatrix();
-            }
+            Render.text(text, x, y, color, FACE, factor);
             return;
         }
-        if (shadow) {
-            text(text, x + 1, y + 1, shadowOf(color), false);
-        }
-        // A run of characters the Nebula face carries is one OpenGL batch;
-        // anything else is drawn by the game's font at the same cursor, so the
-        // two faces share a line without either one shifting the other.
-        int cursor = x;
-        int run = -1;
-        for (int i = 0; i < text.length(); i++) {
-            char character = text.charAt(i);
-            if (NebulaSansFont.advance(character) >= 0) {
-                if (run < 0) {
-                    run = i;
-                }
-                continue;
-            }
-            if (run >= 0) {
-                NebulaSansFont.draw(text, run, i, cursor, y, color);
-                cursor += NebulaSansFont.width(text, run, i);
-                run = -1;
-            }
-            cursor += gameChar(character, cursor, y, color);
-        }
-        if (run >= 0) {
-            NebulaSansFont.draw(text, run, text.length(), cursor, y, color);
-        }
-    }
-
-    /** One character of a mixed line, drawn by the game's font; returns its advance. */
-    private static int gameChar(char character, int x, int y, int color) {
-        FontRenderer font = renderer();
-        if (font == null) {
-            return 0;
-        }
-        String letter = String.valueOf(character);
-        GlStateManager.pushMatrix();
+        float factor = GAME_FONT_SCALE * safeScale(scale);
+        Render.push();
         try {
-            GlStateManager.translate((float) x, (float) y, 0.0F);
-            GlStateManager.scale(GAME_FONT_SCALE, GAME_FONT_SCALE, 1.0F);
-            font.drawString(letter, 0, 0, color);
+            Render.translate(x, y);
+            Render.scale(factor);
+            Render.text(text, 0, 0, color, shadow);
         } finally {
-            GlStateManager.popMatrix();
+            Render.pop();
         }
-        return Math.round(font.getStringWidth(letter) * GAME_FONT_SCALE) + 1;
     }
 
     public static void centered(String text, int centerX, int y, int color, boolean shadow) {
@@ -183,8 +155,12 @@ public final class Fonts {
         text(uppercase(text), x, y, color, false);
     }
 
-    /** Fits text into a width, with an ellipsis: a long path must not spill out of a panel. */
-    public static String truncate(String text, int maxWidth) {
+    /**
+     * Fits text into a width, with an ellipsis: a long path must not spill out
+     * of a panel. The measurement is passed in so the rule is checked without
+     * a renderer.
+     */
+    static String truncate(String text, int maxWidth, ToIntFunction<String> measure) {
         if (text == null) {
             return null;
         }
@@ -193,23 +169,34 @@ public final class Fonts {
             // here is what let a title spill past its switch on a narrow card.
             return "";
         }
+        if (measure.applyAsInt(text) <= maxWidth) {
+            return text;
+        }
+        String ellipsis = "...";
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < text.length(); i++) {
+            if (measure.applyAsInt(builder.toString() + text.charAt(i) + ellipsis) > maxWidth) {
+                break;
+            }
+            builder.append(text.charAt(i));
+        }
+        return builder.append(ellipsis).toString();
+    }
+
+    /** Fits text into a width, with an ellipsis. */
+    public static String truncate(String text, int maxWidth) {
+        if (text == null) {
+            return null;
+        }
+        if (maxWidth <= 0) {
+            return "";
+        }
         String key = Integer.toString(maxWidth) + '\u0000' + text;
         String cached = truncated.get(key);
         if (cached != null) {
             return cached;
         }
-        String result = text;
-        if (width(text) > maxWidth) {
-            String ellipsis = "...";
-            StringBuilder builder = new StringBuilder();
-            for (int i = 0; i < text.length(); i++) {
-                if (width(builder.toString() + text.charAt(i) + ellipsis) > maxWidth) {
-                    break;
-                }
-                builder.append(text.charAt(i));
-            }
-            result = builder.append(ellipsis).toString();
-        }
+        String result = truncate(text, maxWidth, Fonts::width);
         if (truncated.size() >= CACHE_LIMIT) {
             truncated.clear();
         }
@@ -217,28 +204,15 @@ public final class Fonts {
         return result;
     }
 
-
     /** Width measured in the same scaled pixel space used by textScaled. */
     public static int widthScaled(String text, float scale) {
         return Math.round(width(text) * safeScale(scale));
     }
 
-    /** Draws one line at a uniform UI scale without changing the caller's matrix. */
+    /** Draws one line at a uniform UI scale without changing the caller's transform. */
     public static void textScaled(String text, int x, int y, int color,
             boolean shadow, float scale) {
-        float factor = safeScale(scale);
-        if (factor == 1.0F) {
-            text(text, x, y, color, shadow);
-            return;
-        }
-        GlStateManager.pushMatrix();
-        try {
-            GlStateManager.translate((float) x, (float) y, 0.0F);
-            GlStateManager.scale(factor, factor, 1.0F);
-            text(text, 0, 0, color, shadow);
-        } finally {
-            GlStateManager.popMatrix();
-        }
+        drawAt(text, x, y, color, shadow, scale);
     }
 
     public static void centeredScaled(String text, int centerX, int y, int color,
