@@ -51,9 +51,11 @@ invalidation, framebuffer-to-GUI scissor conversion, nested scissor restoration,
 font texture binding restoration and drawing/hitbox geometry sharing. Those
 changes are preserved.
 
-The renderer still uses Minecraft 1.8.9's fixed-function OpenGL and Gui
-primitives. No shader pipeline, per-frame texture allocation, browser process,
-or new game dependency is introduced by this step.
+The renderer draws through Stein GFX — the Loader's `Render`, `Mesh` and
+`WorldRender` — which Stein Bridge runs on OpenGL. No shader pipeline of this
+mod's own, per-frame texture allocation, browser process or new game dependency
+is introduced. The old fixed-function `GL11`, `GlStateManager` and `Gui` drawing
+calls are gone: under Stein GFX they would draw nothing.
 
 ## Independent HTML/CSS/TypeScript reference
 
@@ -61,17 +63,17 @@ ui-prototype is a standalone Vite + TypeScript app. It imports the existing
 brand/logo.svg, uses the existing palette, and provides the current navigation,
 categories, module list, search, paging, module enable state, local settings,
 profiles and an interactive HUD placement/scale preview. It does not import
-Minecraft, Forge, LWJGL or game events. Its localStorage is intentionally
+Minecraft, Stein, LWJGL or game events. Its localStorage is intentionally
 separate from the live game's settings file.
 
 HTML/CSS is a good reference layer for typography, layout, responsive behaviour
-and interaction-state iteration. Embedding Chromium/JCEF in Forge 1.8.9 would
+and interaction-state iteration. Embedding Chromium/JCEF in Minecraft 1.8.9 would
 add a native browser runtime, packaging and platform compatibility concerns,
 input/focus routing, a second graphics/context lifecycle and a substantial
 memory/CPU baseline. This repository has no measured JCEF prototype or runtime
 benchmark, so integrating it into the game would be an unvalidated cost. The
-chosen production renderer remains Java/OpenGL; the independent web app is the
-design and interaction reference.
+chosen production renderer remains Stein GFX over OpenGL; the independent web
+app is the design and interaction reference.
 
 ## What CI can and cannot prove
 

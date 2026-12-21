@@ -19,15 +19,31 @@ public final class Log {
     }
 
     public static void info(String message, Object... args) {
-        LOG.info(format(message, args));
+        String text = format(message, args);
+        try {
+            LOG.info(text);
+        } catch (LinkageError noLoader) {
+            // Headless checks run on a plain JVM without Stein Loader's Host.
+            System.out.println("[nebula] " + text);
+        }
     }
 
     public static void warn(String message, Object... args) {
-        LOG.warn(format(message, args));
+        String text = format(message, args);
+        try {
+            LOG.warn(text);
+        } catch (LinkageError noLoader) {
+            System.out.println("[nebula] WARN " + text);
+        }
     }
 
     public static void error(String message, Throwable error) {
-        LOG.error(message, error);
+        try {
+            LOG.error(message, error);
+        } catch (LinkageError noLoader) {
+            System.out.println("[nebula] ERROR " + message + ": " + error);
+            error.printStackTrace(System.out);
+        }
     }
 
     /** Replaces each {@code {}} with the next argument, as the old logger did. */

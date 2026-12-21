@@ -27,10 +27,10 @@ refuses is an error, never a fallback; only a proxy that is not running is
 `SSLSocketFactory.createSocket(socket, host, port, true)` and the handshake
 verifies the host name and the chain, exactly as a direct connection does.
 
-Java 8 has no SOCKS5 with remote DNS through `HttpURLConnection` — it resolves
-the name itself before it connects, which is the leak a proxy is chosen to
-prevent — so the tunnel is a real SOCKS5 handshake on a socket, and the request
-is written as HTTP/1.1 over the TLS the socket is wrapped in. Answers are capped
+The JDK's `HttpURLConnection` has no SOCKS5 with remote DNS — it resolves the
+name itself before it connects, which is the leak a proxy is chosen to prevent —
+so the tunnel is a real SOCKS5 handshake on a socket, and the request is
+written as HTTP/1.1 over the TLS the socket is wrapped in. Answers are capped
 and read by their `Content-Length` or their chunks.
 
 ## What the build checks
