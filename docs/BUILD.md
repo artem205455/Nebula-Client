@@ -164,7 +164,7 @@ and of the headless checks only, not of a working in-game UI.
 
 `.github/workflows/release-preflight.yml` runs everything `release.yml` does
 except the publication: the version agreement across `gradle.properties`,
-`steinmod.json` and `Brand.java`, the Stein build, `nebulaVerify`, the unpacked
+`steinmod.json` and `Brand.kt`, the Stein build, `nebulaVerify`, the unpacked
 `.steinmod` checks, and a signed `client-manifest.json` read back with its own
 public key. The signature comes from a key generated for that run only, so the
 production key (`CLIENT_SIGNING_KEY`) is never read, nothing is uploaded, and
@@ -178,7 +178,7 @@ Its last step prints what it skipped.
 # 1. bump, in the three places the build checks agree
 #    gradle.properties: nebula_version=1.1.1
 #    src/main/resources/steinmod.json: "version": "1.1.1"
-#    core/Brand.java:   VERSION = "1.1.1"
+#    core/Brand.kt:   VERSION = "1.1.1"
 
 # 2. build and check the mod
 ./gradlew build nebulaVerify

@@ -18,7 +18,7 @@ core). Forge 1.8.9, Java 8, ForgeGradle and the old class-path jar are gone.
 * `stein { runJvmArgs = ['-Dsteinbridge.gfx.api=opengl'] }` forces the OpenGL
   backend for every development run;
 * `checkBrandVersion` keeps `gradle.properties`, `steinmod.json` and
-  `core/Brand.java` in agreement;
+  `core/Brand.kt` in agreement;
 * `nebulaVerify` checks the source layout, the absence of Forge, direct OpenGL,
   Vulcan or Vulkan-specific references, and the packed `.steinmod` (entry point,
   manifest and version, Controls translations, no game classes);

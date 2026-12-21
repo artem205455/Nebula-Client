@@ -207,7 +207,7 @@ this repository reaches a player only as a new release: a build that keeps
 
 A release is two things that must move together, and `nebula_version` in
 `gradle.properties`, `"version"` in `src/main/resources/steinmod.json` and
-`Brand.VERSION` in `core/Brand.java` are what name it (the build fails when any
+`Brand.VERSION` in `core/Brand.kt` are what name it (the build fails when any
 two disagree). Bumping all three, tagging `client-v<version>` and letting
 `.github/workflows/release.yml` publish `NebulaClient.steinmod` and the signed
 `client-manifest.json` is the whole of the update path.
