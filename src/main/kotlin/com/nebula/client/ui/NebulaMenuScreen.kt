@@ -1,6 +1,7 @@
 package com.nebula.client.ui
 
 import com.nebula.client.clickgui.ClickGuiScreen
+import com.nebula.client.core.Brand
 import com.nebula.client.core.Client
 import com.nebula.client.core.Dirty
 import com.nebula.client.hud.HudEditorScreen
