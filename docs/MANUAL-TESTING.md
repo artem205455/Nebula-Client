@@ -19,7 +19,7 @@ test 4 on — a second account or a second client, and a server you may join.
 | What | Where |
 | --- | --- |
 | The mod | `NebulaClient/build/libs/NebulaClient.steinmod` (`./gradlew build`) |
-| The file the launcher installs | the same `.steinmod`, **inside the runtime**: `<gamedir>/versions/1.8.9-SteinLoader/nebula/NebulaClient.jar` |
+| The file the launcher installs | the same package bytes, **inside the runtime**: `<gamedir>/versions/1.8.9-SteinLoader/nebula/NebulaClient.jar` |
 | The launcher's extracted boot | `<gamedir>/versions/1.8.9-SteinLoader/nebula/boot/` (ahead of `steinloader.jar`) |
 | The mod from a release | the `NebulaClient.steinmod` asset of the `client-stable` GitHub release |
 | A development client | `./gradlew runClient` (passes `-Dsteinbridge.gfx.api=opengl`) |
