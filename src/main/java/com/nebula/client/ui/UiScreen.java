@@ -3,7 +3,6 @@ package com.nebula.client.ui;
 import com.nebula.client.rendering.Animations;
 import com.nebula.client.rendering.Colors;
 import com.nebula.client.rendering.Render2D;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;

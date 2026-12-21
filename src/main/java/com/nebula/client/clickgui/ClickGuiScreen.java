@@ -20,7 +20,6 @@ import com.nebula.client.ui.SettingsList;
 import com.nebula.client.ui.SettingsScreen;
 import com.nebula.client.ui.TextField;
 import com.nebula.client.ui.UiScreen;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;

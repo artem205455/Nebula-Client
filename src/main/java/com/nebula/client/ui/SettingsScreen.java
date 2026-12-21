@@ -8,7 +8,6 @@ import com.nebula.client.modules.setting.Setting;
 import com.nebula.client.rendering.Colors;
 import com.nebula.client.rendering.Fonts;
 import com.nebula.client.rendering.Render2D;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiScreen;

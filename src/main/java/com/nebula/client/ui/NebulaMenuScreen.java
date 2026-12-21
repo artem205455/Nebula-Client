@@ -12,7 +12,6 @@ import com.nebula.client.rendering.Colors;
 import com.nebula.client.rendering.Fonts;
 import com.nebula.client.rendering.Glyphs;
 import com.nebula.client.rendering.Render2D;
-import java.io.IOException;
 import java.util.List;
 import net.minecraft.client.gui.GuiScreen;
 import org.lwjgl.input.Keyboard;

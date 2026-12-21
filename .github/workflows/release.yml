@@ -127,7 +127,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: artem205455/Nebula-Installer
-          ref: ${{ vars.RELEASE_TOOLS_REF || 'main' }}
+          ref: ${{ vars.RELEASE_TOOLS_REF || '194249ad0ed1807c069cfd82053be9beba6b870d' }}
           path: .release-tools
           token: ${{ secrets.NEBULA_SOURCE_TOKEN }}
 
