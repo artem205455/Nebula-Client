@@ -101,7 +101,7 @@ class HudManager {
         val screenHeight = Render2D.scaledHeight()
         val viewportChanged = screenWidth != lastViewportWidth ||
             screenHeight != lastViewportHeight ||
-            Float.compare(scale, lastInterfaceScale) != 0
+            scale.compareTo(lastInterfaceScale) != 0
         if (viewportChanged) {
             for (element in elements) {
                 clamp(element)

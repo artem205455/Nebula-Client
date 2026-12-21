@@ -508,8 +508,8 @@ class HudEditorScreen : GuiScreen() {
         resizing = false
         dragging = under
         val hud = hudScale()
-        grabX = HudPlacement.toHud(mouseX, hud) - under.getX()
-        grabY = HudPlacement.toHud(mouseY, hud) - under.getY()
+        grabX = HudPlacement.toHud(mouseX.toFloat(), hud) - under.getX()
+        grabY = HudPlacement.toHud(mouseY.toFloat(), hud) - under.getY()
     }
 
     private fun clickButtons(mouseX: Int, mouseY: Int): Boolean {
@@ -580,13 +580,15 @@ class HudEditorScreen : GuiScreen() {
                 return
             }
             val elementWidth = maxOf(1.0F, current.getWidth().toFloat())
-            current.setScale((HudPlacement.toHud(mouseX, hud) - current.getX()) / elementWidth)
+            current.setScale(
+                (HudPlacement.toHud(mouseX.toFloat(), hud) - current.getX()) / elementWidth,
+            )
             Client.get().hud().clamp(current)
             return
         }
         val active = dragging ?: return
-        active.setX(Math.round(HudPlacement.toHud(mouseX, hud) - grabX))
-        active.setY(Math.round(HudPlacement.toHud(mouseY, hud) - grabY))
+        active.setX(Math.round(HudPlacement.toHud(mouseX.toFloat(), hud) - grabX))
+        active.setY(Math.round(HudPlacement.toHud(mouseY.toFloat(), hud) - grabY))
         Client.get().hud().clamp(active)
     }
 
