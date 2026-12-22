@@ -101,15 +101,21 @@ class HudEditorScreen : GuiScreen() {
             )
             drawCanvasGrid()
             Client.get().hud().drawAll()
+            drawSelection()
+            if (canvasOnly) {
+                Fonts.centeredScaled("Tab  •  Show controls", width / 2, height - 20, Colors.TEXT, true, 0.82F)
+                return
+            }
             drawHeader()
             drawElementRail()
-            drawSelection()
             drawProperties(mouseX, mouseY)
             drawFooter(mouseX, mouseY)
         } finally {
             Render2D.pop()
         }
     }
+
+    private var canvasOnly = false
 
     private fun drawHeader() {
         Render2D.panel(14, 14, width - 28, 40, 8, Colors.PANEL, Colors.LINE)
@@ -118,13 +124,13 @@ class HudEditorScreen : GuiScreen() {
         val current = selected
         Fonts.textScaled(
             if (current == null) {
-                "Select an element to edit its layout"
+                "Tab  ·  Full canvas"
             } else {
-                current.getName() + "  •  drag, resize or adjust its values"
+                current.getName() + "  ·  Tab for canvas"
             },
-            62, 37, Colors.DIM, false, 1.0F,
+            62, 37, Colors.DIM, false, 0.78F,
         )
-        Fonts.rightScaled("ESC  CLOSE", width - 28, 28, Colors.DIM, false, 1.0F)
+        Fonts.rightScaled("Esc", width - 28, 28, Colors.DIM, false, 0.86F)
     }
 
     private fun drawCanvasGrid() {
@@ -506,11 +512,11 @@ class HudEditorScreen : GuiScreen() {
         if (mouseButton != 0) {
             return
         }
-        if (clickButtons(mouseX, mouseY)) {
+        if (!canvasOnly && clickButtons(mouseX, mouseY)) {
             return
         }
 
-        val row = propertyRow(mouseX, mouseY)
+        val row = if (canvasOnly) -1 else propertyRow(mouseX, mouseY)
         if (row >= 0) {
             draggingRow = ROWS[row]
             applyRow(row, propertyFraction(row, mouseX))
@@ -518,7 +524,7 @@ class HudEditorScreen : GuiScreen() {
             return
         }
 
-        val rail = railRow(mouseX, mouseY)
+        val rail = if (canvasOnly) -1 else railRow(mouseX, mouseY)
         if (rail >= 0) {
             val module = Client.get().modules().hud()[rail]
             if (mouseX >= RAIL_X + railWidth() - 48) {
@@ -658,7 +664,7 @@ class HudEditorScreen : GuiScreen() {
         if (wheel == 0) return
         val mouseX = (Mouse.getEventX() * width) / maxOf(1, mc.displayWidth)
         val mouseY = height - ((Mouse.getEventY() * height) / maxOf(1, mc.displayHeight)) - 1
-        if (mouseX in RAIL_X..(RAIL_X + railWidth()) &&
+        if (!canvasOnly && mouseX in RAIL_X..(RAIL_X + railWidth()) &&
             mouseY in RAIL_Y until rowY(elementRows())) {
             firstElement = (firstElement + if (wheel < 0) 1 else -1).coerceIn(0, maxFirstElement())
             return
@@ -675,6 +681,10 @@ class HudEditorScreen : GuiScreen() {
 
     protected override fun keyTyped(typedChar: Char, keyCode: Int) {
         val current = selected
+        if (keyCode == Keyboard.KEY_TAB && beforeDrag == null) {
+            canvasOnly = !canvasOnly
+            return
+        }
         if (beforeDrag == null && (Keyboard.isKeyDown(Keyboard.KEY_LCONTROL) || Keyboard.isKeyDown(Keyboard.KEY_RCONTROL))) {
             if (keyCode == Keyboard.KEY_Z) return restore(undo, redo)
             if (keyCode == Keyboard.KEY_Y) return restore(redo, undo)

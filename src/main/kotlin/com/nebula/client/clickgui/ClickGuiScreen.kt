@@ -160,7 +160,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         RAIL_WIDTH = maxOf(1, minOf(Math.round(210.0F * uiScale), Math.round(panelW * 0.28F)))
         NAV_ROW = maxOf(8, Math.round(46.0F * uiScale))
         CARD_GAP = maxOf(2, Math.round(14.0F * uiScale))
-        CARD_HEIGHT = maxOf(20, Math.round(116.0F * uiScale))
+        CARD_HEIGHT = maxOf(20, Math.round(54.0F * uiScale))
         RADIUS = maxOf(1, Math.round(9.0F * uiScale))
         settingRowHeight = Math.round(SettingsList.ROW_HEIGHT * fontScale)
 
@@ -258,19 +258,11 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         return out
     }
 
-    private fun columns(): Int {
-        // A three-column layout is still usable at the game's normal GUI Scale
-        // on 1080p: the scaled viewport is about 640px wide, not 1920px. Keep
-        // each card above a practical minimum, then collapse to two or one.
-        if (contentW() >= maxOf(420, Math.round(940.0F * uiScale))) {
-            return 3
-        }
-        return if (contentW() >= maxOf(270, Math.round(540F * uiScale))) 2 else 1
-    }
+    private fun columns() = if (contentW() >= maxOf(250, Math.round(610F * uiScale))) 2 else 1
 
-    private fun rows(): Int {
-        return maxOf(1, minOf(4, (contentH() + CARD_GAP) / (CARD_HEIGHT + CARD_GAP)))
-    }
+    private fun groupHeader() = maxOf(16, Math.round(44F * uiScale))
+
+    private fun rows() = maxOf(1, (contentH() - groupHeader() - 3) / CARD_HEIGHT)
 
     private fun perPage(): Int = columns() * rows()
 
@@ -305,14 +297,15 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         val start = page * per
         val cardW = (currentWidth - ((currentColumns - 1) * CARD_GAP)) / currentColumns
         val textFloor = Math.round(18.0F * fontScale)
-        val reach = maxOf(textFloor, cardW - Math.round(172.0F * uiScale))
+        val reach = maxOf(textFloor, cardW - maxOf(58, Math.round(174F * uiScale)))
         var index = start
         while (index < matching.size && index < start + per) {
             val slot = index - start
-            val column = slot % currentColumns
-            val row = slot / currentColumns
+            val capacity = minOf(currentRows, (minOf(matching.size - start, per) + currentColumns - 1) / currentColumns)
+            val column = slot / capacity
+            val row = slot % capacity
             val x = currentX + (column * (cardW + CARD_GAP))
-            val y = currentY + (row * (CARD_HEIGHT + CARD_GAP))
+            val y = currentY + groupHeader() + row * CARD_HEIGHT
             val title = Fonts.truncateScaled(matching[index].getName(), reach, fontScale) ?: ""
             cards.add(
                 Card(
@@ -391,6 +384,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
             return
         }
         rail.clear()
+        if (contentH() >= NAV_ROW * 8) y += NAV_ROW * 3 / 2
         rail.add(Nav(null, y))
         y += NAV_ROW
         rail.add(Nav(null, y, favorites = true))
@@ -648,6 +642,14 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
             x, y, RAIL_WIDTH, contentH(), RADIUS,
             Colors.alpha(Colors.SURFACE, 0x66), Colors.LINE,
         )
+        if (contentH() >= NAV_ROW * 8) {
+            val size = maxOf(10, Math.round(26 * uiScale))
+            val profileX = x + navInset + size + 5
+            Glyphs.draw("user", x + navInset, y + (NAV_ROW - size) / 2, size, Colors.accentSoft())
+            Fonts.textScaled(Fonts.truncateScaled(mc.session.username, x + RAIL_WIDTH - profileX - 5, fontScale),
+                profileX, y + (NAV_ROW - Math.round(Fonts.HEIGHT * fontScale)) / 2, Colors.TEXT, false, fontScale)
+            Render2D.hairline(x + navInset, y + NAV_ROW, RAIL_WIDTH - navInset * 2)
+        }
         for (i in rail.indices) {
             val nav = rail[i]
             val over = mouseX >= x && mouseX <= x + RAIL_WIDTH &&
@@ -729,8 +731,45 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
             )
             return
         }
+        var hovered: Card? = null
         for (card in cards) {
+            if (card.y == contentY() + groupHeader()) {
+                var count = 0
+                val category = card.module.getCategory()
+                var mixed = false
+                for (entry in cards) {
+                    if (entry.x != card.x) continue
+                    count++
+                    if (entry.module.getCategory() != category) mixed = true
+                }
+                val heading = when {
+                    search.getText().isNotBlank() -> "Results"
+                    favoritesOnly -> "Favorites"
+                    mixed -> "Modules"
+                    else -> category.label
+                }
+                val top = contentY()
+                val inset = maxOf(5, Math.round(16 * uiScale))
+                Render2D.panel(card.x, top, card.width, groupHeader() + count * CARD_HEIGHT + 2,
+                    RADIUS, 0xFA1B1D28.toInt(), 0xFF303340.toInt())
+                val titleY = top + (groupHeader() - Math.round(Fonts.HEIGHT * fontScale)) / 2
+                Fonts.textScaled(heading, card.x + inset, titleY, Colors.TEXT, false, fontScale)
+                Fonts.rightScaled(count.toString(), card.x + card.width - inset, titleY, Colors.DIM, false, fontScale)
+                Render2D.hairline(card.x + inset, card.y - 1, card.width - 2 * inset)
+            }
             drawCard(card, mouseX, mouseY, dt)
+            if (card.contains(mouseX, mouseY)) hovered = card
+        }
+        hovered?.let { card ->
+            val scale = fontScale * 0.9F
+            val h = Math.round(Fonts.HEIGHT * scale) + 2
+            val w = maxOf(Fonts.widthScaled(card.line1, scale), Fonts.widthScaled(card.line2, scale)) + 14
+            val x = minOf(mouseX + 6, width - w - 4)
+            val rows = if (card.line2.isEmpty()) 1 else 2
+            val y = minOf(mouseY + 12, height - rows * h - 12)
+            Render2D.panel(x, y, w, rows * h + 8, 6, Colors.BG, Colors.LINE)
+            Fonts.textScaled(card.line1, x + 7, y + 4, Colors.TEXT, false, scale)
+            Fonts.textScaled(card.line2, x + 7, y + 4 + h, Colors.DIM, false, scale)
         }
     }
 
@@ -742,72 +781,22 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         card.appear = Animations.approach(card.appear, 1.0F, 9.0F, dt)
         val opacity = maxOf(0, minOf(255, Math.round(255.0F * card.appear)))
 
-        val radius = maxOf(2, Math.round(11 * uiScale))
-        val fill = Colors.alpha(
-            Colors.mix(Colors.mix(Colors.SURFACE, Colors.accent(), card.enabled * 0.11F), Colors.SURFACE_HOVER, card.hover), opacity,
-        )
-        val border = Colors.alpha(
-            Colors.mix(0xFF36394B.toInt(), Colors.accent(), card.enabled * 0.34F + card.hover * 0.30F),
-            opacity,
-        )
-        Render2D.panel(card.x, card.y, card.width, card.height, radius, fill, border)
-        if (card.enabled > 0.02F) {
-            Render2D.rounded(
-                card.x + 1, card.y + radius, maxOf(2, Math.round(3 * uiScale)),
-                card.height - (radius * 2), 2,
-                Colors.alpha(
-                    Colors.accentSoft(),
-                    Math.round(0xC0 * card.enabled * card.appear),
-                ),
-            )
+        val inset = maxOf(4, Math.round(14 * uiScale))
+        if (card.hover > 0.01F) {
+            Render2D.rounded(card.x + 3, card.y + 1, card.width - 6, card.height - 2,
+                RADIUS, Colors.scaleAlpha(Colors.SURFACE_HOVER, card.hover))
         }
-
-        val iconSize = maxOf(5, Math.round(30 * uiScale))
-        Glyphs.draw(
-            glyph(card.module), card.x + Math.round(20 * uiScale),
-            card.y + Math.round(26 * uiScale), iconSize,
-            Colors.alpha(Colors.mix(Colors.DIM, Colors.accentSoft(), card.enabled), opacity),
-        )
-        val textX = card.x + Math.round(72 * uiScale)
-        val titleY = card.y + Math.round(16 * uiScale)
-        Fonts.textScaled(
-            card.title, textX, titleY, Colors.alpha(Colors.TEXT, opacity), false, fontScale,
-        )
-        val descriptionScale = fontScale * 0.90F
-        Fonts.textScaled(
-            card.line1, textX,
-            card.y + Math.round(
-                46 * uiScale,
-            ),
-            Colors.alpha(Colors.DIM, opacity), false, descriptionScale,
-        )
-        if (card.line2.isNotEmpty() && card.height >= Math.round(78.0F * uiScale)) {
-            Fonts.textScaled(
-                card.line2, textX, card.y + Math.round(68 * uiScale),
-                Colors.alpha(Colors.DIM, opacity), false, descriptionScale,
-            )
-        }
-
-        drawSwitch(
-            card.switchX, card.switchY, card.switchWidth, card.switchHeight,
-            card.enabled, opacity,
-        )
-
-        val favoriteFill = if (card.module.isFavorite()) Colors.accentSoft() else Colors.DIM
-        Render2D.rounded(
-            card.gearX - 2, card.favoriteY - 2, card.gearSize + 4, card.gearSize + 4, 3,
-            if (card.favoriteContains(mouseX, mouseY)) Colors.SURFACE_HOVER else Colors.PANEL,
-        )
-        Glyphs.draw(
-            "bookmark", card.gearX, card.favoriteY, card.gearSize, Colors.alpha(favoriteFill, opacity),
-        )
-        Glyphs.draw(
-            "gear", card.gearX, card.gearY, card.gearSize,
-            Colors.alpha(
-                if (card.gearContains(mouseX, mouseY)) Colors.accentSoft() else Colors.DIM,
-                opacity,
-            ),
-        )
+        val size = maxOf(7, Math.round(20 * uiScale))
+        val center = card.y + card.height / 2
+        val tone = Colors.alpha(Colors.mix(Colors.DIM, Colors.accentSoft(), card.enabled), opacity)
+        Glyphs.draw(glyph(card.module), card.x + inset, center - size / 2, size, tone)
+        Fonts.textScaled(card.title, card.x + inset + size + 4, center - Math.round(9 * fontScale),
+            Colors.alpha(Colors.TEXT, opacity), false, fontScale)
+        Glyphs.draw("bookmark", card.favoriteX, card.favoriteY, card.gearSize,
+            if (card.module.isFavorite() || card.favoriteContains(mouseX, mouseY)) Colors.accentSoft() else Colors.DIM)
+        Glyphs.draw("gear", card.gearX, card.gearY, card.gearSize,
+            if (card.gearContains(mouseX, mouseY)) Colors.accentSoft() else Colors.DIM)
+        drawSwitch(card.switchX, card.switchY, card.switchWidth, card.switchHeight, card.enabled, opacity)
     }
 
     private fun drawSwitch(
@@ -1541,14 +1530,16 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         val switchWidth = maxOf(12, Math.round(50.0F * uiScale))
         val switchHeight = maxOf(8, Math.round(26.0F * uiScale))
         val gearSize = maxOf(7, Math.round(20.0F * uiScale))
-        val gearX = x + width - Math.round(18.0F * uiScale) - gearSize
-        val switchX = gearX - Math.round(12.0F * uiScale) - switchWidth
-        val switchY = y + Math.round(16.0F * uiScale)
-        val gearY = switchY + (switchHeight - gearSize) / 2
-        val favoriteY = y + height - gearSize - Math.round(15.0F * uiScale)
+        val switchX = x + width - Math.round(14 * uiScale) - switchWidth
+        private val gap = maxOf(6, Math.round(13 * uiScale))
+        val gearX = switchX - gap - gearSize
+        val favoriteX = gearX - gap - gearSize
+        val switchY = y + (height - switchHeight) / 2
+        val gearY = y + (height - gearSize) / 2
+        val favoriteY = gearY
 
         fun favoriteContains(mouseX: Int, mouseY: Int): Boolean {
-            return mouseX in (gearX - 3)..(gearX + gearSize + 3) &&
+            return mouseX in (favoriteX - 3)..(favoriteX + gearSize + 3) &&
                 mouseY in (favoriteY - 3)..(favoriteY + gearSize + 3)
         }
 

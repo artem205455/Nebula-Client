@@ -27,7 +27,28 @@ object GameMenuStyle {
         screen !is GuiContainer && screen.javaClass.packageName == GuiScreen::class.java.packageName &&
         Client.get().config().interfaceSettings().skinMenus()
 
+    private const val EDIT_HUD = 48193
+
     fun register() {
+        Events.on(dev.xavier.stein.loader.api.event.ScreenInit.Post::class.java) { e ->
+            val screen = e.screen()
+            if (screen is GuiIngameMenu) {
+                val menu = e.buttons()
+                val options = menu.firstOrNull { it.id == 0 }
+                if (options != null && menu.none { it.id == EDIT_HUD }) {
+                    val y = options.yPosition - 24
+                    if (menu.none { it.visible && it.yPosition < y + 20 && it.yPosition + it.height > y }) {
+                        menu.add(GuiButton(EDIT_HUD, screen.width / 2 - 100, y, 200, 20, "HUD Editor"))
+                    }
+                }
+            }
+        }
+        Events.on(dev.xavier.stein.loader.api.event.ScreenAction.Pre::class.java) { e ->
+            if (e.screen() is GuiIngameMenu && e.button().id == EDIT_HUD) {
+                e.cancel()
+                Minecraft.getMinecraft().displayGuiScreen(com.nebula.client.hud.HudEditorScreen())
+            }
+        }
         Events.on(ScreenBackground.Pre::class.java) { e ->
             val screen = e.screen()
             if (applies(screen)) {
@@ -63,7 +84,7 @@ object GameMenuStyle {
                     is GuiSelectWorld -> listChrome(screen, "selectWorld.title", screen.height - 64)
                     is GuiMultiplayer -> listChrome(screen, "multiplayer.title", screen.height - 64)
                     is GuiOptions -> header(screen, "options.title", 26)
-                    is GuiIngameMenu -> header(screen, "menu.game", 40)
+                    is GuiIngameMenu -> header(screen, "menu.game", minOf(54, screen.height / 4 + 20))
                 }
             }
             for (i in list.indices) {
