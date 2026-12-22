@@ -1,5 +1,6 @@
 package com.nebula.client.ui
 
+import com.nebula.client.clickgui.ClickGuiScreen
 import com.nebula.client.core.Brand
 import com.nebula.client.core.Client
 import com.nebula.client.rendering.BrandMark
@@ -7,164 +8,98 @@ import com.nebula.client.rendering.Colors
 import com.nebula.client.rendering.Fonts
 import com.nebula.client.rendering.Render2D
 import dev.xavier.stein.loader.api.Panel
+import dev.xavier.stein.loader.api.Render
 import net.minecraft.client.gui.GuiMultiplayer
 import net.minecraft.client.gui.GuiOptions
 import net.minecraft.client.gui.GuiSelectWorld
 
-/**
- * Nebula's main menu. The left side is the product overview; the right side
- * keeps the familiar Minecraft actions in one compact, predictable column.
- * Every button opens a real screen: Singleplayer, Multiplayer, Options and
- * Quit Game are the game's own, Profiles and Client are the client's, and Mods
- * opens the Stein Loader panel where it lists the loaded mods.
- */
 class NebulaMainMenu : UiScreen(null) {
+    private var left = 0
+    private var top = 0
+    private var deckWidth = 0
+    private var deckHeight = 0
+    private var artWidth = 0
+    private var pad = 0
 
-    protected override fun build(buttons: MutableList<NebulaButton>) {
-        val actualWidth = minOf(BUTTON_WIDTH, maxOf(120, width - (MARGIN * 2)))
-        val buttonHeight = if (height < 360) 19 else if (height < 460) 21 else BUTTON_HEIGHT
-        val gap = if (height < 360) 4 else if (height < 460) 5 else GAP
-        val x = maxOf(MARGIN, width - actualWidth - MARGIN)
-        val count = 7
-        val totalHeight = (count * buttonHeight) + ((count - 1) * gap)
-        var y = maxOf(66, height - 12 - totalHeight)
-        if (y + totalHeight > height - 12) {
-            y = maxOf(42, height - 12 - totalHeight)
+    override fun build(buttons: MutableList<NebulaButton>) {
+        deckWidth = minOf(680, width - 24)
+        deckHeight = minOf(278, height - 16)
+        left = (width - deckWidth) / 2
+        top = (height - deckHeight) / 2
+        artWidth = if (deckWidth >= 462 && deckHeight >= 180) deckWidth * 39 / 100 else 0
+        pad = if (deckWidth >= 340) 18 else 10
+        val gap = if (deckHeight >= 190) 8 else 4
+        val header = minOf(64, deckHeight / 3)
+        val availableWidth = deckWidth - artWidth - pad * 2
+        val cellWidth = (availableWidth - gap) / 2
+        val buttonHeight = minOf(38, (deckHeight - header - pad - gap * 3) / 4)
+
+        fun action(label: String, col: Int, row: Int, open: () -> Unit): NebulaButton {
+            val x = left + artWidth + pad + col * (cellWidth + gap)
+            val y = top + header + row * (buttonHeight + gap)
+            val w = if (col == 0) cellWidth else availableWidth - cellWidth - gap
+            return NebulaButton(label, Runnable { open() }).at(x, y, w)
+                .height(buttonHeight).also(buttons::add)
         }
 
-        buttons.add(
-            NebulaButton("SINGLEPLAYER", Runnable {
-                UiScreen.minecraft().displayGuiScreen(GuiSelectWorld(this))
-            }).at(x, y, actualWidth).height(buttonHeight).primary(),
-        )
-        y += buttonHeight + gap
-        buttons.add(
-            NebulaButton("MULTIPLAYER", Runnable {
-                UiScreen.minecraft().displayGuiScreen(GuiMultiplayer(this))
-            }).at(x, y, actualWidth).height(buttonHeight),
-        )
-        y += buttonHeight + gap
-        buttons.add(
-            NebulaButton("PROFILES", Runnable {
-                UiScreen.minecraft().displayGuiScreen(ProfilesScreen(this))
-            }).at(x, y, actualWidth).height(buttonHeight),
-        )
-        y += buttonHeight + gap
-        buttons.add(
-            NebulaButton("CLIENT", Runnable {
-                UiScreen.minecraft().displayGuiScreen(SettingsScreen(this))
-            }).at(x, y, actualWidth).height(buttonHeight),
-        )
-        y += buttonHeight + gap
-        buttons.add(
-            NebulaButton("OPTIONS", Runnable {
-                UiScreen.minecraft().displayGuiScreen(
-                    GuiOptions(this, UiScreen.minecraft().gameSettings),
-                )
-            }).at(x, y, actualWidth).height(buttonHeight),
-        )
-        y += buttonHeight + gap
-        buttons.add(
-            NebulaButton("MODS", Runnable { Panel.open(this) })
-                .at(x, y, actualWidth).height(buttonHeight),
-        )
-        y += buttonHeight + gap
-        buttons.add(
-            NebulaButton("QUIT GAME", Runnable { UiScreen.minecraft().shutdown() })
-                .at(x, y, actualWidth).height(buttonHeight),
-        )
+        action("Singleplayer", 0, 0) { mc.displayGuiScreen(GuiSelectWorld(this)) }.primary()
+        action("Multiplayer", 1, 0) { mc.displayGuiScreen(GuiMultiplayer(this)) }
+        action("Modules", 0, 1) { mc.displayGuiScreen(ClickGuiScreen(this)) }
+        action("Profiles", 1, 1) { mc.displayGuiScreen(ProfilesScreen(this)) }
+        action("Interface", 0, 2) { mc.displayGuiScreen(SettingsScreen(this)) }
+        action("Options", 1, 2) { mc.displayGuiScreen(GuiOptions(this, mc.gameSettings)) }
+        action("Loader mods", 0, 3) { Panel.open(this) }
+        action("Quit game", 1, 3) { mc.shutdown() }
     }
 
     override fun drawScreen(mouseX: Int, mouseY: Int, partialTicks: Float) {
         val dt = frameDelta()
         drawBackdrop()
+        Render2D.panel(left, top, deckWidth, deckHeight, 12, Colors.PANEL, Colors.LINE)
+        if (artWidth > 0) drawArtwork()
 
-        val brandX = MARGIN
-        val brandY = 22
-        BrandMark.draw(brandX.toFloat(), brandY.toFloat(), 42.0F)
-        Fonts.text("NEBULA", brandX + 54, brandY + 5, Colors.TEXT, false)
-        Render2D.gradient(
-            brandX + 54, brandY + 19, 48, 2, Colors.accent(), Colors.accentStrong(),
-        )
-        Fonts.label("MINECRAFT 1.8.9  /  STEIN", brandX + 54, brandY + 29, Colors.DIM)
-
-        if (width >= 620 && height >= 360) {
-            drawOverview()
-        } else {
-            Fonts.label("NEBULA CLIENT", MARGIN, height - 24, Colors.DIM)
+        val title = if (artWidth > 0) "Play Minecraft" else "Nebula"
+        val textX = left + artWidth + pad
+        Fonts.textScaled(title, textX, top + 8, Colors.TEXT, false, if (deckHeight >= 190) 1.55F else 1.1F)
+        if (deckHeight >= 156) {
+            val info = if (artWidth > 0) "Minecraft 1.8.9  /  Stein" else "Minecraft 1.8.9  /  Nebula " + Brand.VERSION
+            Fonts.textScaled(
+                Fonts.truncateScaled(info, deckWidth - artWidth - pad * 2, 0.82F),
+                textX, top + if (deckHeight >= 190) 37 else 28, Colors.DIM, false, 0.82F,
+            )
         }
-
-        for (button in buttons) {
-            button.draw(mouseX, mouseY, dt)
-        }
+        for (button in buttons) button.draw(mouseX, mouseY, dt)
     }
 
-    private fun drawOverview() {
-        val rightEdge = maxOf(190, width - BUTTON_WIDTH - MARGIN - 18)
-        val panelX = MARGIN
-        val panelY = 96
-        val panelWidth = maxOf(120, rightEdge - panelX)
-        val panelHeight = maxOf(150, height - panelY - 24)
-
-        Render2D.panel(panelX, panelY, panelWidth, panelHeight, 6, Colors.PANEL, Colors.LINE)
-
-        val innerX = panelX + 18
-        var y = panelY + 20
-        Fonts.label("WELCOME BACK", innerX, y, Colors.DIM)
-        y += 19
-        Fonts.text("Your Minecraft.", innerX, y, Colors.TEXT, false)
-        y += 15
-        Fonts.text("Your Nebula.", innerX, y, Colors.accentSoft(), false)
-
-        y += 30
-        Render2D.rect(innerX, y, maxOf(70, panelWidth - 36), 1, Colors.LINE)
-        y += 16
-
-        val client = Client.get()
-        val profile = client.profiles().getActiveName()
-        Fonts.label("ACTIVE PROFILE", innerX, y, Colors.DIM)
-        y += 13
-        Fonts.text(
-            Fonts.truncate(profile, maxOf(70, panelWidth - 42)),
-            innerX, y, Colors.TEXT, false,
-        )
-
-        y += 25
-        Fonts.label("CLIENT MODULES", innerX, y, Colors.DIM)
-        y += 13
-        val moduleCount = client.modules().all().size
-        var enabledCount = 0
-        for (module in client.modules().all()) {
-            if (module.isEnabled()) {
-                enabledCount++
+    private fun drawArtwork() {
+        val centerX = left + artWidth / 2F
+        val centerY = top + deckHeight * 0.37F
+        val radius = minOf(artWidth * 0.37F, deckHeight * 0.27F)
+        Render2D.scissorStart(left + 2, top + 2, artWidth - 2, deckHeight - 4)
+        try {
+            Render2D.rounded(left + 3, top + 3, artWidth - 6, deckHeight - 6, Colors.radius, Colors.mix(Colors.BG, Colors.accent(), 0.09F))
+            Render.circle(centerX, centerY, radius * 1.15F, Colors.alpha(Colors.accent(), 25))
+            Render.ring(centerX, centerY, radius, 1F, 0x364D94CD)
+            Render.ring(centerX, centerY, radius * 0.76F, 1F, 0x486BB4E3)
+            Render.ring(centerX, centerY, radius * 0.52F, 1F, 0x25579DCE)
+            Render.circle(centerX + radius * 0.87F, centerY - radius * 0.49F, 2F, Colors.accentSoft())
+            val mark = radius * 1.15F
+            BrandMark.draw(centerX - mark / 2, centerY - mark / 2, mark)
+            val titleY = top + (deckHeight * 0.67F).toInt()
+            Fonts.centeredScaled("NEBULA", centerX.toInt(), titleY, Colors.TEXT, false, 1.35F)
+            val profile = Client.get().profiles().getActiveName()
+            val summary = Fonts.truncateScaled("Profile: " + profile, artWidth - 16, 0.84F)
+            Fonts.centeredScaled(summary, centerX.toInt(), titleY + 23, Colors.DIM, false, 0.84F)
+            if (deckHeight >= 220) {
+                Fonts.centeredScaled(Brand.VERSION, centerX.toInt(), top + deckHeight - 20, Colors.accentSoft(), false, 0.74F)
             }
+        } finally {
+            Render2D.scissorEnd()
         }
-        Fonts.text("$enabledCount / $moduleCount enabled", innerX, y, Colors.TEXT, false)
-
-        y += 25
-        Fonts.label("CONTROLS", innerX, y, Colors.DIM)
-        y += 13
-        val keys = client.keybinds()
-        val clickGui = keys.clickGuiKeyName()
-        val hudEditor = keys.hudEditorKeyName()
-        Fonts.text("Menu  $clickGui", innerX, y, Colors.TEXT, false)
-        y += 12
-        Fonts.text("HUD editor  $hudEditor", innerX, y, Colors.DIM, false)
-
-        Fonts.label(
-            "NEBULA CLIENT  ·  " + Brand.VERSION, innerX,
-            panelY + panelHeight - 18, Colors.DIM,
-        )
+        Render2D.rect(left + artWidth, top + 1, 1, deckHeight - 2, Colors.LINE)
     }
 
-    protected override fun keyTyped(typedChar: Char, keyCode: Int) {
-        // The main menu is the root screen and has no parent to return to.
-    }
-
-    private companion object {
-        private const val BUTTON_WIDTH = 172
-        private const val BUTTON_HEIGHT = 24
-        private const val GAP = 6
-        private const val MARGIN = 26
+    override fun keyTyped(typedChar: Char, keyCode: Int) {
+        // This is the root menu.
     }
 }

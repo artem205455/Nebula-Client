@@ -4,7 +4,7 @@ import com.nebula.client.core.Client
 import com.nebula.client.core.Dirty
 import com.nebula.client.modules.HudModule
 import com.nebula.client.rendering.Animations
-import com.nebula.client.rendering.BrandMark
+import com.nebula.client.rendering.Glyphs
 import com.nebula.client.rendering.Colors
 import com.nebula.client.rendering.Fonts
 import com.nebula.client.rendering.Render2D
@@ -16,6 +16,7 @@ import org.lwjgl.input.Mouse
 class HudEditorScreen : GuiScreen() {
 
     private var selected: HudModule? = null
+    private var firstElement = 0
     private var dragging: HudModule? = null
     private var draggingRow: String? = null
     private var grabX = 0.0F
@@ -26,6 +27,7 @@ class HudEditorScreen : GuiScreen() {
 
     override fun initGui() {
         fade = 0.0F
+        firstElement = firstElement.coerceIn(0, maxFirstElement())
     }
 
     override fun doesGuiPauseGame(): Boolean {
@@ -111,7 +113,7 @@ class HudEditorScreen : GuiScreen() {
 
     private fun drawHeader() {
         Render2D.panel(14, 14, width - 28, 40, 8, Colors.PANEL, Colors.LINE)
-        BrandMark.draw(26.0F, 22.0F, 24.0F)
+        Glyphs.draw("hud", 26, 24, 20, Colors.accentSoft())
         Fonts.textScaled("HUD EDITOR", 62, 22, Colors.TEXT, false, 1.25F)
         val current = selected
         Fonts.textScaled(
@@ -148,7 +150,7 @@ class HudEditorScreen : GuiScreen() {
 
     private fun drawElementRail() {
         val elements = Client.get().modules().hud()
-        val panelHeight = minOf(height - 140, 50 + elements.size * RAIL_ROW)
+        val panelHeight = 42 + elementRows() * RAIL_ROW
         Render2D.panel(
             RAIL_X, RAIL_Y, railWidth(), panelHeight, 8,
             Colors.PANEL, Colors.LINE,
@@ -158,9 +160,10 @@ class HudEditorScreen : GuiScreen() {
             Colors.DIM, false, 1.0F,
         )
 
-        for (i in elements.indices) {
+        val end = minOf(elements.size, firstElement + elementRows())
+        for (i in firstElement until end) {
             val module = elements[i]
-            val y = rowY(i)
+            val y = rowY(i - firstElement)
             val active = module == selected
             if (active) {
                 Render2D.rounded(
@@ -186,6 +189,10 @@ class HudEditorScreen : GuiScreen() {
             )
         }
     }
+
+    private fun elementRows(): Int = maxOf(1, (height - RAIL_Y - 96) / RAIL_ROW)
+
+    private fun maxFirstElement(): Int = maxOf(0, Client.get().modules().hud().size - elementRows())
 
     private fun rowY(index: Int): Int {
         return RAIL_Y + 38 + (index * RAIL_ROW)
@@ -432,8 +439,8 @@ class HudEditorScreen : GuiScreen() {
             return -1
         }
         val elements = Client.get().modules().hud()
-        for (i in elements.indices) {
-            val y = rowY(i)
+        for (i in firstElement until minOf(elements.size, firstElement + elementRows())) {
+            val y = rowY(i - firstElement)
             if (mouseY >= y && mouseY <= y + RAIL_ROW) {
                 return i
             }
@@ -613,12 +620,15 @@ class HudEditorScreen : GuiScreen() {
     override fun handleMouseInput() {
         super.handleMouseInput()
         val wheel = Mouse.getEventDWheel()
-        val current = selected
-        if (wheel == 0 || current == null) {
-            return
-        }
+        if (wheel == 0) return
         val mouseX = (Mouse.getEventX() * width) / maxOf(1, mc.displayWidth)
         val mouseY = height - ((Mouse.getEventY() * height) / maxOf(1, mc.displayHeight)) - 1
+        if (mouseX in RAIL_X..(RAIL_X + railWidth()) &&
+            mouseY in RAIL_Y until rowY(elementRows())) {
+            firstElement = (firstElement + if (wheel < 0) 1 else -1).coerceIn(0, maxFirstElement())
+            return
+        }
+        val current = selected ?: return
         if (hit(mouseX, mouseY) != current) {
             return
         }

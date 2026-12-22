@@ -17,7 +17,7 @@ import com.nebula.client.rendering.Render2D
  */
 object SettingsList {
 
-    const val ROW_HEIGHT = 22
+    const val ROW_HEIGHT = 44
 
     @JvmStatic
     fun draw(
@@ -30,55 +30,43 @@ object SettingsList {
         dt: Float,
     ) {
         val over = contains(x, y, width, mouseX, mouseY)
+        val right = x + width - 13
+        val left = x + 13
+        Render2D.rounded(x, y, width, ROW_HEIGHT - 5, minOf(Colors.radius, 11),
+            if (over) Colors.SURFACE_HOVER else Colors.SURFACE)
+        val numeric = setting is Setting.Num
+        val value = if (setting is Setting.Bool) "" else setting.displayValue()
+        val maxChip = minOf(width / 2, Fonts.widthScaled(value, 0.85F) + 22)
+        val space = width - 36 - if (setting is Setting.Bool) 32 else maxChip
+        Fonts.textScaled(Fonts.truncateScaled(setting.label, space, 0.95F),
+            left, y + if (numeric) 4 else 11, Colors.TEXT, false, 0.95F)
 
         if (setting is Setting.Bool) {
-            setting.anim = Animations.approach(
-                setting.anim, if (setting.value) 1.0F else 0.0F, 12.0F, dt,
-            )
-            label(setting.label, x, y)
-            switchPill(x + width - 20, y + 6, setting.anim)
-            return
+            setting.anim = Animations.approach(setting.anim, if (setting.value) 1F else 0F, 12F, dt)
+            val t = setting.anim
+            Render2D.rounded(right - 30, y + 12, 30, 15, 7, Colors.mix(0xFF53596C.toInt(), Colors.accent(), t))
+            Render2D.rounded(right - 28 + Math.round(15 * t), y + 14, 11, 11, 5, Colors.TEXT)
+        } else if (setting is Setting.Num) {
+            Fonts.rightScaled(value, right, y + 5, Colors.accentSoft(), false, 0.84F)
+            val track = maxOf(1, right - left)
+            val filled = Math.round(track * setting.fraction())
+            Render2D.rounded(left, y + 27, track, 4, 2, Colors.BG)
+            Render2D.rounded(left, y + 27, filled, 4, 2, Colors.accent())
+            Render2D.rounded(left + filled - 5, y + 24, 10, 10, 5, Colors.accentSoft())
+            Render2D.rounded(left + filled - 2, y + 27, 4, 4, 2, Colors.TEXT)
+        } else {
+            Render2D.rounded(right - maxChip, y + 8, maxChip, 23, 9, Colors.BG)
+            Fonts.centeredScaled(Fonts.truncateScaled(value, maxChip - 10, 0.85F),
+                right - maxChip / 2, y + 12, Colors.accentSoft(), false, 0.85F)
         }
-
-        if (setting is Setting.Num) {
-            label(setting.label, x, y)
-            Fonts.right(
-                setting.displayValue(), x + width, y + 2,
-                if (over) Colors.TEXT else Colors.DIM, false,
-            )
-            Render2D.rect(x, y + 16, width, 3, Colors.LINE)
-            val filled = maxOf(1, (width * setting.fraction()).toInt())
-            Render2D.horizontalGradient(
-                x, y + 16, filled, 3, Colors.accentStrong(), Colors.accent(),
-            )
-            return
-        }
-
-        label(setting.label, x, y)
-        val value = setting.displayValue()
-        val chipWidth = Fonts.width(value) + 10
-        val chipX = (x + width) - chipWidth
-        Render2D.rect(
-            chipX, y + 2, chipWidth, 12,
-            if (over) Colors.SURFACE_HOVER else Colors.SURFACE,
-        )
-        Fonts.centered(
-            value, chipX + (chipWidth / 2), y + 4,
-            if (over) Colors.TEXT else Colors.DIM, false,
-        )
-    }
-
-    private fun label(text: String, x: Int, y: Int) {
-        Fonts.label(text, x, y + 3, Colors.DIM)
     }
 
     /** A switch, at an arbitrary position; shared by every screen that shows one. */
     @JvmStatic
     fun switchPill(x: Int, y: Int, value: Float) {
-        Render2D.rect(x, y, 20, 10, Colors.mix(Colors.SURFACE, Colors.accent(), value))
-        Render2D.outline(x, y, 20, 10, Colors.mix(Colors.LINE, Colors.accentSoft(), value))
+        Render2D.rounded(x, y, 20, 10, 5, Colors.mix(Colors.SURFACE_HOVER, Colors.accent(), value))
         val knobX = x + 1 + Math.round(value * 10.0F)
-        Render2D.rect(knobX, y + 1, 8, 8, Colors.mix(Colors.DIM, 0xFFFFFFFF.toInt(), value))
+        Render2D.rounded(knobX, y + 1, 8, 8, 4, Colors.mix(Colors.DIM, 0xFFFFFFFF.toInt(), value))
     }
 
     /** Draws the shared setting row at the ClickGUI's responsive text scale. */
@@ -189,12 +177,12 @@ object SettingsList {
         if (width <= 0) {
             return
         }
-        val fraction = (mouseX - x).toFloat() / width
+        val fraction = (mouseX - x - 13).toFloat() / maxOf(1, width - 26)
         num.setFraction(Animations.clamp01(fraction))
     }
 
     @JvmStatic
     fun contains(x: Int, y: Int, width: Int, mouseX: Int, mouseY: Int): Boolean {
-        return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + ROW_HEIGHT
+        return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY < y + ROW_HEIGHT - 5
     }
 }

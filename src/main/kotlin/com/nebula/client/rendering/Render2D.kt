@@ -83,7 +83,7 @@ object Render2D {
         }
         Render.roundRect(
             x.toFloat(), y.toFloat(), width.toFloat(), height.toFloat(),
-            maxOf(0, radius).toFloat(), color,
+            radius.coerceIn(0, minOf(width, height) / 2).toFloat(), color,
         )
     }
 
@@ -101,9 +101,10 @@ object Render2D {
         if (width <= 0 || height <= 0) {
             return
         }
-        rounded(x, y, width, height, radius, border)
+        val curve = minOf(Colors.radius, radius * 3 / 2, minOf(width, height) / 2)
+        rounded(x, y, width, height, curve, border)
         if (width > 2 && height > 2) {
-            rounded(x + 1, y + 1, width - 2, height - 2, maxOf(0, radius - 1), fill)
+            rounded(x + 1, y + 1, width - 2, height - 2, maxOf(0, curve - 1), fill)
         }
     }
 

@@ -8,8 +8,11 @@ import com.nebula.client.modules.setting.Setting
 import com.nebula.client.rendering.Colors
 import com.nebula.client.rendering.Fonts
 import com.nebula.client.rendering.Render2D
+import com.nebula.client.rendering.Glyphs
+import com.nebula.client.modules.hud.HudText
 import java.util.ArrayList
 import net.minecraft.client.gui.GuiScreen
+import org.lwjgl.input.Mouse
 
 /**
  * Client settings: the interface preferences, and what this copy of the client
@@ -24,62 +27,112 @@ class SettingsScreen(parent: GuiScreen?) : UiScreen(parent) {
 
     private val settings = ArrayList<Setting>()
 
+    private val tabs = arrayOf("HUD", "Style", "Install")
+    private val symbols = arrayOf("hud", "utility", "block")
+    private var section = 0
+    private val hudKeys = setOf("hudScale", "hudBackground", "plateOpacity", "hudIcons", "hudShadow")
+    private fun select(index: Int) {
+        section = index
+        scroll = 0
+        draggedSlider = null
+        settings.clear()
+        if (index < 2) Client.get().config().interfaceSettings().getSettings()
+            .filterTo(settings) { (it.id in hudKeys) == (index == 0) }
+    }
+
     private var record: InstallRecord? = null
     private var draggedSlider: Setting? = null
     private var draggedSliderX = 0
     private var draggedSliderWidth = 0
     private var left = 0
-    private var top = 0
+    private var panelWidth = 0
+    private var scroll = 0
+    private val recheck = NebulaButton("Re-check", Runnable { IntegrityChecker.refreshAsync() })
 
     protected override fun build(buttons: MutableList<NebulaButton>) {
-        settings.clear()
-        settings.addAll(Client.get().config().interfaceSettings().getSettings())
+        select(section)
         // Read the installer's record once per screen, not once per frame.
         record = InstallRecord.discover()
-        left = (width - PANEL_WIDTH) / 2
-        top = 44
-
-        // Re-check sits beside the block's own label, not over its lines: a
-        // button drawn on top of "Files verified" hides the one thing that says
-        // whether the files are intact.
+        panelWidth = minOf(460, width - 48)
+        left = (width - panelWidth) / 2
+        scroll = scroll.coerceIn(0, maxScroll())
         buttons.add(
-            NebulaButton("RE-CHECK", Runnable { IntegrityChecker.refreshAsync() })
-                .at((left + PANEL_WIDTH) - 68, installTop() - 5, 68).height(15),
-        )
-        buttons.add(
-            NebulaButton("DONE", Runnable {
+            NebulaButton("Done", Runnable {
                 UiScreen.minecraft().displayGuiScreen(parent)
-            }).at((width / 2) - 42, height - 34, 84).primary(),
+            }).at(left + panelWidth - 73, 19, 73).height(25).primary(),
         )
     }
 
     private fun installTop(): Int {
-        return top + (settings.size * ROW) + 18
+        return VIEW_TOP + settings.size * ROW + 16 - scroll
     }
 
-    /** The last line the installation block may use: above the DONE button. */
-    private fun installLimit(): Int {
-        return height - 34 - 12
+    private fun viewBottom(): Int = height - 20
+
+    private fun maxScroll(): Int =
+        maxOf(0, VIEW_TOP + (if (section == 2) 133 else settings.size * ROW) - viewBottom())
+
+    private fun placeRecheck() {
+        recheck.at(left + panelWidth - 76, installTop() - 4, 76).height(22)
     }
 
     override fun drawScreen(mouseX: Int, mouseY: Int, partialTicks: Float) {
         val dt = frameDelta()
         drawBackdrop()
 
-        Fonts.label("CLIENT SETTINGS", left, top - 16, Colors.TEXT)
-        Fonts.right(
-            Brand.VERSION + "  ·  " + Fonts.uppercase(Brand.CHANNEL),
-            left + PANEL_WIDTH, top - 16, Colors.DIM, false,
-        )
-        Render2D.hairline(left, top - 6, PANEL_WIDTH)
-
-        var y = top + 4
-        for (setting in settings) {
-            SettingsList.draw(setting, left, y, PANEL_WIDTH, mouseX, mouseY, dt)
-            y += ROW
+        Render2D.panel(left - 12, 8, panelWidth + 24, height - 16, 14, Colors.PANEL, Colors.LINE)
+        Fonts.textScaled("Interface", left + 3, 20, Colors.TEXT, false, 1.16F)
+        if (panelWidth >= 300) {
+            val prefs = Client.get().config().interfaceSettings()
+            val sample = "120 FPS"
+            val sampleWidth = HudText.singleWidth(sample)
+            val zoom = minOf(prefs.getHudScale(), 1.3F, (panelWidth - 198F) / sampleWidth)
+            Render2D.push()
+            try {
+                Render2D.translate(left + 114F + (panelWidth - 196 - sampleWidth * zoom) / 2, 31F - 9 * zoom)
+                Render2D.scale(zoom)
+                if (prefs.isHudBackground()) Render2D.rounded(-2, -2, sampleWidth + 4, 20,
+                    minOf(Colors.radius, 8), Colors.alpha(Colors.BG, prefs.plateAlpha()))
+                HudText.drawSingle(sample, 0, 0, Colors.TEXT, prefs.isHudShadow())
+            } finally {
+                Render2D.pop()
+            }
         }
-
-        drawInstallation(installTop())
+        val slot = panelWidth / 3
+        for (i in tabs.indices) {
+            val x = left + i * slot
+            val active = section == i
+            val hover = mouseX in x until x + slot && mouseY in 53..80
+            val fill = if (active) Colors.mix(Colors.SURFACE, Colors.accent(), 0.30F)
+                else if (hover) Colors.SURFACE_HOVER else Colors.BG
+            Render2D.rounded(x, 53, slot - 3, 28, minOf(Colors.radius, 10), fill)
+            val start = x + (slot - Fonts.widthScaled(tabs[i], 0.82F) - 21) / 2
+            Glyphs.draw(symbols[i], start, 60, 14, if (active) Colors.accentSoft() else Colors.DIM)
+            Fonts.textScaled(tabs[i], start + 20, 60, if (active) Colors.TEXT else Colors.DIM, false, 0.82F)
+        }
+        Render2D.scissorStart(left, VIEW_TOP, panelWidth, viewBottom() - VIEW_TOP)
+        try {
+            var y = VIEW_TOP + 2 - scroll
+            for (setting in settings) {
+                if (y + ROW > VIEW_TOP && y < viewBottom())
+                    SettingsList.draw(setting, left, y, panelWidth, mouseX, mouseY, dt)
+                y += ROW
+            }
+            if (section == 2) {
+                drawInstallation(installTop())
+                placeRecheck()
+                recheck.draw(mouseX, mouseY, dt)
+            }
+        } finally {
+            Render2D.scissorEnd()
+        }
+        val range = maxScroll()
+        if (range > 0) {
+            val track = viewBottom() - VIEW_TOP
+            val thumb = maxOf(8, track * track / (track + range))
+            Render2D.rounded(left + panelWidth + 3, VIEW_TOP + (track - thumb) * scroll / range,
+                2, thumb, 1, Colors.accentSoft())
+        }
 
         for (button in buttons) {
             button.draw(mouseX, mouseY, dt)
@@ -87,26 +140,16 @@ class SettingsScreen(parent: GuiScreen?) : UiScreen(parent) {
     }
 
     private fun drawInstallation(installY: Int) {
-        Render2D.hairline(left, installY - 10, PANEL_WIDTH)
+        Render2D.hairline(left, installY - 10, panelWidth)
         Fonts.label("INSTALLATION", left, installY, Colors.DIM)
 
         val recordedVersion = record?.getVersion()
         val stale = !recordedVersion.isNullOrEmpty() && recordedVersion != Brand.VERSION
 
-        // A line is drawn only where it still fits above the DONE button: a
-        // short window drops the last lines instead of stacking them onto the
-        // button, which is what hid "Files verified" and the folder behind it.
-        val limit = installLimit()
-        var y = installY + 14
-        if (y + 9 > limit) {
-            return
-        }
+        var y = installY + 24
         line("Build", buildSummary(), y, if (stale) Colors.DANGER else Colors.TEXT)
 
-        y += 12
-        if (y + 9 > limit) {
-            return
-        }
+        y += 16
         val folder = record?.getRoot()?.absolutePath ?: "not an installed copy"
         line("Folder", folder, y, Colors.TEXT)
 
@@ -128,23 +171,14 @@ class SettingsScreen(parent: GuiScreen?) : UiScreen(parent) {
         } else {
             integrity = "not checked yet"
         }
-        y += 12
-        if (y + 9 > limit) {
-            return
-        }
+        y += 16
         line("Files", integrity, y, integrityColour)
 
-        y += 12
-        if (y + 9 > limit) {
-            return
-        }
+        y += 16
         line("Client", Client.get().optimizations().describe(), y, Colors.TEXT)
 
         y += 16
-        if (y + 9 > limit) {
-            return
-        }
-        Fonts.text("Key binds: Options → Controls → Nebula.", left, y, Colors.DIM, false)
+        Fonts.text(Fonts.truncate("Key binds: Options → Controls → Nebula.", panelWidth), left, y, Colors.DIM, false)
     }
 
     private fun buildSummary(): String {
@@ -164,19 +198,25 @@ class SettingsScreen(parent: GuiScreen?) : UiScreen(parent) {
     private fun line(label: String, value: String, y: Int, colour: Int) {
         Fonts.label(label, left, y, Colors.DIM)
         Fonts.text(
-            Fonts.truncate(value, PANEL_WIDTH - 64), left + 60, y, colour, false,
+            Fonts.truncate(value, panelWidth - 96), left + 94, y, colour, false,
         )
     }
 
     protected override fun mouseClicked(mouseX: Int, mouseY: Int, mouseButton: Int) {
-        if (mouseButton == 0) {
-            var y = top + 4
+        if (mouseButton == 0 && mouseY in 53..80 && mouseX in left until left + panelWidth) {
+            select(((mouseX - left) / (panelWidth / 3)).coerceAtMost(2))
+            return
+        }
+        if (mouseButton == 0 && mouseY in VIEW_TOP until viewBottom()) {
+            placeRecheck()
+            if (section == 2 && recheck.click(mouseX, mouseY)) return
+            var y = VIEW_TOP + 2 - scroll
             for (i in settings.indices) {
-                if (SettingsList.click(settings[i], left, y, PANEL_WIDTH, mouseX, mouseY)) {
+                if (SettingsList.click(settings[i], left, y, panelWidth, mouseX, mouseY)) {
                     if (settings[i] is Setting.Num) {
                         draggedSlider = settings[i]
                         draggedSliderX = left
-                        draggedSliderWidth = PANEL_WIDTH
+                        draggedSliderWidth = panelWidth
                     }
                     Client.get().config().interfaceSettings().applyAccent()
                     return
@@ -207,12 +247,22 @@ class SettingsScreen(parent: GuiScreen?) : UiScreen(parent) {
         }
     }
 
+    override fun handleMouseInput() {
+        super.handleMouseInput()
+        val wheel = Mouse.getEventDWheel()
+        if (wheel == 0) return
+        val y = height - Mouse.getEventY() * height / maxOf(1, mc.displayHeight) - 1
+        if (y in VIEW_TOP until viewBottom()) {
+            scroll = (scroll + if (wheel < 0) ROW else -ROW).coerceIn(0, maxScroll())
+        }
+    }
+
     override fun onGuiClosed() {
         Client.get().config().flush()
     }
 
     private companion object {
-        private const val PANEL_WIDTH = 340
+        private const val VIEW_TOP = 90
         private const val ROW = SettingsList.ROW_HEIGHT
     }
 }

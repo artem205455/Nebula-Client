@@ -3,6 +3,8 @@ package com.nebula.client.modules
 import com.nebula.client.core.Client
 import com.nebula.client.modules.hud.CoordinatesModule
 import com.nebula.client.modules.hud.CpsModule
+import com.nebula.client.modules.hud.DirectionModule
+import com.nebula.client.modules.hud.SessionTimeModule
 import com.nebula.client.modules.hud.FpsModule
 import com.nebula.client.modules.hud.KeystrokesModule
 import com.nebula.client.modules.hud.MemoryModule
@@ -56,6 +58,8 @@ class ModuleManager {
         register(MemoryModule())
         register(KeystrokesModule())
         register(CpsModule())
+        register(DirectionModule())
+        register(SessionTimeModule())
 
         register(ZoomModule())
 

@@ -144,6 +144,8 @@ class KeystrokesModule : HudModule(
             pressed[index] = if (down) 1.0F else 0.0F
             amount = pressed[index]
         }
+        com.nebula.client.rendering.Render2D.rounded(x, y, width, cell, minOf(Colors.radius, 6),
+            Colors.mix(Colors.alpha(Colors.SURFACE, 180), Colors.accentStrong(), amount))
         Fonts.centeredScaled(
             label, x + (width / 2), y + ((cell - 16) / 2),
             Colors.mix(Colors.DIM, 0xFFFFFFFF.toInt(), amount), false, 1.0F,

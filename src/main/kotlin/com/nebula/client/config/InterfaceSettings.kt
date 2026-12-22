@@ -19,19 +19,18 @@ class InterfaceSettings {
     private val hudScale =
         Setting.Num("hudScale", "HUD scale", 1.0, 0.75, 2.0, 0.25)
 
-    /**
-     * Off by default: a HUD of plain text is the reference, and a plate behind
-     * every element turned the HUD into a stack of boxes. The switch stays, so a
-     * player who wants surfaces gets all of them from one place.
-     */
+    private val opacity = Setting.Num("plateOpacity", "HUD opacity", 82.0, 10.0, 100.0, 2.0)
+    private val corners = Setting.Num("corners", "Corner radius", 12.0, 0.0, 20.0, 1.0)
+    private val icons = Setting.Bool("hudIcons", "HUD icons", true)
+    private val menus = Setting.Bool("menuSkin", "Game menu style", true)
     private val hudBackground =
-        Setting.Bool("hudBackground", "HUD background", false)
+        Setting.Bool("hudBackground", "HUD background", true)
     private val hudShadow =
         Setting.Bool("hudShadow", "Text shadow", true)
     private val accent =
         Setting.Option(
             "accent", "Accent",
-            arrayOf("Nebula blue", "Deep blue", "Soft blue"),
+            arrayOf("Nebula blue", "Deep blue", "Soft blue", "Iris", "Mint", "Rose"),
         )
     private val animations =
         Setting.Bool("animations", "Animations", true)
@@ -43,11 +42,16 @@ class InterfaceSettings {
     init {
         settings.add(hudScale)
         settings.add(hudBackground)
+        settings.add(opacity)
+        settings.add(icons)
+        settings.add(corners)
+        settings.add(menus)
         settings.add(hudShadow)
         settings.add(accent)
         settings.add(font)
         settings.add(animations)
 
+        corners.changed(Runnable { applyAccent() })
         accent.changed(Runnable { applyAccent() })
         font.changed(Runnable { applyFont() })
         applyAccent()
@@ -66,16 +70,20 @@ class InterfaceSettings {
 
     fun isAnimating(): Boolean = animations.value
 
-    /** Maps the three accent blues the installer defines onto the palette. */
+    fun plateAlpha() = (opacity.float * 2.55F).toInt()
+    fun hudIcons() = icons.value
+    fun skinMenus() = menus.value
+
     fun applyAccent() {
-        val index = accent.index
-        if (index == 1) {
-            Colors.useAccent(Colors.ACCENT_DEEP)
-        } else if (index == 2) {
-            Colors.useAccent(Colors.ACCENT_SOFT)
-        } else {
-            Colors.useAccent(Colors.ACCENT_BLUE)
-        }
+        Colors.radius = corners.float.toInt()
+        Colors.useAccent(when (accent.index) {
+            1 -> Colors.ACCENT_DEEP
+            2 -> Colors.ACCENT_SOFT
+            3 -> 0xFF987BFF.toInt()
+            4 -> 0xFF23C6AA.toInt()
+            5 -> 0xFFF5739A.toInt()
+            else -> Colors.ACCENT_BLUE
+        })
     }
 
     /**

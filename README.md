@@ -36,15 +36,17 @@ A development run may still copy the file into `mods/` with `installMod`.
 | Compact menu on Right Shift: the mark, Mods and the HUD editor | `ui/NebulaMenuScreen` |
 | ClickGUI: one panel, tabs, search, category rail, card grid, pages | `clickgui/ClickGuiScreen` |
 | Module system with typed settings | `modules/`, `modules/setting` |
-| Configurable HUD, nine elements, each with its own position and scale | `modules/hud/`, `hud/HudManager` |
-| HUD of plain text by default; one HUD background switch for the whole HUD | `config/InterfaceSettings`, `hud/HudManager` |
+| Configurable HUD, eleven elements, each with its own position and scale | `modules/hud/`, `hud/HudManager` |
+| Rounded HUD panels with optional icons and adjustable opacity | `config/InterfaceSettings`, `hud/HudManager` |
 | HUD editor: move, resize, X/Y and scale rows, switch on or off, reset, saved | `hud/HudEditorScreen` |
 | Keystrokes with WASD, LMB/RMB, the shared click rate, size and spacing | `modules/hud/KeystrokesModule` |
 | One clicks-per-second counter, shared by the CPS element and keystrokes | `core/MouseClicks` |
 | Two faces: Stein's interface face and the game's own font | `rendering/Fonts` |
+| Favorites: bookmark a module and find it in the Favorites category | `clickgui/ClickGuiScreen`, `config/ModuleState` |
+| Direction and session time: own heading and elapsed time on the HUD | `modules/hud/DirectionModule`, `modules/hud/SessionTimeModule` |
 | Profiles: save, load, delete the whole module set | `config/ProfileManager`, `ui/ProfilesScreen` |
 | Settings that survive a restart | `config/ConfigManager` |
-| Interface settings: HUD scale, HUD background (off), shadow, accent, font, motion | `config/InterfaceSettings`, `ui/SettingsScreen` |
+| Interface settings: HUD scale, background, shadow, six accents, font, corners, game menu style, motion | `config/InterfaceSettings`, `ui/SettingsScreen` |
 | Safe performance switches | `modules/performance/`, `optimization/` |
 | Stein Loader integration and built-in boot | `Nebula`, `events/SteinBridge`, `dev/xavier/stein/loader/Boot` |
 | Install layout, integrity check, launcher handshake | `integrity/`, `docs/INSTALL-LAYOUT.md` |
@@ -108,10 +110,8 @@ settings at all says so once instead of showing an empty panel.
   create its own; the interface is flat surfaces, hairlines and one accent
   gradient.
 * No launcher. Launching is the launcher's job; this mod is what it installs.
-* No invented logo. `brand/logo.png` is the product's mark, byte for byte;
-  `brand/logo.svg` is a vector of the same geometry, and `rendering/BrandMark`
-  draws that geometry as one mesh of three coloured quads, so there is one mark
-  and not two. See [docs/VISUAL-LANGUAGE.md](docs/VISUAL-LANGUAGE.md).
+* Menus use a packaged copy of `brand/logo.png`. The HUD watermark is text only.
+* The icon atlas in `assets/nebula/textures/icons.png` holds 30 original line icons.
 
 ## Layout
 

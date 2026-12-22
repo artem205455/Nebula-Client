@@ -6,26 +6,7 @@ import java.util.HashMap
 import java.util.Locale
 import java.util.function.ToIntFunction
 
-/**
- * Text, through one of two faces.
- *
- * Two faces exist and the player picks between them in Client settings:
- * Stein's own interface face ([Typeface.TEXT]), and the game's own font
- * through the five-argument [Render.text]. Stein's face is the default
- * because it is the product face: it is drawn by Stein GFX, so a screen or a
- * HUD element never touches OpenGL to write a string.
- *
- * The old Nebula bitmap face and its OpenGL atlas are gone: under Stein GFX a
- * mod that draws textured quads itself may draw nothing. The interface face is
- * scaled so that one line keeps the 18-pixel line height the layouts were
- * designed for, whatever height Stein's face answers at scale 1. Widths,
- * truncation and labels are cached and measured against that same scale.
- *
- * Typography is the installer's rules either way: uppercase micro-labels, a
- * dim colour for secondary text, an accent for the one thing that matters,
- * and no text without a reason. Nothing here is bold, because neither face
- * has a weight.
- */
+/** Measures and draws the selected GUI face through Stein GFX. */
 object Fonts {
 
     /** The line height, in scaled GUI pixels; the layouts are designed for it. */
@@ -41,16 +22,13 @@ object Fonts {
     /** The game's font is drawn at 1.8x so it matches the interface line height. */
     private const val GAME_FONT_SCALE = 1.8F
 
-    private val FACE = Typeface.TEXT
+    private val FACE = Typeface.MONO
+    private const val FACE_SIZE = 16.0F
 
     private val widths = HashMap<String, Int>()
     private val truncated = HashMap<String, String>()
 
     private var nebula = true
-
-    /** The scale that makes Stein's face exactly [HEIGHT] pixels high. */
-    private var faceScale = 1.0F
-    private var faceScaleKnown = false
 
     /** Selects the face; called from Client settings, and on start from the file. */
     @JvmStatic
@@ -66,27 +44,13 @@ object Fonts {
     @JvmStatic
     fun isNebula(): Boolean = nebula
 
-    private fun faceScale(): Float {
-        if (!faceScaleKnown) {
-            // Render.textHeight is valid only while the game is drawing; the
-            // first call happens from a frame, and the fallback keeps a bad
-            // answer from producing a zero scale.
-            val height = Render.textHeight(FACE, 1.0F)
-            if (height > 0.0F) {
-                faceScale = maxOf(0.5F, minOf(4.0F, HEIGHT / height))
-                faceScaleKnown = true
-            }
-        }
-        return faceScale
-    }
-
     /** Width of one string at scale 1.0 of the chosen face. */
     private fun baseWidth(text: String?): Int {
         if (text == null || text.isEmpty()) {
             return 0
         }
         if (nebula) {
-            return Math.round(Render.textWidth(text, FACE, faceScale()))
+            return Math.round(Render.textWidth(text, FACE, FACE_SIZE))
         }
         return Math.round(Render.textWidth(text) * GAME_FONT_SCALE)
     }
@@ -131,14 +95,16 @@ object Fonts {
             return
         }
         if (nebula) {
-            val factor = faceScale() * safeScale(scale)
+            val uiScale = safeScale(scale)
+            val factor = FACE_SIZE * uiScale
+            val baseline = y - 2.0F * uiScale
             if (shadow) {
                 Render.text(
-                    text, (x + 1).toFloat(), (y + 1).toFloat(),
+                    text, (x + 1).toFloat(), baseline + 1,
                     shadowOf(color), FACE, factor,
                 )
             }
-            Render.text(text, x.toFloat(), y.toFloat(), color, FACE, factor)
+            Render.text(text, x.toFloat(), baseline, color, FACE, factor)
             return
         }
         val factor = GAME_FONT_SCALE * safeScale(scale)
@@ -187,6 +153,7 @@ object Fonts {
             return text
         }
         val ellipsis = "..."
+        if (measure.applyAsInt(ellipsis) > maxWidth) return ""
         val builder = StringBuilder()
         for (i in text.indices) {
             if (measure.applyAsInt(builder.toString() + text[i] + ellipsis) > maxWidth) {
@@ -258,7 +225,7 @@ object Fonts {
     @JvmStatic
     fun truncateScaled(text: String?, maxWidth: Int, scale: Float): String? {
         val factor = safeScale(scale)
-        return truncate(text, maxOf(1, (maxWidth / factor).toInt()))
+        return truncate(text, (maxWidth / factor).toInt())
     }
 
     private fun safeScale(scale: Float): Float {

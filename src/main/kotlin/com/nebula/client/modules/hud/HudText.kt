@@ -1,39 +1,42 @@
 package com.nebula.client.modules.hud
 
+import com.nebula.client.core.Client
 import com.nebula.client.rendering.Colors
 import com.nebula.client.rendering.Fonts
+import com.nebula.client.rendering.Glyphs
 import com.nebula.client.rendering.Render2D
-import java.util.Locale
 
-/** Shared text-only HUD typography: quiet label, blue divider, readable value. */
 object HudText {
+    private fun inset() = if (Client.get().config().interfaceSettings().hudIcons()) 21 else 5
+    private fun measure(text: String) = Client.get().optimizations().width(text)
 
-    private const val SCALE = 1.0F
-    private const val GAP = 7
+    fun width(label: String, value: String) = inset() + measure(label) + 13 + measure(value) + 5
 
-    @JvmStatic
-    fun width(label: String, value: String): Int {
-        return Fonts.widthScaled(label.uppercase(Locale.ROOT), SCALE) +
-            GAP + 2 + GAP + Fonts.widthScaled(value, SCALE)
-    }
-
-    @JvmStatic
     fun draw(label: String, value: String, x: Int, y: Int, shadow: Boolean) {
-        val caption = label.uppercase(Locale.ROOT)
-        Fonts.textScaled(caption, x, y, Colors.DIM, shadow, SCALE)
-        val dividerX = x + Fonts.widthScaled(caption, SCALE) + GAP
-        Render2D.rounded(dividerX, y + 3, 2, 8, 1, Colors.accentSoft())
-        Fonts.textScaled(value, dividerX + GAP + 2, y, Colors.TEXT, shadow, SCALE)
+        val start = x + inset()
+        if (start - x > 5) {
+            val glyph = when (label) {
+                "PING" -> "signal"
+                "SERVER" -> "server"
+                "DIR" -> "compass"
+                "XYZ" -> "crosshair"
+                "CPS" -> "mouse"
+                "RAM" -> "chip"
+                else -> "clock"
+            }
+            Glyphs.draw(glyph, x + 3, y + 1, 15, Colors.accentSoft())
+        }
+        Fonts.text(label, start, y, Colors.DIM, shadow)
+        val divider = start + measure(label) + 6
+        Render2D.rounded(divider, y + 3, 1, 10, 0, Colors.alpha(Colors.TEXT, 96))
+        Fonts.text(value, divider + 7, y, Colors.TEXT, shadow)
     }
 
-    @JvmStatic
-    fun singleWidth(text: String): Int {
-        return 8 + Fonts.widthScaled(text, SCALE)
-    }
+    fun singleWidth(text: String) = inset() + measure(text) + 5
 
-    @JvmStatic
     fun drawSingle(text: String, x: Int, y: Int, color: Int, shadow: Boolean) {
-        Render2D.rounded(x, y + 3, 2, 8, 1, Colors.accent())
-        Fonts.textScaled(text, x + 8, y, color, shadow, SCALE)
+        val gap = inset()
+        if (gap > 5) Glyphs.draw("monitor", x + 3, y + 1, 15, Colors.accentSoft())
+        Fonts.text(text, x + gap, y, color, shadow)
     }
 }

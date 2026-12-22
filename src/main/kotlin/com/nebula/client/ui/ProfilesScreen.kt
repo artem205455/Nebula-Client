@@ -8,6 +8,7 @@ import com.nebula.client.rendering.Render2D
 import java.util.ArrayList
 import net.minecraft.client.gui.GuiScreen
 import org.lwjgl.input.Keyboard
+import org.lwjgl.input.Mouse
 
 /**
  * Saved setups: everything the ClickGUI can change, under a name.
@@ -29,16 +30,20 @@ class ProfilesScreen(parent: GuiScreen?) : UiScreen(parent) {
     private var left = 0
     private var top = 0
     private var listTop = 0
+    private var panelWidth = 0
+    private var first = 0
 
     protected override fun build(buttons: MutableList<NebulaButton>) {
         refresh()
-        left = (width - PANEL_WIDTH) / 2
-        top = 52
+        panelWidth = minOf(420, width - 28)
+        left = (width - panelWidth) / 2
+        top = 32
         listTop = top + 14
+        first = first.coerceIn(0, maxOf(0, names.size - visibleRows()))
 
         buttons.add(
             NebulaButton("SAVE", Runnable { saveCurrent() })
-                .at((left + PANEL_WIDTH) - 64, fieldTop(), 64).height(18),
+                .at((left + panelWidth) - 64, fieldTop(), 64).height(18),
         )
         buttons.add(
             NebulaButton("DONE", Runnable {
@@ -54,6 +59,7 @@ class ProfilesScreen(parent: GuiScreen?) : UiScreen(parent) {
     private fun refresh() {
         names.clear()
         names.addAll(Client.get().profiles().list())
+        first = first.coerceIn(0, maxOf(0, names.size - visibleRows()))
     }
 
     private fun saveCurrent() {
@@ -84,12 +90,13 @@ class ProfilesScreen(parent: GuiScreen?) : UiScreen(parent) {
         val dt = frameDelta()
         drawBackdrop()
 
-        Fonts.label("PROFILES", left, top - 16, Colors.TEXT)
+        Render2D.panel(left - 8, top - 23, panelWidth + 16, height - top + 15, 9, Colors.PANEL, Colors.LINE)
+        Fonts.text("Profiles", left, top - 19, Colors.TEXT)
         Fonts.right(
-            "ACTIVE " + Fonts.uppercase(Client.get().profiles().getActiveName()),
-            left + PANEL_WIDTH, top - 16, Colors.accentSoft(), false,
+            Fonts.truncate(Client.get().profiles().getActiveName(), panelWidth / 2),
+            left + panelWidth, top - 16, Colors.accentSoft(), false,
         )
-        Render2D.hairline(left, top - 6, PANEL_WIDTH)
+        Render2D.hairline(left, top - 6, panelWidth)
 
         if (names.isEmpty()) {
             Fonts.text("Nothing saved yet.", left, listTop + 4, Colors.DIM, false)
@@ -97,37 +104,37 @@ class ProfilesScreen(parent: GuiScreen?) : UiScreen(parent) {
 
         val visible = visibleRows()
         for (i in 0 until visible) {
-            val name = names[i]
+            val name = names[first + i]
             val rowY = listTop + (i * ROW_HEIGHT)
             val active = name == Client.get().profiles().getActiveName()
-            val over = mouseX >= left && mouseX <= left + PANEL_WIDTH &&
+            val over = mouseX >= left && mouseX <= left + panelWidth &&
                 mouseY >= rowY && mouseY <= rowY + ROW_HEIGHT - 2
             if (over) {
-                Render2D.rect(left, rowY, PANEL_WIDTH, ROW_HEIGHT - 2, Colors.SURFACE)
+                Render2D.rounded(left, rowY, panelWidth, ROW_HEIGHT - 2, minOf(Colors.radius, 8), Colors.SURFACE)
             }
             Fonts.text(
-                name, left + 8, rowY + 5,
+                Fonts.truncate(name, panelWidth - 80), left + 8, rowY + 2,
                 if (active) Colors.TEXT else Colors.DIM, false,
             )
             if (active) {
                 Fonts.right(
-                    "ACTIVE", left + PANEL_WIDTH - 10, rowY + 5,
+                    "ACTIVE", left + panelWidth - 10, rowY + 5,
                     Colors.accentSoft(), false,
                 )
             } else {
                 Fonts.right(
-                    "DELETE", left + PANEL_WIDTH - 10, rowY + 5,
+                    "DELETE", left + panelWidth - 10, rowY + 5,
                     if (over) Colors.DANGER else Colors.DIM, false,
                 )
             }
         }
 
         Fonts.label("SAVE CURRENT SETUP AS", left, fieldTop() - 12, Colors.DIM)
-        nameField.draw(left, fieldTop(), PANEL_WIDTH - 72, editing)
+        nameField.draw(left, fieldTop(), panelWidth - 72, editing)
 
         if (notice.length > 0 && System.currentTimeMillis() - noticeAt < NOTICE_MS) {
             Fonts.text(
-                Fonts.truncate(notice.toString(), PANEL_WIDTH), left, fieldTop() - 26,
+                Fonts.truncate(notice.toString(), panelWidth), left, fieldTop() - 26,
                 Colors.DIM, false,
             )
         }
@@ -140,7 +147,7 @@ class ProfilesScreen(parent: GuiScreen?) : UiScreen(parent) {
     protected override fun mouseClicked(mouseX: Int, mouseY: Int, mouseButton: Int) {
         if (mouseButton == 0) {
             val fieldY = fieldTop()
-            if (mouseX >= left && mouseX <= left + PANEL_WIDTH - 72 &&
+            if (mouseX >= left && mouseX <= left + panelWidth - 72 &&
                 mouseY >= fieldY && mouseY <= fieldY + 18
             ) {
                 editing = true
@@ -148,16 +155,16 @@ class ProfilesScreen(parent: GuiScreen?) : UiScreen(parent) {
             }
             editing = false
 
-            if (mouseX >= left && mouseX <= left + PANEL_WIDTH) {
+            if (mouseX >= left && mouseX <= left + panelWidth) {
                 val visible = visibleRows()
                 for (i in 0 until visible) {
                     val rowY = listTop + (i * ROW_HEIGHT)
                     if (mouseY < rowY || mouseY > rowY + ROW_HEIGHT - 2) {
                         continue
                     }
-                    val name = names[i]
+                    val name = names[first + i]
                     val active = name == Client.get().profiles().getActiveName()
-                    if (!active && mouseX >= left + PANEL_WIDTH - 48) {
+                    if (!active && mouseX >= left + panelWidth - 48) {
                         Client.get().profiles().delete(name)
                         show("Deleted \"$name\"")
                     } else if (Client.get().profiles().load(name)) {
@@ -172,6 +179,15 @@ class ProfilesScreen(parent: GuiScreen?) : UiScreen(parent) {
             }
         }
         super.mouseClicked(mouseX, mouseY, mouseButton)
+    }
+
+    override fun handleMouseInput() {
+        super.handleMouseInput()
+        val wheel = Mouse.getEventDWheel()
+        if (wheel == 0) return
+        val y = height - Mouse.getEventY() * height / maxOf(1, mc.displayHeight) - 1
+        if (y !in listTop until (fieldTop() - 30)) return
+        first = (first + if (wheel < 0) 1 else -1).coerceIn(0, maxOf(0, names.size - visibleRows()))
     }
 
     protected override fun keyTyped(typedChar: Char, keyCode: Int) {
@@ -195,7 +211,6 @@ class ProfilesScreen(parent: GuiScreen?) : UiScreen(parent) {
     }
 
     private companion object {
-        private const val PANEL_WIDTH = 300
         private const val ROW_HEIGHT = 20
         private const val NOTICE_MS = 4000L
     }
