@@ -61,7 +61,7 @@ class CoordinatesModule : HudModule(
     }
 
     override fun getWidth(): Int {
-        return HudText.width("XYZ", text)
+        return HudText.width(if (axes.value) "" else "XYZ", text)
     }
 
     override fun getHeight(): Int {
@@ -69,6 +69,6 @@ class CoordinatesModule : HudModule(
     }
 
     override fun renderHud(x: Int, y: Int) {
-        HudText.draw("XYZ", text, x, y, shadow())
+        HudText.draw(if (axes.value) "" else "XYZ", text, x, y, shadow())
     }
 }

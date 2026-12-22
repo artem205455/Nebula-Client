@@ -22,7 +22,7 @@ object Fonts {
     /** The game's font is drawn at 1.8x so it matches the interface line height. */
     private const val GAME_FONT_SCALE = 1.8F
 
-    private val FACE = Typeface.MONO
+    private val FACE = Typeface.TEXT
     private const val FACE_SIZE = 16.0F
 
     private val widths = HashMap<String, Int>()
@@ -50,6 +50,7 @@ object Fonts {
             return 0
         }
         if (nebula) {
+            if (InterfaceFont.supports(text)) return InterfaceFont.width(text)
             return Math.round(Render.textWidth(text, FACE, FACE_SIZE))
         }
         return Math.round(Render.textWidth(text) * GAME_FONT_SCALE)
@@ -96,6 +97,11 @@ object Fonts {
         }
         if (nebula) {
             val uiScale = safeScale(scale)
+            if (InterfaceFont.supports(text)) {
+                if (shadow) InterfaceFont.draw(text, x + 1, y + 1, shadowOf(color), uiScale)
+                InterfaceFont.draw(text, x, y, color, uiScale)
+                return
+            }
             val factor = FACE_SIZE * uiScale
             val baseline = y - 2.0F * uiScale
             if (shadow) {

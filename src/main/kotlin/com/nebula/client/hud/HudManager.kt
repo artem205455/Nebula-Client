@@ -78,7 +78,7 @@ class HudManager {
                         Render2D.rounded(
                             -PADDING, -PADDING,
                             module.getWidth() + (PADDING * 2),
-                            module.getHeight() + (PADDING * 2) - 2, minOf(Colors.radius, 8),
+                            module.getHeight() + (PADDING * 2) - 2, settings.plateRadius(),
                               Colors.alpha(Colors.BG, settings.plateAlpha()),
                         )
                     }

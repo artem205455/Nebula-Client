@@ -246,7 +246,8 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
             if (query.isNotEmpty()) {
                 val name = module.getName().lowercase(Locale.ROOT)
                 val about = module.getDescription().lowercase(Locale.ROOT)
-                if (!name.contains(query) && !about.contains(query)) {
+                if (!name.contains(query) && !about.contains(query) &&
+                    module.getSettings().none { it.label.contains(query, ignoreCase = true) }) {
                     continue
                 }
             }
@@ -557,7 +558,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
             if (active) {
                 Render2D.rounded(
                     x, tabTop(), tabWidth[i], tabHeightPx, radius,
-                    Colors.alpha(Colors.accent(), 0xE8),
+                    Colors.mix(Colors.SURFACE, Colors.accent(), 0.45F),
                 )
                 Render2D.glow(
                     x + Math.round(2.0F * uiScale),
@@ -746,7 +747,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
             Colors.mix(Colors.mix(Colors.SURFACE, Colors.accent(), card.enabled * 0.11F), Colors.SURFACE_HOVER, card.hover), opacity,
         )
         val border = Colors.alpha(
-            Colors.mix(0xFF36394B.toInt(), Colors.accent(), card.enabled * 0.76F + card.hover * 0.17F),
+            Colors.mix(0xFF36394B.toInt(), Colors.accent(), card.enabled * 0.34F + card.hover * 0.30F),
             opacity,
         )
         Render2D.panel(card.x, card.y, card.width, card.height, radius, fill, border)
@@ -761,7 +762,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
             )
         }
 
-        val iconSize = maxOf(5, Math.round(34 * uiScale))
+        val iconSize = maxOf(5, Math.round(30 * uiScale))
         Glyphs.draw(
             glyph(card.module), card.x + Math.round(20 * uiScale),
             card.y + Math.round(26 * uiScale), iconSize,
@@ -1094,6 +1095,10 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
     }
 
     private fun glyphId(id: String?): String {
+        if (id == "speedometer") return "performance"
+        if (id == "armor") return "block"
+        if (id == "durability") return "utility"
+        if (id == "itemcount") return "modules"
         if (id == "direction") return "compass"
         if ("watermark" == id) {
             return "wave"
@@ -1573,7 +1578,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         private const val DESIGN_WIDTH = 1160
         private const val DESIGN_HEIGHT = 590
 
-        private val TABS = arrayOf("MODULES", "SETTINGS", "VISUALS", "PROFILES")
+        private val TABS = arrayOf("Modules", "Settings", "Visuals", "Profiles")
         private val TAB_ICONS = arrayOf("modules", "gear", "visual", "bookmark")
         private val CATEGORIES = Category.entries.toTypedArray()
     }

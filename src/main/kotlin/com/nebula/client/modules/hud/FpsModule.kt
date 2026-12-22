@@ -34,8 +34,7 @@ class FpsModule : HudModule(
     }
 
     override fun getWidth(): Int {
-        val widest = if (format.index == 1) "FPS 9999" else if (format.index == 2) "9999" else "9999 FPS"
-        return HudText.singleWidth(widest)
+        return HudText.singleWidth(text)
     }
 
     override fun getHeight(): Int {

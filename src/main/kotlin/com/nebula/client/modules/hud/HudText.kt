@@ -10,23 +10,31 @@ object HudText {
     private fun inset() = if (Client.get().config().interfaceSettings().hudIcons()) 21 else 5
     private fun measure(text: String) = Client.get().optimizations().width(text)
 
-    fun width(label: String, value: String) = inset() + measure(label) + 13 + measure(value) + 5
+    fun width(label: String, value: String) = inset() + (if (label.isEmpty()) 0 else measure(label) + 13) + measure(value) + 5
 
     fun draw(label: String, value: String, x: Int, y: Int, shadow: Boolean) {
         val start = x + inset()
         if (start - x > 5) {
             val glyph = when (label) {
+                "Speed" -> "performance"
+                "Armor" -> "block"
+                "Tool" -> "utility"
+                "Items" -> "modules"
                 "PING" -> "signal"
                 "SERVER" -> "server"
                 "DIR" -> "compass"
-                "XYZ" -> "crosshair"
+                "", "XYZ" -> "crosshair"
                 "CPS" -> "mouse"
                 "RAM" -> "chip"
                 else -> "clock"
             }
             Glyphs.draw(glyph, x + 3, y + 1, 15, Colors.accentSoft())
         }
-        Fonts.text(label, start, y, Colors.DIM, shadow)
+        if (label.isEmpty()) {
+            Fonts.text(value, start, y, Colors.TEXT, shadow)
+            return
+        }
+        Fonts.text(label, start, y, Colors.accentSoft(), false)
         val divider = start + measure(label) + 6
         Render2D.rounded(divider, y + 3, 1, 10, 0, Colors.alpha(Colors.TEXT, 96))
         Fonts.text(value, divider + 7, y, Colors.TEXT, shadow)

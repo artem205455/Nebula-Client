@@ -473,7 +473,36 @@ class HudEditorScreen : GuiScreen() {
             mouseY >= y - 2 && mouseY <= y + HANDLE + 2
     }
 
+    private data class Placement(val element: HudModule, val x: Int, val y: Int, val scale: Float)
+    private val undo = ArrayDeque<List<Placement>>()
+    private val redo = ArrayDeque<List<Placement>>()
+    private var beforeDrag: List<Placement>? = null
+
+    private fun snapshot() = Client.get().modules().hud().map {
+        Placement(it, it.getX(), it.getY(), it.getScale())
+    }
+
+    private fun remember(previous: List<Placement>) {
+        if (previous == snapshot()) return
+        if (undo.size >= 48) undo.removeFirst()
+        undo.addLast(previous)
+        redo.clear()
+    }
+
+    private fun restore(from: ArrayDeque<List<Placement>>, to: ArrayDeque<List<Placement>>) {
+        val positions = from.removeLastOrNull() ?: return
+        to.addLast(snapshot())
+        for (p in positions) {
+            p.element.setX(p.x)
+            p.element.setY(p.y)
+            p.element.setScale(p.scale)
+            Client.get().hud().clamp(p.element)
+        }
+        save()
+    }
+
     protected override fun mouseClicked(mouseX: Int, mouseY: Int, mouseButton: Int) {
+        beforeDrag = snapshot()
         if (mouseButton != 0) {
             return
         }
@@ -596,10 +625,16 @@ class HudEditorScreen : GuiScreen() {
         val active = dragging ?: return
         active.setX(Math.round(HudPlacement.toHud(mouseX.toFloat(), hud) - grabX))
         active.setY(Math.round(HudPlacement.toHud(mouseY.toFloat(), hud) - grabY))
+        if (Keyboard.isKeyDown(Keyboard.KEY_LSHIFT)) {
+            active.setX(Math.round(active.getX() / 4F) * 4)
+            active.setY(Math.round(active.getY() / 4F) * 4)
+        }
         Client.get().hud().clamp(active)
     }
 
     protected override fun mouseReleased(mouseX: Int, mouseY: Int, state: Int) {
+        beforeDrag?.let { remember(it) }
+        beforeDrag = null
         if (draggingRow != null) {
             draggingRow = null
             save()
@@ -632,13 +667,21 @@ class HudEditorScreen : GuiScreen() {
         if (hit(mouseX, mouseY) != current) {
             return
         }
+        val previous = snapshot()
         current.setScale(current.getScale() + if (wheel > 0) 0.05F else -0.05F)
         Client.get().hud().clamp(current)
+        remember(previous)
     }
 
     protected override fun keyTyped(typedChar: Char, keyCode: Int) {
         val current = selected
+        if (beforeDrag == null && (Keyboard.isKeyDown(Keyboard.KEY_LCONTROL) || Keyboard.isKeyDown(Keyboard.KEY_RCONTROL))) {
+            if (keyCode == Keyboard.KEY_Z) return restore(undo, redo)
+            if (keyCode == Keyboard.KEY_Y) return restore(redo, undo)
+        }
+        val previous = snapshot()
         if (current != null && dragging == null && arrow(current, keyCode)) {
+            remember(previous)
             return
         }
         if (keyCode == Keyboard.KEY_ESCAPE) {

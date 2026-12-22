@@ -9,6 +9,7 @@ import com.nebula.client.modules.hud.FpsModule
 import com.nebula.client.modules.hud.KeystrokesModule
 import com.nebula.client.modules.hud.MemoryModule
 import com.nebula.client.modules.hud.PingModule
+import com.nebula.client.modules.hud.PlayerStat
 import com.nebula.client.modules.hud.ServerModule
 import com.nebula.client.modules.hud.TimeModule
 import com.nebula.client.modules.hud.WatermarkModule
@@ -60,6 +61,10 @@ class ModuleManager {
         register(CpsModule())
         register(DirectionModule())
         register(SessionTimeModule())
+        register(PlayerStat.speed())
+        register(PlayerStat.armor())
+        register(PlayerStat.tool())
+        register(PlayerStat.count())
 
         register(ZoomModule())
 

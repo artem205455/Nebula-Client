@@ -30,14 +30,18 @@ class SettingsScreen(parent: GuiScreen?) : UiScreen(parent) {
     private val tabs = arrayOf("HUD", "Style", "Install")
     private val symbols = arrayOf("hud", "utility", "block")
     private var section = 0
-    private val hudKeys = setOf("hudScale", "hudBackground", "plateOpacity", "hudIcons", "hudShadow")
+    private val hudKeys = setOf("hudStyle", "hudScale", "hudBackground", "plateOpacity", "hudIcons", "hudShadow")
     private fun select(index: Int) {
         section = index
         scroll = 0
         draggedSlider = null
         settings.clear()
         if (index < 2) Client.get().config().interfaceSettings().getSettings()
-            .filterTo(settings) { (it.id in hudKeys) == (index == 0) }
+            .filterTo(settings) {
+                val visible = Client.get().config().interfaceSettings().customHud() ||
+                    it.id !in setOf("plateOpacity", "hudIcons", "hudBackground")
+                visible && (it.id in hudKeys) == (index == 0)
+            }
     }
 
     private var record: InstallRecord? = null
@@ -92,7 +96,7 @@ class SettingsScreen(parent: GuiScreen?) : UiScreen(parent) {
                 Render2D.translate(left + 114F + (panelWidth - 196 - sampleWidth * zoom) / 2, 31F - 9 * zoom)
                 Render2D.scale(zoom)
                 if (prefs.isHudBackground()) Render2D.rounded(-2, -2, sampleWidth + 4, 20,
-                    minOf(Colors.radius, 8), Colors.alpha(Colors.BG, prefs.plateAlpha()))
+                    prefs.plateRadius(), Colors.alpha(Colors.BG, prefs.plateAlpha()))
                 HudText.drawSingle(sample, 0, 0, Colors.TEXT, prefs.isHudShadow())
             } finally {
                 Render2D.pop()
@@ -218,6 +222,7 @@ class SettingsScreen(parent: GuiScreen?) : UiScreen(parent) {
                         draggedSliderX = left
                         draggedSliderWidth = panelWidth
                     }
+                    if (settings[i].id == "hudStyle") select(0)
                     Client.get().config().interfaceSettings().applyAccent()
                     return
                 }

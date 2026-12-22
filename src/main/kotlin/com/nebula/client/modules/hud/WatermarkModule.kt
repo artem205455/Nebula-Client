@@ -16,20 +16,20 @@ class WatermarkModule : HudModule(
     private val extra = add(Setting.Text("extra", "Extra text", ""))
 
     override fun getWidth(): Int {
-        return Math.round(textWidth(label()) * 1.10F)
+        return 12 + Fonts.widthScaled(label(), 1F)
     }
 
     override fun getHeight(): Int {
-        return 22
+        return 18
     }
 
     override fun renderHud(x: Int, y: Int) {
-        val cursor = x
+        val cursor = x + 6
         val label = label()
-        Fonts.textScaled(label, cursor, y + 2, Colors.TEXT, shadow(), 1.10F)
+        Fonts.textScaled(label, cursor, y, Colors.TEXT, shadow(), 1F)
         if (underline.value) {
             Render2D.rounded(
-                cursor, y + 18, maxOf(2, Math.round(textWidth(label) * 1.10F)), 2, 1,
+                cursor, y + 16, maxOf(2, Fonts.width(label)), 1, 0,
                 Colors.accent(),
             )
         }

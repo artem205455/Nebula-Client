@@ -19,6 +19,8 @@ class InterfaceSettings {
     private val hudScale =
         Setting.Num("hudScale", "HUD scale", 1.0, 0.75, 2.0, 0.25)
 
+    private val preset = Setting.Option("hudStyle", "HUD preset",
+        arrayOf("Custom", "Minimal", "Nebula Signature", "Competitive", "Glass", "Classic", "Clean"))
     private val opacity = Setting.Num("plateOpacity", "HUD opacity", 82.0, 10.0, 100.0, 2.0)
     private val corners = Setting.Num("corners", "Corner radius", 12.0, 0.0, 20.0, 1.0)
     private val icons = Setting.Bool("hudIcons", "HUD icons", true)
@@ -40,6 +42,7 @@ class InterfaceSettings {
     private val settings = ArrayList<Setting>()
 
     init {
+        settings.add(preset)
         settings.add(hudScale)
         settings.add(hudBackground)
         settings.add(opacity)
@@ -64,14 +67,37 @@ class InterfaceSettings {
 
     fun getHudScale(): Float = hudScale.float
 
-    fun isHudBackground(): Boolean = hudBackground.value
+    fun isHudBackground(): Boolean = if (preset.index == 0) hudBackground.value else preset.index != 1
 
     fun isHudShadow(): Boolean = hudShadow.value
 
     fun isAnimating(): Boolean = animations.value
 
-    fun plateAlpha() = (opacity.float * 2.55F).toInt()
-    fun hudIcons() = icons.value
+    fun plateRadius() = when (preset.index) {
+        2 -> 8
+        3 -> 3
+        4 -> 10
+        5 -> 0
+        6 -> 6
+        else -> minOf(Colors.radius, 8)
+    }
+
+    fun plateAlpha() = when (preset.index) {
+        2 -> 218
+        3 -> 235
+        4 -> 126
+        5 -> 170
+        6 -> 195
+        else -> customAlpha()
+    }
+
+    private fun customAlpha() = (opacity.float * 2.55F).toInt()
+    fun hudIcons() = when (preset.index) {
+        0 -> icons.value
+        2, 4, 6 -> true
+        else -> false
+    }
+    fun customHud() = preset.index == 0
     fun skinMenus() = menus.value
 
     fun applyAccent() {
