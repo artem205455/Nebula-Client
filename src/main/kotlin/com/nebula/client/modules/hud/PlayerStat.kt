@@ -64,6 +64,22 @@ class PlayerStat(
             }
         }
 
+        fun biome() = PlayerStat("biome", "Biome", "The biome at your position.", "Biome", 225) {
+            it.worldObj.getBiomeGenForCoords(net.minecraft.util.BlockPos(it.posX, it.posY, it.posZ)).biomeName
+        }
+
+        fun worldClock() = PlayerStat("worldclock", "World clock", "Current in-game time on the world clock.", "World", 251) {
+            val ticks = Math.floorMod(it.worldObj.worldTime, 24000L)
+            val minutes = (ticks * 60 / 1000 + 360).toInt() % 1440
+            val hour = (minutes / 60).toString().padStart(2, '0')
+            val minute = (minutes % 60).toString().padStart(2, '0')
+            "$hour:$minute"
+        }
+
+        fun chunk() = PlayerStat("chunk", "Chunk position", "Coordinates from 0 to 15 inside the current chunk.", "Chunk", 277) {
+            "X ${Math.floorMod(kotlin.math.floor(it.posX).toInt(), 16)}   Z ${Math.floorMod(kotlin.math.floor(it.posZ).toInt(), 16)}"
+        }
+
         fun count() = PlayerStat("itemcount", "Item counter", "Matching held items in your inventory.", "Items", 94) {
             val item = it.heldItem
             if (item == null) "0" else it.inventory.mainInventory.sumOf { stack ->

@@ -73,6 +73,9 @@ class ModuleManager {
         register(PlayerStat.hunger())
         register(PlayerStat.experience())
         register(PlayerStat.effects())
+        register(PlayerStat.biome())
+        register(PlayerStat.worldClock())
+        register(PlayerStat.chunk())
 
         register(ZoomModule())
         register(LocalTimeModule())

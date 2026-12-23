@@ -100,6 +100,12 @@ class InterfaceSettings {
     fun customHud() = preset.index == 0
     fun skinMenus() = menus.value
 
+    internal fun paletteIndex(): Int = accent.index
+
+    internal fun useSharedPalette(index: Int) {
+        accent.index = index
+    }
+
     fun applyAccent() {
         Colors.radius = corners.float.toInt()
         Colors.useAccent(when (accent.index) {

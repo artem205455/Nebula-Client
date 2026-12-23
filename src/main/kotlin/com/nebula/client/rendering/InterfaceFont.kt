@@ -5,6 +5,7 @@ import java.awt.Color
 import java.awt.Font
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
+import kotlin.math.round
 
 /** A shared 2x atlas for short UI labels. Other scripts use the loader's whole-line fallback. */
 internal object InterfaceFont {
@@ -30,11 +31,12 @@ internal object InterfaceFont {
             g.color = Color.WHITE
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
             g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
+            val baseline = g.fontMetrics.ascent + 4
             for ((slot, c) in chars.withIndex()) {
                 if (!g.font.canDisplay(c)) continue
                 slots[c.code] = slot
                 advance[slot] = g.font.getStringBounds(c.toString(), g.fontRenderContext).width.toFloat() / 2
-                g.drawString(c.toString(), slot % COLS * CELL + 4, slot / COLS * CELL + 34)
+                g.drawString(c.toString(), slot % COLS * CELL + 4, slot / COLS * CELL + baseline)
             }
         } finally {
             g.dispose()
@@ -64,7 +66,7 @@ internal object InterfaceFont {
             if (c != ' ') {
                 val u = slot % COLS * uv
                 val v = slot / COLS * uv
-                atlas.draw(cursor - 2 * scale, y - 3 * scale, side, side,
+                atlas.draw(round((cursor - 2 * scale) * 2F) / 2F, round((y - 3 * scale) * 2F) / 2F, side, side,
                     u, v, u + uv, v + uv, color)
             }
             cursor += advance[slot] * scale

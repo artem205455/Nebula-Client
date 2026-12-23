@@ -31,6 +31,7 @@ class ConfigManager {
 
     private val directory: File
     private val file: File
+    private val palette: SharedPalette
     private val interfaceSettings = InterfaceSettings()
 
     private var dirtySince = -1L
@@ -39,6 +40,7 @@ class ConfigManager {
         val gameDirectory = Minecraft.getMinecraft().mcDataDir
         directory = File(File(gameDirectory, "config"), "nebula")
         file = File(directory, "settings.json")
+        palette = SharedPalette(File(directory, "palette.txt"), interfaceSettings)
     }
 
     fun directory(): File = directory
@@ -52,6 +54,7 @@ class ConfigManager {
 
     fun load() {
         if (!file.isFile) {
+            palette.load()
             Log.info("[nebula] no settings yet, starting from defaults")
             return
         }
@@ -91,12 +94,14 @@ class ConfigManager {
         } catch (error: Exception) {
             Log.error("[nebula] settings.json could not be read; using defaults", error)
         }
+        palette.load()
         // Loading is not an edit; there is nothing to write back.
         Dirty.consume()
     }
 
     /** Debounced autosave, called from the client tick. */
     fun tick() {
+        palette.tick()
         if (!Dirty.isDirty()) {
             dirtySince = -1L
             return
@@ -118,6 +123,7 @@ class ConfigManager {
     }
 
     fun save() {
+        palette.publish()
         try {
             val root = JsonObject()
             root.addProperty("schema", Brand.CONFIG_SCHEMA)

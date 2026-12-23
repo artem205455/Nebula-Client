@@ -17,12 +17,12 @@ object HudText {
         if (start - x > 5) {
             val glyph = when (label) {
                 "Speed", "HP" -> "performance"
-                "Armor", "Food" -> "block"
+                "Armor", "Food", "Chunk" -> "block"
                 "Tool" -> "utility"
                 "Items", "XP", "Effects" -> "modules"
                 "PING" -> "signal"
                 "SERVER" -> "server"
-                "DIR" -> "compass"
+                "DIR", "Biome" -> "compass"
                 "", "XYZ" -> "crosshair"
                 "CPS" -> "mouse"
                 "RAM" -> "chip"
