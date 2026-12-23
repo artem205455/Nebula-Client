@@ -20,22 +20,26 @@ class FpsModule : HudModule(
     private val format =
         add(Setting.Option("format", "Format", arrayOf("59 FPS", "FPS 59", "59")))
 
-    private var text = ""
+    private var value = -1
+    private var text = "— FPS"
 
     override fun onTick() {
-        val value = Client.get().frames().fps()
-        if (format.index == 1) {
-            text = "FPS $value"
-        } else if (format.index == 2) {
-            text = value.toString()
-        } else {
-            text = "$value FPS"
-        }
+        val sample = Client.get().frames().fps()
+        if (sample != value) value = sample
+        val digits = if (value > 0) value.toString() else "—"
+        text = formatted(digits)
     }
 
-    override fun getWidth(): Int {
-        return HudText.singleWidth(text)
+    private fun formatted(digits: String) = when (format.index) {
+        1 -> "FPS $digits"
+        2 -> digits
+        else -> "$digits FPS"
     }
+
+    override fun getWidth(): Int = maxOf(
+        HudText.singleWidth(text),
+        HudText.singleWidth(formatted("8888")),
+    )
 
     override fun getHeight(): Int {
         return 18

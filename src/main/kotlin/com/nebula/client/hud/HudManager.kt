@@ -78,9 +78,9 @@ class HudManager {
                         Render2D.panel(
                             -PADDING, -PADDING,
                             module.getWidth() + (PADDING * 2),
-                            module.getHeight() + (PADDING * 2) - 2, settings.plateRadius(),
+                            module.getHeight() + (PADDING * 2), settings.plateRadius(),
                               Colors.alpha(Colors.BG, settings.plateAlpha()),
-                            Colors.scaleAlpha(Colors.LINE, settings.plateAlpha() / 255F),
+                            Colors.scaleAlpha(Colors.LINE, settings.plateAlpha() / 510F),
                         )
                     }
                     module.renderHud(0, 0)
