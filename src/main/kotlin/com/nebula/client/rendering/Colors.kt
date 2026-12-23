@@ -13,13 +13,13 @@ object Colors {
     const val DIM: Int = 0xFFB0C0D3.toInt()
 
     /** --accent. */
-    const val ACCENT_BLUE: Int = 0xFF168CFF.toInt()
+    const val ACCENT_BLUE: Int = 0xFF8477F4.toInt()
 
     /** --accent-strong. */
-    const val ACCENT_DEEP: Int = 0xFF1264CE.toInt()
+    const val ACCENT_DEEP: Int = 0xFF5749BC.toInt()
 
     /** --accent-soft. */
-    const val ACCENT_SOFT: Int = 0xFF35B8FF.toInt()
+    const val ACCENT_SOFT: Int = 0xFFBBB1FF.toInt()
 
     /** --danger. */
     const val DANGER: Int = 0xFFFF8D8D.toInt()

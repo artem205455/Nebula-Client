@@ -65,6 +65,10 @@ class ModuleManager {
         register(PlayerStat.armor())
         register(PlayerStat.tool())
         register(PlayerStat.count())
+        register(PlayerStat.health())
+        register(PlayerStat.hunger())
+        register(PlayerStat.experience())
+        register(PlayerStat.effects())
 
         register(ZoomModule())
 

@@ -38,6 +38,32 @@ class PlayerStat(
             else (item.maxDamage - item.itemDamage).toString() + " / " + item.maxDamage
         }
 
+        fun health() = PlayerStat("health", "Health", "Current and maximum health, including absorption.", "HP", 120) {
+            val current = Math.ceil(it.health.toDouble()).toInt()
+            val max = Math.ceil(it.maxHealth.toDouble()).toInt()
+            val absorption = Math.ceil(it.absorptionAmount.toDouble()).toInt()
+            "$current / $max" + if (absorption > 0) " +$absorption" else ""
+        }
+
+        fun hunger() = PlayerStat("hunger", "Hunger", "Food level and current saturation.", "Food", 146) {
+            val food = it.foodStats
+            val saturation = Math.round(food.saturationLevel * 10F) / 10F
+            "${food.foodLevel} / 20  ·  $saturation sat"
+        }
+
+        fun experience() = PlayerStat("experience", "Experience", "Level and progress to the next level.", "XP", 172) {
+            "Level ${it.experienceLevel}  ·  ${(it.experience * 100).toInt().coerceIn(0, 100)}%"
+        }
+
+        fun effects() = PlayerStat("effects", "Active effects", "Number of active effects and the shortest remaining duration.", "Effects", 198) {
+            val active = it.activePotionEffects
+            val shortest = active.minOfOrNull { effect -> effect.duration }
+            if (shortest == null) "None" else {
+                val seconds = maxOf(0, shortest / 20 + if (shortest % 20 > 0) 1 else 0)
+                "${active.size} active  ·  ${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+            }
+        }
+
         fun count() = PlayerStat("itemcount", "Item counter", "Matching held items in your inventory.", "Items", 94) {
             val item = it.heldItem
             if (item == null) "0" else it.inventory.mainInventory.sumOf { stack ->
