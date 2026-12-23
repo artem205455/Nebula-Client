@@ -28,9 +28,6 @@ class SteinBridge(private val bus: EventBus) {
 
     fun register() {
         com.nebula.client.ui.GameMenuStyle.register()
-        Events.on(dev.xavier.stein.loader.api.event.GameStopping::class.java) {
-            com.nebula.client.rendering.InterfaceFont.release()
-        }
         Events.on(ClientTick.End::class.java) {
             // A null screen outside a world is resolved to the vanilla title after ScreenOpen.
             val mc = net.minecraft.client.Minecraft.getMinecraft()

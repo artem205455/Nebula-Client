@@ -13,6 +13,9 @@ internal object InterfaceFont {
     private const val COLS = SIZE / CELL
     private val slots = IntArray(65536) { -1 }
     private val advance = FloatArray(COLS * COLS)
+    // One atlas for the lifetime of the game GL context. Stein fires GameStopping
+    // from a JVM shutdown hook after teardown, where texture deletion is illegal.
+    // The context itself frees its remaining textures when it is destroyed.
     private var texture: Render.Texture? = null
 
     private val pixels: IntArray
@@ -45,11 +48,6 @@ internal object InterfaceFont {
         var total = 0F
         for (c in text) total += advance[slots[c.code]]
         return Math.round(total)
-    }
-
-    fun release() {
-        texture?.release()
-        texture = null
     }
 
     fun draw(text: String, x: Int, y: Int, color: Int, scale: Float) {
