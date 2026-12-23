@@ -8,6 +8,7 @@ import com.nebula.client.modules.setting.Setting
 import com.nebula.client.rendering.Animations
 import com.nebula.client.rendering.Colors
 import com.nebula.client.rendering.Fonts
+import com.nebula.client.rendering.Render2D
 import net.minecraft.client.Minecraft
 import net.minecraft.client.settings.KeyBinding
 
@@ -29,47 +30,26 @@ class KeystrokesModule : HudModule(
     private val spacing = add(Setting.Num("spacing", "Spacing", 4.0, 2.0, 8.0, 1.0))
     private val mouse = add(Setting.Bool("mouse", "Mouse buttons", true))
     private val cps = add(Setting.Bool("cps", "Clicks per second", true))
-    private val cpsMode =
-        add(Setting.Option("cpsMode", "CPS display", arrayOf("Separate", "Total")))
+    private val jump = add(Setting.Bool("jump", "Jump key", false))
 
-    private val pressed = FloatArray(KEYS)
-
+    private val pressed = FloatArray(7)
     private fun cell(): Int = size.int
-
-    /** The spacing the player set; the gap no longer follows the key size on its own. */
     private fun gap(): Int = spacing.int
+    private fun mouseHeight() = cell() + if (cps.value) 10 else 0
 
-    private fun rowHeight(): Int = cell() + gap()
-
-    /** One row for WASD and one for the mouse buttons, each switchable. */
-    private fun rows(): Int = (if (wasd.value) 2 else 0) + (if (mouse.value) 1 else 0)
+    override fun usesHudPlate() = false
 
     override fun getWidth(): Int {
-        val keysWidth = if (rows() > 0) (cell() * 3) + (gap() * 2) else 0
-        // Reserve a stable two-digit CPS width. A changing counter must not
-        // resize the HUD element and trigger layout movement every second.
-        val measuredCps = if (cpsMode.index == 1) "CPS 99" else "LMB 99  RMB 99"
-        val cpsWidth = if (cps.value) {
-            maxOf(Fonts.widthScaled(measuredCps, 1.0F), Fonts.widthScaled(cpsText(), 1.0F))
-        } else {
-            0
-        }
-        return maxOf(keysWidth, cpsWidth)
+        if (!wasd.value && !mouse.value && !jump.value) return 0
+        return cell() * 3 + gap() * 2
     }
 
     override fun getHeight(): Int {
-        val keyRows = rows()
-        val keysHeight = if (keyRows > 0) {
-            (keyRows * cell()) + ((keyRows - 1) * gap())
-        } else {
-            0
-        }
-        val cpsHeight = if (cps.value) {
-            (if (keysHeight > 0) gap() else 0) + 18
-        } else {
-            0
-        }
-        return keysHeight + cpsHeight
+        val rows = (if (wasd.value) 2 else 0) + (if (mouse.value) 1 else 0) +
+            (if (jump.value) 1 else 0)
+        return (if (wasd.value) cell() * 2 else 0) +
+            (if (mouse.value) mouseHeight() else 0) + (if (jump.value) cell() else 0) +
+            maxOf(0, rows - 1) * gap()
     }
 
     override fun onDisable() {
@@ -82,7 +62,7 @@ class KeystrokesModule : HudModule(
         val mc = Minecraft.getMinecraft()
         val cell = cell()
         val gap = gap()
-        val row = rowHeight()
+        val row = cell + gap
         val wide = ((cell * 3) + (gap * 2) - gap) / 2
         var cursorY = y
 
@@ -111,28 +91,25 @@ class KeystrokesModule : HudModule(
         }
 
         if (mouse.value) {
-            box(x, cursorY, wide, "LMB", 4, isDown(mc, mc.gameSettings.keyBindAttack))
-            box(
-                x + wide + gap, cursorY, wide, "RMB", 5,
-                isDown(mc, mc.gameSettings.keyBindUseItem),
-            )
+            val clicks = Client.get().clicks()
+            val left = if (cps.value) "CPS " + clicks.count(MouseClicks.LEFT) else null
+            val right = if (cps.value) "CPS " + clicks.count(MouseClicks.RIGHT) else null
+            box(x, cursorY, wide, "LMB", 4, isDown(mc, mc.gameSettings.keyBindAttack), left)
+            box(x + wide + gap, cursorY, getWidth() - wide - gap, "RMB", 5,
+                isDown(mc, mc.gameSettings.keyBindUseItem), right)
+            cursorY += mouseHeight() + gap
         }
 
-        if (cps.value) {
-            Fonts.textScaled(cpsText(), x, y + getHeight() - 18, Colors.DIM, shadow(), 1.0F)
+        if (jump.value) {
+            val binding = mc.gameSettings.keyBindJump
+            box(x, cursorY, getWidth(), KeyNames.label(binding.keyCode), 6, isDown(mc, binding))
         }
     }
 
-    private fun cpsText(): String {
-        if (cpsMode.index == 1) {
-            return "CPS " + Client.get().clicks().total()
-        }
-        return "LMB " + Client.get().clicks().count(MouseClicks.LEFT) +
-            "  RMB " + Client.get().clicks().count(MouseClicks.RIGHT)
-    }
-
-    private fun box(x: Int, y: Int, width: Int, label: String, index: Int, down: Boolean) {
-        val cell = cell()
+    private fun box(
+        x: Int, y: Int, width: Int, label: String, index: Int, down: Boolean, detail: String? = null,
+    ) {
+        val height = if (detail != null) mouseHeight() else cell()
         val amount: Float
         if (Client.get().config().interfaceSettings().isAnimating()) {
             pressed[index] = Animations.approach(
@@ -144,21 +121,28 @@ class KeystrokesModule : HudModule(
             pressed[index] = if (down) 1.0F else 0.0F
             amount = pressed[index]
         }
-        com.nebula.client.rendering.Render2D.rounded(x, y, width, cell, minOf(Colors.radius, 6),
-            Colors.mix(Colors.alpha(Colors.SURFACE, 180), Colors.accentStrong(), amount))
-        Fonts.centeredScaled(
-            label, x + (width / 2), y + ((cell - 16) / 2),
-            Colors.mix(Colors.DIM, 0xFFFFFFFF.toInt(), amount), false, 1.0F,
-        )
+        val ink = Colors.mix(Colors.TEXT, 0xFFFFFFFF.toInt(), amount)
+        Render2D.panel(x, y, width, height, minOf(Colors.radius, 6),
+            Colors.mix(Colors.alpha(Colors.BG, 210), Colors.accentStrong(), amount),
+            Colors.mix(Colors.LINE, Colors.accentSoft(), amount))
+        val center = x + width / 2
+        val labelScale = 0.86F
+        val detailScale = 0.68F
+        val labelHeight = Math.round(Fonts.HEIGHT * labelScale)
+        val detailHeight = if (detail != null) Math.round(Fonts.HEIGHT * detailScale) + 2 else 0
+        val top = y + (height - labelHeight - detailHeight) / 2
+        val fitted = Fonts.truncateScaled(label, width - 4, labelScale) ?: ""
+        Fonts.centeredScaled(fitted, center, top, ink, false, labelScale)
+        if (detail != null) {
+            val scale = minOf(detailScale, (width - 4).toFloat() / maxOf(1, Fonts.widthScaled(detail, 1F)))
+            Fonts.centeredScaled(detail, center, top + labelHeight + 2,
+                Colors.mix(Colors.DIM, Colors.TEXT, amount), false, scale)
+        }
     }
 
     private fun isDown(mc: Minecraft, binding: KeyBinding): Boolean {
         // A menu owns keyboard focus. Never show a movement key as held merely
         // because it was pressed while the player opened or typed in a GUI.
         return mc.currentScreen == null && binding.isKeyDown()
-    }
-
-    private companion object {
-        private const val KEYS = 6
     }
 }

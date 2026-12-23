@@ -74,12 +74,13 @@ class HudManager {
                     if (elementScale != 1.0F) {
                         Render2D.scale(elementScale)
                     }
-                    if (settings.isHudBackground()) {
-                        Render2D.rounded(
+                    if (settings.isHudBackground() && module.usesHudPlate()) {
+                        Render2D.panel(
                             -PADDING, -PADDING,
                             module.getWidth() + (PADDING * 2),
                             module.getHeight() + (PADDING * 2) - 2, settings.plateRadius(),
                               Colors.alpha(Colors.BG, settings.plateAlpha()),
+                            Colors.scaleAlpha(Colors.LINE, settings.plateAlpha() / 255F),
                         )
                     }
                     module.renderHud(0, 0)

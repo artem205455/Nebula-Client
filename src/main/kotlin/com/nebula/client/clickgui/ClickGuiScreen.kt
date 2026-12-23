@@ -801,6 +801,12 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         val size = maxOf(7, Math.round(20 * uiScale))
         val center = card.y + card.height / 2
         val tone = Colors.alpha(Colors.mix(Colors.DIM, Colors.accentSoft(), card.enabled), opacity)
+        val badgeX = card.x + inset - 3
+        val badgeY = center - size / 2 - 3
+        val badgeSize = size + 6
+        Render2D.panel(badgeX, badgeY, badgeSize, badgeSize, 6,
+            Colors.alpha(Colors.mix(Colors.SURFACE, Colors.accentStrong(), card.enabled * 0.46F), opacity),
+            Colors.scaleAlpha(Colors.LINE, card.appear))
         Glyphs.draw(glyph(card.module), card.x + inset, center - size / 2, size, tone)
         Fonts.textScaled(card.title, card.x + inset + size + 4, center - Math.round(9 * fontScale),
             Colors.alpha(Colors.TEXT, opacity), false, fontScale)

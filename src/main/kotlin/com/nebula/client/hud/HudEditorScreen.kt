@@ -236,7 +236,7 @@ class HudEditorScreen : GuiScreen() {
             val w = screenWidth(module)
             val h = screenHeight(module)
             val border = if (active) Colors.accent() else Colors.alpha(Colors.LINE, 0xCC)
-            val padding = if (Client.get().config().interfaceSettings().isHudBackground()) {
+            val padding = if (module.usesHudPlate() && Client.get().config().interfaceSettings().isHudBackground()) {
                 Math.round(HudManager.padding() * module.getScale() * hudScale())
             } else {
                 0
