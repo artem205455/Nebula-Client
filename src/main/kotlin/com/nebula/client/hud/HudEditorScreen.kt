@@ -101,21 +101,41 @@ class HudEditorScreen : GuiScreen() {
             )
             drawCanvasGrid()
             Client.get().hud().drawAll()
-            drawSelection()
+            if (canvasOnly) drawSelection()
             if (canvasOnly) {
-                Fonts.centeredScaled("Tab  •  Show controls", width / 2, height - 20, Colors.TEXT, true, 0.82F)
+                if (undo.isNotEmpty() || redo.isNotEmpty()) {
+                    historyButton(width - 121, "Undo", undo.isNotEmpty(), mouseX, mouseY)
+                    historyButton(width - 63, "Redo", redo.isNotEmpty(), mouseX, mouseY)
+                }
+                val x = width / 2 - 94
+                val y = height - 58
+                val over = mouseX in x..(x + 188) && mouseY in y..(y + 40)
+                Render2D.panel(x, y, 188, 40, 9, if (over) Colors.SURFACE_HOVER else Colors.PANEL, Colors.LINE)
+                Fonts.centeredScaled("HUD settings  ·  Tab", width / 2, y + 5, Colors.TEXT, false, 0.88F)
+                val current = selected
+                val hint = if (current != null && current.isEnabled()) {
+                    "X " + current.getX() + "    Y " + current.getY() + "    " +
+                        Math.round(current.getScale() * 100F) + "%"
+                } else "Drag to move  ·  Scroll to resize"
+                Fonts.centeredScaled(hint, width / 2, y + 21, Colors.DIM, false, 0.71F)
                 return
             }
             drawHeader()
             drawElementRail()
-            drawProperties(mouseX, mouseY)
+            if (selected != null) drawProperties(mouseX, mouseY)
             drawFooter(mouseX, mouseY)
         } finally {
             Render2D.pop()
         }
     }
 
-    private var canvasOnly = false
+    private var canvasOnly = true
+
+    private fun historyButton(x: Int, label: String, enabled: Boolean, mx: Int, my: Int) {
+        val hover = enabled && mx in x until x + 53 && my in 10 until 34
+        Render2D.panel(x, 10, 53, 24, 6, if (hover) Colors.SURFACE_HOVER else Colors.PANEL, Colors.LINE)
+        Fonts.centeredScaled(label, x + 26, 15, if (enabled) Colors.TEXT else Colors.DIM, false, 0.85F)
+    }
 
     private fun drawHeader() {
         Render2D.panel(14, 14, width - 28, 40, 8, Colors.PANEL, Colors.LINE)
@@ -134,14 +154,14 @@ class HudEditorScreen : GuiScreen() {
     }
 
     private fun drawCanvasGrid() {
-        val left = RAIL_X + railWidth() + 18
-        val right = width - panelWidth() - 18
-        val top = 64
-        val bottom = height - 64
+        val left = if (canvasOnly) 0 else RAIL_X + railWidth() + 18
+        val right = if (canvasOnly || selected == null) width else width - panelWidth() - 18
+        val top = if (canvasOnly) 0 else 64
+        val bottom = if (canvasOnly) height else height - 64
         if (right <= left || bottom <= top) {
             return
         }
-        val colour = Colors.alpha(Colors.LINE, 0x66)
+        val colour = Colors.alpha(Colors.LINE, 0x24)
         var x = left
         while (x < right) {
             Render2D.rect(x, top, 1, bottom - top, colour)
@@ -232,18 +252,6 @@ class HudEditorScreen : GuiScreen() {
                 )
             }
         }
-        val current = selected
-        if (current != null && current.isEnabled()) {
-            val x = screenX(current)
-            val y = screenY(current)
-            val label = current.getName() + "   X " + current.getX() + "   Y " +
-                current.getY() + "   " + Math.round(current.getScale() * 100.0F) + "%"
-            val labelWidth = Fonts.widthScaled(label, 1.05F) + 16
-            val labelY = maxOf(60, y - 26)
-            Render2D.rounded(x, labelY, labelWidth, 22, 5, Colors.PANEL)
-            Render2D.outline(x, labelY, labelWidth, 22, Colors.alpha(Colors.accent(), 0x99))
-            Fonts.textScaled(label, x + 8, labelY + 6, Colors.accentSoft(), false, 1.05F)
-        }
     }
 
     private fun drawProperties(mouseX: Int, mouseY: Int) {
@@ -255,13 +263,6 @@ class HudEditorScreen : GuiScreen() {
             "POSITION & SCALE", x + 14, y + 10,
             Colors.DIM, false, 1.0F,
         )
-        if (selected == null) {
-            Fonts.textScaled(
-                "Choose an element", x + 14, y + PANEL_HEADER + 18,
-                Colors.DIM, false, 1.0F,
-            )
-            return
-        }
         for (i in ROWS.indices) {
             drawPropertyRow(
                 i, x + 14, y + PANEL_HEADER + (i * PANEL_ROW),
@@ -407,33 +408,30 @@ class HudEditorScreen : GuiScreen() {
         val over = mouseX >= x && mouseX <= x + buttonWidth &&
             mouseY >= y && mouseY <= y + BUTTON_HEIGHT
         if (primary) {
-            Render2D.gradient(
-                x, y, buttonWidth, BUTTON_HEIGHT,
-                Colors.accent(), Colors.accentStrong(),
+            Render2D.panel(
+                x, y, buttonWidth, BUTTON_HEIGHT, 6,
+                if (over) Colors.accent() else Colors.accentStrong(), Colors.accentSoft(),
             )
         } else {
-            Render2D.rounded(
+            Render2D.panel(
                 x, y, buttonWidth, BUTTON_HEIGHT, 6,
                 if (over) Colors.SURFACE_HOVER else Colors.SURFACE,
-            )
-            Render2D.outline(
-                x, y, buttonWidth, BUTTON_HEIGHT,
                 if (over) Colors.alpha(Colors.accent(), 0x88) else Colors.LINE,
             )
         }
         Fonts.centeredScaled(
-            label, x + (buttonWidth / 2), y + 9,
+            label, x + (buttonWidth / 2), y + 6,
             if (primary) 0xFFFFFFFF.toInt() else (if (over) Colors.TEXT else Colors.DIM),
             false, 1.0F,
         )
     }
 
     private fun switchPill(x: Int, y: Int, value: Float) {
-        Render2D.rounded(
+        Render2D.panel(
             x, y, 28, 14, 7,
             Colors.mix(Colors.SURFACE, Colors.accent(), value),
+            Colors.mix(Colors.LINE, Colors.accentSoft(), value),
         )
-        Render2D.outline(x, y, 28, 14, Colors.mix(Colors.LINE, Colors.accentSoft(), value))
         Render2D.rounded(
             x + 2 + Math.round(value * 12.0F), y + 2, 10, 10, 5,
             Colors.mix(Colors.DIM, 0xFFFFFFFF.toInt(), value),
@@ -508,10 +506,17 @@ class HudEditorScreen : GuiScreen() {
     }
 
     protected override fun mouseClicked(mouseX: Int, mouseY: Int, mouseButton: Int) {
-        beforeDrag = snapshot()
-        if (mouseButton != 0) {
+        if (mouseButton != 0) return
+        if (canvasOnly && mouseY in 10 until 34 && (undo.isNotEmpty() || redo.isNotEmpty())) {
+            if (mouseX in width - 121 until width - 68) return restore(undo, redo)
+            if (mouseX in width - 63 until width - 10) return restore(redo, undo)
+        }
+        if (canvasOnly && mouseX in (width / 2 - 94)..(width / 2 + 94) &&
+            mouseY in (height - 58)..(height - 18)) {
+            canvasOnly = false
             return
         }
+        beforeDrag = snapshot()
         if (!canvasOnly && clickButtons(mouseX, mouseY)) {
             return
         }
@@ -669,14 +674,13 @@ class HudEditorScreen : GuiScreen() {
             firstElement = (firstElement + if (wheel < 0) 1 else -1).coerceIn(0, maxFirstElement())
             return
         }
-        val current = selected ?: return
-        if (hit(mouseX, mouseY) != current) {
-            return
-        }
+        val current = hit(mouseX, mouseY) ?: return
+        selected = current
         val previous = snapshot()
         current.setScale(current.getScale() + if (wheel > 0) 0.05F else -0.05F)
         Client.get().hud().clamp(current)
         remember(previous)
+        save()
     }
 
     protected override fun keyTyped(typedChar: Char, keyCode: Int) {

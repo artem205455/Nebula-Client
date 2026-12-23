@@ -25,10 +25,10 @@ object Colors {
     const val DANGER: Int = 0xFFFF8D8D.toInt()
 
     /** --surface-hover: the resting surface a row or a button sits on. */
-    const val SURFACE: Int = 0xFF202333.toInt()
+    const val SURFACE: Int = 0xFF252730.toInt()
 
     /** One step lighter than --surface-hover, for the hovered state. */
-    const val SURFACE_HOVER: Int = 0xFF30364C.toInt()
+    const val SURFACE_HOVER: Int = 0xFF343743.toInt()
 
     /** --line: rgba(173, 198, 228, 0.14). */
     const val LINE: Int = 0x427B9ABF
@@ -37,7 +37,7 @@ object Colors {
     const val GLOW: Int = 0x55168CFF
 
     /** --surface: the panel the window draws its columns on. */
-    const val PANEL: Int = 0xFA121421.toInt()
+    const val PANEL: Int = 0xFA17181F.toInt()
 
     /** The window colour at low opacity, used behind a screen. */
     const val SCRIM: Int = 0xB30A0E16.toInt()

@@ -73,6 +73,8 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
     private var cardLayoutY = Int.MIN_VALUE
     private var cardLayoutWidth = -1
     private var cardLayoutHeight = -1
+    private var hintCard: Card? = null
+    private var hintSince = 0L
     private var cardLayoutColumns = -1
     private var cardLayoutRows = -1
     private var cardLayoutPage = -1
@@ -315,6 +317,22 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
                 ),
             )
             index++
+        }
+        // Column membership is stable until layout invalidation.
+        for ((offset, first) in cards.withIndex()) {
+            if (first.y != currentY + groupHeader()) continue
+            val category = first.module.getCategory()
+            var mixed = false
+            var count = 0
+            for (entry in cards) {
+                if (entry.x != first.x) continue
+                count++
+                if (entry.module.getCategory() != category) mixed = true
+            }
+            first.groupSize = count
+            first.groupName = if (mixed) "Modules" else category.label
+            first.range = if (cards.first().x == cards.last().x) "" else
+                "${start + offset + 1}-${start + offset + count}"
         }
         cardLayoutModules = matching
         cardLayoutX = currentX
@@ -659,16 +677,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
                 Render2D.rounded(
                     x + navInset, nav.y, maxOf(1, RAIL_WIDTH - navInset * 2),
                     maxOf(1, NAV_ROW - maxOf(1, Math.round(3.0F * uiScale))),
-                    Math.round(7 * uiScale), Colors.alpha(Colors.accent(), 0xE8),
-                )
-                Render2D.glow(
-                    x + navInset + maxOf(1, Math.round(2.0F * uiScale)),
-                    nav.y + NAV_ROW - maxOf(2, Math.round(5.0F * uiScale)),
-                    maxOf(
-                        1,
-                        RAIL_WIDTH - (navInset + maxOf(1, Math.round(2.0F * uiScale))) * 2,
-                    ),
-                    maxOf(1, Math.round(2.0F * uiScale)), Colors.GLOW,
+                    Math.round(7 * uiScale), Colors.mix(Colors.SURFACE_HOVER, Colors.accent(), 0.23F),
                 )
             } else if (over) {
                 Render2D.rounded(
@@ -733,40 +742,43 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         }
         var hovered: Card? = null
         for (card in cards) {
-            if (card.y == contentY() + groupHeader()) {
-                var count = 0
-                val category = card.module.getCategory()
-                var mixed = false
-                for (entry in cards) {
-                    if (entry.x != card.x) continue
-                    count++
-                    if (entry.module.getCategory() != category) mixed = true
-                }
+            if (card.groupSize > 0) {
+                val count = card.groupSize
                 val heading = when {
                     search.getText().isNotBlank() -> "Results"
                     favoritesOnly -> "Favorites"
-                    mixed -> "Modules"
-                    else -> category.label
+                    else -> card.groupName
                 }
                 val top = contentY()
                 val inset = maxOf(5, Math.round(16 * uiScale))
                 Render2D.panel(card.x, top, card.width, groupHeader() + count * CARD_HEIGHT + 2,
-                    RADIUS, 0xFA1B1D28.toInt(), 0xFF303340.toInt())
+                    RADIUS, 0xFA202128.toInt(), 0xFF373943.toInt())
                 val titleY = top + (groupHeader() - Math.round(Fonts.HEIGHT * fontScale)) / 2
                 Fonts.textScaled(heading, card.x + inset, titleY, Colors.TEXT, false, fontScale)
-                Fonts.rightScaled(count.toString(), card.x + card.width - inset, titleY, Colors.DIM, false, fontScale)
+                Fonts.rightScaled(card.range, card.x + card.width - inset, titleY, Colors.DIM, false, fontScale)
                 Render2D.hairline(card.x + inset, card.y - 1, card.width - 2 * inset)
             }
             drawCard(card, mouseX, mouseY, dt)
             if (card.contains(mouseX, mouseY)) hovered = card
         }
+        if (hovered !== hintCard) {
+            hintCard = hovered
+            hintSince = System.nanoTime()
+        }
         hovered?.let { card ->
+            if (card.favoriteContains(mouseX, mouseY) || card.gearContains(mouseX, mouseY) ||
+                card.switchContains(mouseX, mouseY)) {
+                hintSince = System.nanoTime()
+                return@let
+            }
+            if (System.nanoTime() - hintSince < 450_000_000L) return@let
             val scale = fontScale * 0.9F
             val h = Math.round(Fonts.HEIGHT * scale) + 2
             val w = maxOf(Fonts.widthScaled(card.line1, scale), Fonts.widthScaled(card.line2, scale)) + 14
-            val x = minOf(mouseX + 6, width - w - 4)
+            val x = panelX + PAD
             val rows = if (card.line2.isEmpty()) 1 else 2
-            val y = minOf(mouseY + 12, height - rows * h - 12)
+            val y = panelY + panelH - FOOTER + maxOf(0, (FOOTER - rows * h - 8) / 2)
+            if (x + w >= pagerStart(minOf(pageCount(), 7)) && pageCount() > 1) return@let
             Render2D.panel(x, y, w, rows * h + 8, 6, Colors.BG, Colors.LINE)
             Fonts.textScaled(card.line1, x + 7, y + 4, Colors.TEXT, false, scale)
             Fonts.textScaled(card.line2, x + 7, y + 4 + h, Colors.DIM, false, scale)
@@ -1522,6 +1534,9 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         val height: Int,
         uiScale: Float,
     ) {
+        var groupSize = 0
+        var groupName = ""
+        var range = ""
         val line1 = lines[0]
         val line2 = lines[1]
         var hover = 0.0F
