@@ -20,6 +20,8 @@ import com.nebula.client.modules.utility.SprintModule
 import com.nebula.client.modules.visual.HurtCameraModule
 import com.nebula.client.modules.visual.LocalTimeModule
 import com.nebula.client.modules.visual.LocalWeatherModule
+import com.nebula.client.modules.visual.CleanViewModule
+import com.nebula.client.modules.visual.SteadyViewModule
 import com.nebula.client.modules.visual.ZoomModule
 import dev.xavier.stein.loader.api.Keys
 import java.util.ArrayList
@@ -78,6 +80,8 @@ class ModuleManager {
         register(PlayerStat.chunk())
 
         register(ZoomModule())
+        register(SteadyViewModule())
+        register(CleanViewModule())
         register(LocalTimeModule())
         register(LocalWeatherModule())
         register(HurtCameraModule())

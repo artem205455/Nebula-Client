@@ -162,8 +162,8 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         RAIL_WIDTH = maxOf(1, minOf(Math.round(210.0F * uiScale), Math.round(panelW * 0.28F)))
         NAV_ROW = maxOf(8, Math.round(46.0F * uiScale))
         CARD_GAP = maxOf(2, Math.round(14.0F * uiScale))
-        CARD_HEIGHT = maxOf(20, Math.round(54.0F * uiScale))
-        RADIUS = maxOf(1, Math.round(9.0F * uiScale))
+        CARD_HEIGHT = maxOf(20, Math.round(48.0F * uiScale))
+        RADIUS = maxOf(1, Math.round(4.0F * uiScale))
         settingRowHeight = Math.round(SettingsList.ROW_HEIGHT * fontScale)
 
         tabY = panelY + (HEADER / 2) - Math.round(8.0F * uiScale)
@@ -752,7 +752,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
                 val top = contentY()
                 val inset = maxOf(5, Math.round(16 * uiScale))
                 Render2D.panel(card.x, top, card.width, groupHeader() + count * CARD_HEIGHT + 2,
-                    RADIUS, 0xFA202128.toInt(), 0xFF373943.toInt())
+                    RADIUS, 0xFA171D26.toInt(), 0xFF344050.toInt())
                 val titleY = top + (groupHeader() - Math.round(Fonts.HEIGHT * fontScale)) / 2
                 Fonts.textScaled(heading, card.x + inset, titleY, Colors.TEXT, false, fontScale)
                 Fonts.rightScaled(card.range, card.x + card.width - inset, titleY, Colors.DIM, false, fontScale)
@@ -808,7 +808,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
             Colors.alpha(Colors.mix(Colors.SURFACE, Colors.accentStrong(), card.enabled * 0.46F), opacity),
             Colors.scaleAlpha(Colors.LINE, card.appear))
         Glyphs.draw(glyph(card.module), card.x + inset, center - size / 2, size, tone)
-        Fonts.textScaled(card.title, card.x + inset + size + 4, center - Math.round(9 * fontScale),
+        Fonts.textScaled(card.title, card.x + inset + size + 4, center - Math.round(Fonts.HEIGHT * fontScale / 2F),
             Colors.alpha(Colors.TEXT, opacity), false, fontScale)
         Glyphs.draw("bookmark", card.favoriteX, card.favoriteY, card.gearSize,
             if (card.module.isFavorite() || card.favoriteContains(mouseX, mouseY)) Colors.accentSoft() else Colors.DIM)

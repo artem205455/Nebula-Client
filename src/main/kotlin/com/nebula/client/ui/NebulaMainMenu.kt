@@ -8,7 +8,6 @@ import com.nebula.client.rendering.Colors
 import com.nebula.client.rendering.Fonts
 import com.nebula.client.rendering.Render2D
 import dev.xavier.stein.loader.api.Panel
-import dev.xavier.stein.loader.api.Render
 import net.minecraft.client.gui.GuiMultiplayer
 import net.minecraft.client.gui.GuiOptions
 import net.minecraft.client.gui.GuiSelectWorld
@@ -26,7 +25,7 @@ class NebulaMainMenu : UiScreen(null) {
         deckHeight = minOf(278, height - 16)
         left = (width - deckWidth) / 2
         top = (height - deckHeight) / 2
-        artWidth = if (deckWidth >= 462 && deckHeight >= 180) deckWidth * 39 / 100 else 0
+        artWidth = if (deckWidth >= 462 && deckHeight >= 180) deckWidth * 31 / 100 else 0
         pad = if (deckWidth >= 340) 18 else 10
         val gap = if (deckHeight >= 190) 8 else 4
         val header = minOf(64, deckHeight / 3)
@@ -55,10 +54,10 @@ class NebulaMainMenu : UiScreen(null) {
     override fun drawScreen(mouseX: Int, mouseY: Int, partialTicks: Float) {
         val dt = frameDelta()
         drawBackdrop()
-        Render2D.panel(left, top, deckWidth, deckHeight, 12, Colors.PANEL, Colors.LINE)
+        Render2D.panel(left, top, deckWidth, deckHeight, 5, Colors.PANEL, Colors.LINE)
         if (artWidth > 0) drawArtwork()
 
-        val title = if (artWidth > 0) "Play Minecraft" else "Nebula"
+        val title = if (artWidth > 0) "Game library" else "Nebula"
         val textX = left + artWidth + pad
         Fonts.textScaled(title, textX, top + 8, Colors.TEXT, false, if (deckHeight >= 190) 1.55F else 1.1F)
         if (deckHeight >= 156) {
@@ -77,13 +76,9 @@ class NebulaMainMenu : UiScreen(null) {
         val radius = minOf(artWidth * 0.37F, deckHeight * 0.27F)
         Render2D.scissorStart(left + 2, top + 2, artWidth - 2, deckHeight - 4)
         try {
-            Render2D.rounded(left + 3, top + 3, artWidth - 6, deckHeight - 6, Colors.radius, Colors.mix(Colors.BG, Colors.accent(), 0.09F))
-            Render.circle(centerX, centerY, radius * 1.15F, Colors.alpha(Colors.accent(), 25))
-            Render.ring(centerX, centerY, radius, 1F, 0x364D94CD)
-            Render.ring(centerX, centerY, radius * 0.76F, 1F, 0x486BB4E3)
-            Render.ring(centerX, centerY, radius * 0.52F, 1F, 0x25579DCE)
-            Render.circle(centerX + radius * 0.87F, centerY - radius * 0.49F, 2F, Colors.accentSoft())
-            val mark = radius * 1.15F
+            Render2D.rect(left + 2, top + 2, artWidth - 2, deckHeight - 4, Colors.BG)
+            Render2D.rect(left + 18, top + 18, 20, 2, Colors.accent())
+            val mark = radius * 1.08F
             BrandMark.draw(centerX - mark / 2, centerY - mark / 2, mark)
             val titleY = top + (deckHeight * 0.67F).toInt()
             Fonts.centeredScaled("NEBULA", centerX.toInt(), titleY, Colors.TEXT, false, 1.35F)
