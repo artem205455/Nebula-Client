@@ -3,7 +3,6 @@ package com.nebula.client.ui
 import com.nebula.client.clickgui.ClickGuiScreen
 import com.nebula.client.core.Brand
 import com.nebula.client.core.Client
-import com.nebula.client.rendering.BrandMark
 import com.nebula.client.rendering.Colors
 import com.nebula.client.rendering.Fonts
 import com.nebula.client.rendering.Render2D
@@ -37,14 +36,14 @@ class NebulaMainMenu : UiScreen(null) {
 
     override fun drawScreen(mouseX: Int, mouseY: Int, partialTicks: Float) {
         val dt = frameDelta()
-        val heroWidth = maxOf(width.toFloat(), height * 1672F / 941F)
-        val heroHeight = heroWidth * 941F / 1672F
-        dev.xavier.stein.loader.api.Render.image("nebula:textures/highlands.png",
-            (width - heroWidth) / 2, (height - heroHeight) / 2, heroWidth, heroHeight)
+        drawBackdrop()
+        if (!LocalCover.draw(width, height)) {
+            Fonts.centeredScaled("Minecraft", (lane + width) / 2, height / 2 - 18,
+                Colors.TEXT, false, minOf(1.7F, (width - lane - 12F) / Fonts.width("Minecraft")))
+        }
         Render2D.rect(0, 0, lane, height, Colors.alpha(Colors.BG, 235))
         val y = (start - 28) / 2
-        BrandMark.draw(15F, y.toFloat(), 24F)
-        Fonts.textScaled("Nebula", 46, y + 1, Colors.TEXT, false, 1.15F)
+        Fonts.textScaled("Nebula", 18, y + 1, Colors.TEXT, false, 1.15F)
         for (button in buttons) button.draw(mouseX, mouseY, dt)
         val profile = Client.get().profiles().getActiveName()
         val line = Fonts.truncateScaled("1.8.9    /    " + profile, width - lane - 26, .82F)

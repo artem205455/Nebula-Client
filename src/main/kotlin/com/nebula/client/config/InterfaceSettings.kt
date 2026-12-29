@@ -23,13 +23,13 @@ class InterfaceSettings {
         arrayOf("Custom", "Minimal", "Nebula Signature", "Competitive", "Glass", "Classic", "Clean"))
     private val opacity = Setting.Num("plateOpacity", "HUD opacity", 82.0, 10.0, 100.0, 2.0)
     private val corners = Setting.Num("corners", "Corner radius", 12.0, 0.0, 20.0, 1.0)
-    private val icons = Setting.Bool("hudIcons", "HUD icons", true)
+    private val icons = Setting.Bool("hudIcons", "HUD icons", false)
     private val menus = Setting.Bool("menuSkin", "Game menu style", true)
     private val hudBackground =
-        Setting.Bool("hudBackground", "HUD background", true)
+        Setting.Bool("hudBackground", "HUD background", false)
     private val textColor = Setting.Option("textColor", "HUD text", arrayOf("Snow", "Accent", "Mint", "Amber"))
     private val textAlpha = Setting.Num("textAlpha", "Text opacity %", 100.0, 20.0, 100.0, 5.0)
-    private val stroke = Setting.Bool("textStroke", "Thin text outline", false)
+    private val stroke = Setting.Bool("textStroke", "Thin text outline", true)
     private val hudShadow =
         Setting.Bool("hudShadow", "Text shadow", true)
     private val accent =

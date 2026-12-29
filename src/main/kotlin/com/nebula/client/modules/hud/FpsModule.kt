@@ -14,7 +14,7 @@ import com.nebula.client.rendering.Colors
  * is read at a glance and which glance it serves is not the same for everyone.
  */
 class FpsModule : HudModule(
-    "fps", "FPS", "Frames per second, measured by the client.", 16, 42,
+    "fps", "FPS", "Frames per second, measured by the client.", 12, 12,
 ) {
 
     private val format =

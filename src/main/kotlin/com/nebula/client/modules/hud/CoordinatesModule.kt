@@ -13,7 +13,7 @@ import net.minecraft.client.Minecraft
  * asked for.
  */
 class CoordinatesModule : HudModule(
-    "coordinates", "Coordinates", "X, Y and Z of the player.", 16, 64,
+    "coordinates", "Coordinates", "X, Y and Z of the player.", 12, 33,
 ) {
 
     private val showX = add(Setting.Bool("x", "Axis X", true))

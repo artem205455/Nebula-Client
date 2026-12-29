@@ -22,17 +22,17 @@ import net.minecraft.client.settings.KeyBinding
  * and the CPS element can never disagree about how many clicks there were.
  */
 class KeystrokesModule : HudModule(
-    "keystrokes", "Keystrokes", "Movement keys and mouse buttons, live.", 16, 202,
+    "keystrokes", "Keystrokes", "Movement keys and mouse buttons, live.", 12, 74,
 ) {
 
     private val wasd = add(Setting.Bool("wasd", "Movement keys", true))
-    private val size = add(Setting.Num("size", "Key size", 24.0, 18.0, 32.0, 1.0))
-    private val spacing = add(Setting.Num("spacing", "Spacing", 4.0, 2.0, 8.0, 1.0))
+    private val size = add(Setting.Num("size", "Key size", 21.0, 18.0, 32.0, 1.0))
+    private val spacing = add(Setting.Num("spacing", "Spacing", 3.0, 2.0, 8.0, 1.0))
     private val mouse = add(Setting.Bool("mouse", "Mouse buttons", true))
     private val jump = add(Setting.Bool("jump", "Space", true))
     private val sneak = add(Setting.Bool("sneak", "Sneak key", false))
-    private val radius = add(Setting.Num("radius", "Corner radius", 4.0, 0.0, 10.0, 1.0))
-    private val opacity = add(Setting.Num("alpha", "Key opacity %", 82.0, 0.0, 100.0, 1.0))
+    private val radius = add(Setting.Num("radius", "Corner radius", 2.0, 0.0, 10.0, 1.0))
+    private val opacity = add(Setting.Num("alpha", "Key opacity %", 64.0, 0.0, 100.0, 1.0))
     private val speed = add(Setting.Num("speed", "Response", 16.0, 4.0, 36.0, 1.0))
     private val outline = add(Setting.Bool("outline", "Outline", false))
     private val normal = tint("rest", "Key fill", 0)
