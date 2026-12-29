@@ -45,7 +45,6 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
     private var HEADER = 0
     private var FOOTER = 0
     private var PAD = 0
-    private var RAIL_WIDTH = 0
     private var NAV_ROW = 0
     private var CARD_GAP = 0
     private var CARD_HEIGHT = 0
@@ -61,8 +60,6 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
     private val tabWidth = IntArray(TABS.size)
 
     // Layout objects are reused until an actual input or geometry change.
-    private var railLayoutY = Int.MIN_VALUE
-    private var railLayoutRow = -1
     private var settingsLayoutModule: Module? = null
     private var settingsLayoutY = Int.MIN_VALUE
     private var settingsLayoutCount = -1
@@ -80,7 +77,6 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
     private var cardLayoutPage = -1
     private var cardLayoutFontScale = -1.0F
     private var cardLayoutUiScale = -1.0F
-    private var railLayoutUiScale = -1.0F
 
     /** The filtered module list. Rebuilt only when search or category changes. */
     private var visible: List<Module>? = null
@@ -159,7 +155,6 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         HEADER = Math.round(84.0F * uiScale)
         FOOTER = Math.round(58.0F * uiScale)
         PAD = maxOf(2, Math.round(18.0F * uiScale))
-        RAIL_WIDTH = maxOf(1, minOf(Math.round(196.0F * uiScale), Math.round(panelW * 0.28F)))
         NAV_ROW = maxOf(8, Math.round(46.0F * uiScale))
         CARD_GAP = maxOf(2, Math.round(14.0F * uiScale))
         CARD_HEIGHT = maxOf(20, Math.round(46.0F * uiScale))
@@ -260,7 +255,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         return out
     }
 
-    private fun columns() = if (contentW() >= maxOf(250, Math.round(610F * uiScale))) 2 else 1
+    private fun columns() = if (matching().size > rows() && contentW() >= maxOf(250, Math.round(610F * uiScale))) 2 else 1
 
     private fun groupHeader() = maxOf(16, Math.round(44F * uiScale))
 
@@ -331,7 +326,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
             }
             first.groupSize = count
             first.groupName = if (mixed) "Modules" else category.label
-            first.range = if (cards.first().x == cards.last().x) "" else
+            first.range = if (count == 1 || cards.first().x == cards.last().x) "" else
                 "${start + offset + 1}-${start + offset + count}"
         }
         cardLayoutModules = matching
