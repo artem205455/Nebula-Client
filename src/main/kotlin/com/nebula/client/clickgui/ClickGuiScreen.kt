@@ -156,13 +156,13 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         // so it must follow that same transform.
         fontScale = maxOf(0.25F, minOf(1.45F, uiScale * 1.26F))
 
-        HEADER = Math.round(100.0F * uiScale)
-        FOOTER = Math.round(68.0F * uiScale)
+        HEADER = Math.round(84.0F * uiScale)
+        FOOTER = Math.round(58.0F * uiScale)
         PAD = maxOf(2, Math.round(18.0F * uiScale))
-        RAIL_WIDTH = maxOf(1, minOf(Math.round(210.0F * uiScale), Math.round(panelW * 0.28F)))
+        RAIL_WIDTH = maxOf(1, minOf(Math.round(196.0F * uiScale), Math.round(panelW * 0.28F)))
         NAV_ROW = maxOf(8, Math.round(46.0F * uiScale))
         CARD_GAP = maxOf(2, Math.round(14.0F * uiScale))
-        CARD_HEIGHT = maxOf(20, Math.round(48.0F * uiScale))
+        CARD_HEIGHT = maxOf(20, Math.round(46.0F * uiScale))
         RADIUS = maxOf(1, Math.round(4.0F * uiScale))
         settingRowHeight = Math.round(SettingsList.ROW_HEIGHT * fontScale)
 
@@ -179,7 +179,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
 
         // Header layout is measured from its real content bounds, so labels
         // cannot run into the next tab and the search field at common GUI sizes.
-        val logoSize = maxOf(6, Math.round(52.0F * uiScale))
+        val logoSize = maxOf(6, Math.round(42.0F * uiScale))
         val brandX = panelX + PAD + logoSize + Math.round(16.0F * uiScale)
         val brandRight = brandX + maxOf(
             Fonts.widthScaled("Nebula", fontScale),
@@ -191,7 +191,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         var gap = maxOf(4, Math.round(7.0F * uiScale))
         var total = 0
         for (i in TABS.indices) {
-            tabWidth[i] = Fonts.widthScaled(TABS[i], fontScale) + Math.round(48.0F * uiScale)
+            tabWidth[i] = Fonts.widthScaled(TABS[i], fontScale) + Math.round(46.0F * uiScale)
             total += tabWidth[i]
         }
         total += gap * (TABS.size - 1)
@@ -225,13 +225,13 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         }
     }
 
-    private fun contentX(): Int = panelX + PAD + RAIL_WIDTH + PAD
+    private fun contentX(): Int = panelX + PAD
 
-    private fun contentY(): Int = panelY + HEADER + Math.round(14.0F * uiScale)
+    private fun contentY(): Int = panelY + HEADER + NAV_ROW + Math.round(14.0F * uiScale)
 
-    private fun contentW(): Int = maxOf(1, panelW - RAIL_WIDTH - (PAD * 3))
+    private fun contentW(): Int = maxOf(1, panelW - PAD * 2)
 
-    private fun contentH(): Int = maxOf(1, panelH - HEADER - FOOTER - Math.round(24.0F * uiScale))
+    private fun contentH(): Int = maxOf(1, panelH - HEADER - FOOTER - NAV_ROW - Math.round(24.0F * uiScale))
 
     private fun matching(): List<Module> {
         val cached = visible
@@ -394,26 +394,10 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
     }
 
     private fun layoutRail() {
-        var y = contentY()
-        if (railLayoutY == y && railLayoutRow == NAV_ROW &&
-            rail.size == CATEGORIES.size + 2 &&
-            Math.abs(railLayoutUiScale - uiScale) < 0.001F
-        ) {
-            return
-        }
-        rail.clear()
-        if (contentH() >= NAV_ROW * 8) y += NAV_ROW * 3 / 2
-        rail.add(Nav(null, y))
-        y += NAV_ROW
-        rail.add(Nav(null, y, favorites = true))
-        y += NAV_ROW + maxOf(1, Math.round(4.0F * uiScale))
-        for (category in CATEGORIES) {
-            rail.add(Nav(category, y))
-            y += NAV_ROW
-        }
-        railLayoutY = contentY()
-        railLayoutRow = NAV_ROW
-        railLayoutUiScale = uiScale
+        if (rail.isNotEmpty()) return
+        rail.add(Nav(null, 0))
+        rail.add(Nav(null, 0, favorites = true))
+        for (category in CATEGORIES) rail.add(Nav(category, 0))
     }
 
     private fun layoutSettings() {
@@ -539,26 +523,15 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
     }
 
     private fun drawHeader(mouseX: Int, mouseY: Int) {
-        val logoSize = maxOf(6, Math.round(52.0F * uiScale))
+        val logoSize = maxOf(6, Math.round(42.0F * uiScale))
         BrandMark.draw(
             (panelX + PAD).toFloat(),
             (panelY + (HEADER - logoSize) / 2).toFloat(), logoSize.toFloat(),
         )
         val brandX = panelX + PAD + logoSize + Math.round(16.0F * uiScale)
-        Fonts.textScaled(
-            "Nebula", brandX, panelY + (HEADER / 2) - Math.round(15.0F * uiScale),
-            Colors.TEXT, false, fontScale,
-        )
-        Fonts.textScaled(
-            "CLIENT", brandX, panelY + (HEADER / 2) + Math.round(7.0F * uiScale),
-            Colors.accentSoft(), false, fontScale * 0.78F,
-        )
-        // The one accent underline under the wordmark, the installer's lockup.
-        Render2D.rect(
-            brandX, panelY + (HEADER / 2) + Math.round(26.0F * uiScale),
-            Fonts.widthScaled("Nebula", fontScale),
-            maxOf(1, Math.round(2.0F * uiScale)), Colors.accent(),
-        )
+        Fonts.textScaled("Nebula", brandX, panelY + (HEADER - Math.round(Fonts.HEIGHT * fontScale)) / 2,
+            Colors.TEXT, false, fontScale)
+        Render2D.hairline(panelX + PAD, panelY + HEADER, panelW - PAD * 2)
 
         for (i in TABS.indices) {
             val x = tabX[i]
@@ -568,16 +541,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
             val tabHeightPx = tabHeight()
             val radius = maxOf(1, Math.round(9 * uiScale))
             if (active) {
-                Render2D.rounded(
-                    x, tabTop(), tabWidth[i], tabHeightPx, radius,
-                    Colors.mix(Colors.SURFACE, Colors.accent(), 0.45F),
-                )
-                Render2D.glow(
-                    x + Math.round(2.0F * uiScale),
-                    tabTop() + tabHeightPx + maxOf(1, Math.round(3.0F * uiScale)),
-                    maxOf(1, tabWidth[i] - Math.round(4.0F * uiScale)),
-                    maxOf(1, Math.round(2.0F * uiScale)), Colors.GLOW,
-                )
+                Render2D.rect(x, panelY + HEADER - 1, tabWidth[i], 2, Colors.accentSoft())
             } else if (over) {
                 Render2D.rounded(
                     x, tabTop(), tabWidth[i], tabHeightPx, radius, Colors.SURFACE_HOVER,
@@ -652,84 +616,22 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         Render2D.hairline(panelX, panelY + HEADER - 1, panelW)
     }
 
+    private fun sectionWidth() = contentW() / rail.size.coerceAtLeast(1)
     private fun drawRail(mouseX: Int, mouseY: Int) {
-        val x = panelX + PAD
-        val y = contentY()
-        val navInset = maxOf(2, Math.round(7.0F * uiScale))
-        Render2D.panel(
-            x, y, RAIL_WIDTH, contentH(), RADIUS,
-            Colors.alpha(Colors.SURFACE, 0x66), Colors.LINE,
-        )
-        if (contentH() >= NAV_ROW * 8) {
-            val size = maxOf(10, Math.round(26 * uiScale))
-            val profileX = x + navInset + size + 5
-            Glyphs.draw("user", x + navInset, y + (NAV_ROW - size) / 2, size, Colors.accentSoft())
-            Fonts.textScaled(Fonts.truncateScaled(mc.session.username, x + RAIL_WIDTH - profileX - 5, fontScale),
-                profileX, y + (NAV_ROW - Math.round(Fonts.HEIGHT * fontScale)) / 2, Colors.TEXT, false, fontScale)
-            Render2D.hairline(x + navInset, y + NAV_ROW, RAIL_WIDTH - navInset * 2)
-        }
-        for (i in rail.indices) {
-            val nav = rail[i]
-            val over = mouseX >= x && mouseX <= x + RAIL_WIDTH &&
-                mouseY >= nav.y && mouseY <= nav.y + NAV_ROW - 2
+        val y = panelY + HEADER
+        val w = sectionWidth()
+        Render2D.rect(panelX, y, panelW, NAV_ROW, Colors.BG)
+        for ((i, nav) in rail.withIndex()) {
+            val x = contentX() + i * w
             val active = nav.category == selected && nav.favorites == favoritesOnly
-            if (active) {
-                Render2D.rounded(
-                    x + navInset, nav.y, maxOf(1, RAIL_WIDTH - navInset * 2),
-                    maxOf(1, NAV_ROW - maxOf(1, Math.round(3.0F * uiScale))),
-                    Math.round(7 * uiScale), Colors.mix(Colors.SURFACE_HOVER, Colors.accent(), 0.23F),
-                )
-            } else if (over) {
-                Render2D.rounded(
-                    x + navInset, nav.y, maxOf(1, RAIL_WIDTH - navInset * 2),
-                    maxOf(1, NAV_ROW - maxOf(1, Math.round(3.0F * uiScale))),
-                    Math.round(7 * uiScale), Colors.SURFACE_HOVER,
-                )
-            }
-            val category = nav.category
-            val modules = Client.get().modules()
-            val label = if (nav.favorites) "Favorites" else category?.label ?: "All"
-            val count = when {
-                nav.favorites -> modules.all().count { it.isFavorite() }
-                category != null -> modules.count(category)
-                else -> modules.size()
-            }
-            val colour = if (active) {
-                0xFFFFFFFF.toInt()
-            } else if (over) {
-                Colors.accentSoft()
-            } else {
-                Colors.DIM
-            }
-            Glyphs.draw(
-                if (nav.favorites) "bookmark" else if (category == null) "all" else glyph(category),
-                x + Math.round(18 * uiScale), nav.y + Math.round(9 * uiScale),
-                maxOf(5, Math.round(20 * uiScale)), colour,
-            )
-
-            val badgeWidth = maxOf(
-                Math.round(30 * uiScale),
-                Fonts.widthScaled(count.toString(), fontScale) +
-                    Math.round(14 * uiScale),
-            )
-            val badgeX = x + RAIL_WIDTH - badgeWidth - Math.round(14 * uiScale)
-            val labelX = x + Math.round(46 * uiScale)
-            val room = maxOf(1, badgeX - labelX - 3)
-            val scale = minOf(fontScale, room.toFloat() / Fonts.width(label).coerceAtLeast(1))
-            Fonts.textScaled(label, labelX, nav.y + (NAV_ROW - Math.round(Fonts.HEIGHT * scale)) / 2,
-                colour, false, scale)
-            Render2D.rounded(
-                badgeX, nav.y + Math.round(5 * uiScale), badgeWidth,
-                Math.round(26 * uiScale), maxOf(1, Math.round(7.0F * uiScale)),
-                if (active) Colors.alpha(0xFFFFFFFF.toInt(), 0x22) else Colors.SURFACE,
-            )
-            Fonts.centeredScaled(
-                count.toString(), badgeX + badgeWidth / 2,
-                nav.y + Math.round(9 * uiScale),
-                if (active) Colors.TEXT else Colors.DIM, false, fontScale,
-            )
+            val over = mouseX in x until x + w && mouseY in y until y + NAV_ROW
+            if (over) Render2D.rect(x, y, w, NAV_ROW, Colors.SURFACE_HOVER)
+            val label = if (nav.favorites) "Favorites" else nav.category?.label ?: "All"
+            val size = minOf(fontScale, (w - 6F) / maxOf(1, Fonts.width(label)))
+            Fonts.centeredScaled(label, x + w / 2, y + (NAV_ROW - Math.round(Fonts.HEIGHT * size)) / 2,
+                if (active) 0xFFA2EAD5.toInt() else if (over) Colors.TEXT else Colors.DIM, false, size)
+            if (active) Render2D.rect(x, y + NAV_ROW - 2, w, 2, 0xFFA2EAD5.toInt())
         }
-        Render2D.rect(x + RAIL_WIDTH + PAD / 2, contentY(), 1, contentH(), Colors.LINE)
     }
 
     private fun drawCards(mouseX: Int, mouseY: Int, dt: Float) {
@@ -743,7 +645,6 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         var hovered: Card? = null
         for (card in cards) {
             if (card.groupSize > 0) {
-                val count = card.groupSize
                 val heading = when {
                     search.getText().isNotBlank() -> "Results"
                     favoritesOnly -> "Favorites"
@@ -751,8 +652,6 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
                 }
                 val top = contentY()
                 val inset = maxOf(5, Math.round(16 * uiScale))
-                Render2D.panel(card.x, top, card.width, groupHeader() + count * CARD_HEIGHT + 2,
-                    RADIUS, 0xFA171D26.toInt(), 0xFF344050.toInt())
                 val titleY = top + (groupHeader() - Math.round(Fonts.HEIGHT * fontScale)) / 2
                 Fonts.textScaled(heading, card.x + inset, titleY, Colors.TEXT, false, fontScale)
                 Fonts.rightScaled(card.range, card.x + card.width - inset, titleY, Colors.DIM, false, fontScale)
@@ -801,14 +700,10 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         val size = maxOf(7, Math.round(20 * uiScale))
         val center = card.y + card.height / 2
         val tone = Colors.alpha(Colors.mix(Colors.DIM, Colors.accentSoft(), card.enabled), opacity)
-        val badgeX = card.x + inset - 3
-        val badgeY = center - size / 2 - 3
-        val badgeSize = size + 6
-        Render2D.panel(badgeX, badgeY, badgeSize, badgeSize, 6,
-            Colors.alpha(Colors.mix(Colors.SURFACE, Colors.accentStrong(), card.enabled * 0.46F), opacity),
-            Colors.scaleAlpha(Colors.LINE, card.appear))
+        if (card.enabled > 0.01F) Render2D.rounded(card.x + 2, center - size / 2, 2, size, 1,
+            Colors.scaleAlpha(Colors.accentSoft(), card.enabled))
         Glyphs.draw(glyph(card.module), card.x + inset, center - size / 2, size, tone)
-        Fonts.textScaled(card.title, card.x + inset + size + 4, center - Math.round(Fonts.HEIGHT * fontScale / 2F),
+        Fonts.textScaled(card.title, card.x + inset + size + maxOf(4, Math.round(10 * uiScale)), center - Math.round(Fonts.HEIGHT * fontScale / 2F),
             Colors.alpha(Colors.TEXT, opacity), false, fontScale)
         Glyphs.draw("bookmark", card.favoriteX, card.favoriteY, card.gearSize,
             if (card.module.isFavorite() || card.favoriteContains(mouseX, mouseY)) Colors.accentSoft() else Colors.DIM)
@@ -1246,13 +1141,9 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
     }
 
     private fun clickRail(mouseX: Int, mouseY: Int): Boolean {
-        for (nav in rail) {
-            val x = panelX + PAD
-            if (mouseX < x || mouseX > x + RAIL_WIDTH ||
-                mouseY < nav.y || mouseY > nav.y + NAV_ROW - 2
-            ) {
-                continue
-            }
+        for ((i, nav) in rail.withIndex()) {
+            val x = contentX() + i * sectionWidth()
+            if (mouseX !in x until x + sectionWidth() || mouseY !in panelY + HEADER until panelY + HEADER + NAV_ROW) continue
             favoritesOnly = nav.favorites
             selected = nav.category
             activeTab = if (selected == Category.VISUAL) 2 else 0
@@ -1587,8 +1478,8 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
     private class Row(val setting: Setting, val y: Int)
 
     private companion object {
-        private const val DESIGN_WIDTH = 1160
-        private const val DESIGN_HEIGHT = 590
+        private const val DESIGN_WIDTH = 1050
+        private const val DESIGN_HEIGHT = 650
 
         private val TABS = arrayOf("Modules", "Settings", "Visuals", "Profiles")
         private val TAB_ICONS = arrayOf("modules", "gear", "visual", "bookmark")

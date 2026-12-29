@@ -32,8 +32,7 @@ object SettingsList {
         val over = contains(x, y, width, mouseX, mouseY)
         val right = x + width - 13
         val left = x + 13
-        Render2D.rounded(x, y, width, ROW_HEIGHT - 5, minOf(Colors.radius, 11),
-            if (over) Colors.SURFACE_HOVER else Colors.SURFACE)
+        if (over) Render2D.rounded(x, y, width, ROW_HEIGHT - 5, 3, Colors.SURFACE_HOVER)
         val numeric = setting is Setting.Num
         val value = if (setting is Setting.Bool) "" else setting.displayValue()
         val maxChip = minOf(width / 2, Fonts.widthScaled(value, 0.85F) + 22)
@@ -55,7 +54,7 @@ object SettingsList {
             Render2D.rounded(left + filled - 5, y + 24, 10, 10, 5, Colors.accentSoft())
             Render2D.rounded(left + filled - 2, y + 27, 4, 4, 2, Colors.TEXT)
         } else {
-            Render2D.rounded(right - maxChip, y + 8, maxChip, 23, 9, Colors.BG)
+            Render2D.rounded(right - maxChip, y + 8, maxChip, 23, 3, Colors.BG)
             Fonts.centeredScaled(Fonts.truncateScaled(value, maxChip - 10, 0.85F),
                 right - maxChip / 2, y + 12, Colors.accentSoft(), false, 0.85F)
         }

@@ -14,14 +14,17 @@ import com.nebula.client.modules.setting.Setting
  * a sliding one-second window. Which of the two buttons — or both — the
  * element shows is the player's choice.
  */
-class CpsModule : HudModule("cps", "CPS", "Clicks per second.", 16, 174) {
+class CpsModule(private val keys: KeystrokesModule) : HudModule("cps", "CPS", "Clicks per second.", 16, 174) {
+
+    override fun onEnable() = keys.syncSeparate(true)
+    override fun onDisable() = keys.syncSeparate(false)
 
     private val mode =
         add(Setting.Option("mode", "Buttons", arrayOf("Both", "Left", "Right")))
     private val label = add(Setting.Bool("label", "Label", true))
 
     override fun getWidth(): Int {
-        return HudText.width("CPS", text())
+        return maxOf(HudText.width(title(), text()), HudText.width(title(), "888"))
     }
 
     override fun getHeight(): Int {
@@ -29,8 +32,10 @@ class CpsModule : HudModule("cps", "CPS", "Clicks per second.", 16, 174) {
     }
 
     override fun renderHud(x: Int, y: Int) {
-        HudText.draw("CPS", text(), x, y, shadow())
+        HudText.draw(title(), text(), x, y, shadow())
     }
+
+    private fun title() = if (label.value) "CPS" else ""
 
     private fun text(): String {
         val value: Int
@@ -41,6 +46,6 @@ class CpsModule : HudModule("cps", "CPS", "Clicks per second.", 16, 174) {
         } else {
             value = Client.get().clicks().total()
         }
-        return if (label.value) "CPS $value" else value.toString()
+        return value.toString()
     }
 }

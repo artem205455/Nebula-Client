@@ -39,7 +39,7 @@ class PingModule : HudModule("ping", "Ping", "Round-trip time to the server.", 1
     }
 
     override fun getWidth(): Int {
-        return HudText.width("PING", text)
+        return maxOf(HudText.width("PING", text), HudText.width("PING", if (format.index == 2) "8888" else "Ping 8888"))
     }
 
     override fun getHeight(): Int {

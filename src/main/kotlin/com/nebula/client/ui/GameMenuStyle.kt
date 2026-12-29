@@ -84,7 +84,12 @@ object GameMenuStyle {
                     is GuiSelectWorld -> listChrome(screen, "selectWorld.title", screen.height - 64)
                     is GuiMultiplayer -> listChrome(screen, "multiplayer.title", screen.height - 64)
                     is GuiOptions -> header(screen, "options.title", 26)
-                    is GuiIngameMenu -> header(screen, "menu.game", minOf(54, screen.height / 4 + 20))
+                    is GuiIngameMenu -> {
+                        val h = minOf(54, screen.height / 4 + 20)
+                        Render2D.rounded(screen.width / 2 - 98, 8, 196, h - 8, 4, Colors.BG)
+                        com.nebula.client.rendering.BrandMark.draw(screen.width / 2F - 90, h / 2F - 6, 20F)
+                        Fonts.centeredScaled(I18n.format("menu.game"), screen.width / 2, h / 2 - 5, Colors.TEXT, false, 1F)
+                    }
                 }
             }
             for (i in list.indices) {
@@ -118,14 +123,14 @@ object GameMenuStyle {
             val y = b.yPosition
             val over = b.mousePressed(mc, mouseX, mouseY)
             b.hovered = over
-            Render2D.panel(x, y, b.width, b.height, 7,
-                if (over) Colors.SURFACE_HOVER else Colors.SURFACE,
+            Render2D.panel(x, y, b.width, b.height, 4,
+                if (!b.enabled) Colors.BG else if (over) Colors.SURFACE_HOVER else Colors.SURFACE,
                 if (over) Colors.accentSoft() else Colors.LINE)
             val w = maxOf(1, b.width - 6)
             val text = b.displayString
             val scale = (w.toFloat() / Fonts.width(text).coerceAtLeast(1)).coerceIn(0.52F, 0.78F)
             Fonts.centeredScaled(Fonts.truncateScaled(text, w, scale), x + b.width / 2,
-                y + ((b.height - Fonts.HEIGHT * scale) / 2).toInt() + 1,
+                y + ((b.height - Fonts.HEIGHT * scale) / 2).toInt(),
                 if (b.enabled) Colors.TEXT else Colors.alpha(Colors.DIM, 145), false, scale)
         }
     }

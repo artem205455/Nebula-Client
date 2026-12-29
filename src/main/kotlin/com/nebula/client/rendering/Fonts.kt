@@ -195,6 +195,7 @@ object Fonts {
     /** Width measured in the same scaled pixel space used by textScaled. */
     @JvmStatic
     fun widthScaled(text: String?, scale: Float): Int {
+        if (nebula && text != null && InterfaceFont.supports(text)) return InterfaceFont.width(text, safeScale(scale))
         return Math.round(width(text) * safeScale(scale))
     }
 

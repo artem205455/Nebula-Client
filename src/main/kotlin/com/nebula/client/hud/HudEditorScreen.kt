@@ -3,6 +3,8 @@ package com.nebula.client.hud
 import com.nebula.client.core.Client
 import com.nebula.client.core.Dirty
 import com.nebula.client.modules.HudModule
+import com.nebula.client.modules.hud.KeystrokesModule
+import com.nebula.client.modules.hud.CpsModule
 import com.nebula.client.rendering.Animations
 import com.nebula.client.rendering.Glyphs
 import com.nebula.client.rendering.Colors
@@ -102,6 +104,23 @@ class HudEditorScreen : GuiScreen() {
             drawCanvasGrid()
             Client.get().hud().drawAll()
             if (canvasOnly) drawSelection()
+            if (guideX >= 0) Render2D.rect(guideX, 0, 1, height, Colors.accentSoft())
+            if (guideY >= 0) Render2D.rect(0, guideY, width, 1, Colors.accentSoft())
+            if (dragging is CpsModule) {
+                val keys = keys()
+                val target = dropTarget(mouseX, mouseY)
+                if (target >= 0) {
+                    val k = keys.getScale() * hudScale()
+                    val w = Math.round(keys.split() * k)
+                    val x = screenX(keys) + if (target == 0) 0 else screenWidth(keys) - w
+                    val y = screenY(keys) + Math.round(keys.mouseTop() * k)
+                    Render2D.outline(x, y, w, Math.round(keys.mouseHeight() * k), Colors.accentSoft())
+                    Fonts.centeredScaled(if (target == 0) "Attach to LMB" else "Attach to RMB",
+                        width / 2, 14, Colors.TEXT, true, 0.92F)
+                }
+            } else if (selected is KeystrokesModule && keys().display.index and 1 != 0 && canvasOnly) {
+                Fonts.centeredScaled("D   Detach CPS", width / 2, 14, Colors.TEXT, true, 0.9F)
+            }
             if (canvasOnly) {
                 if (undo.isNotEmpty() || redo.isNotEmpty()) {
                     historyButton(width - 121, "Undo", undo.isNotEmpty(), mouseX, mouseY)
@@ -110,8 +129,8 @@ class HudEditorScreen : GuiScreen() {
                 val x = width / 2 - 94
                 val y = height - 58
                 val over = mouseX in x..(x + 188) && mouseY in y..(y + 40)
-                Render2D.panel(x, y, 188, 40, 9, if (over) Colors.SURFACE_HOVER else Colors.PANEL, Colors.LINE)
-                Fonts.centeredScaled("HUD settings  ·  Tab", width / 2, y + 5, Colors.TEXT, false, 0.88F)
+                Render2D.panel(x, y, 188, 40, 3, if (over) Colors.SURFACE_HOVER else Colors.PANEL, Colors.LINE)
+                Fonts.centeredScaled("Edit layout    [Tab]", width / 2, y + 5, Colors.TEXT, false, 0.88F)
                 val current = selected
                 val hint = if (current != null && current.isEnabled()) {
                     "X " + current.getX() + "    Y " + current.getY() + "    " +
@@ -161,7 +180,9 @@ class HudEditorScreen : GuiScreen() {
         if (right <= left || bottom <= top) {
             return
         }
-        val colour = Colors.alpha(Colors.LINE, 0x24)
+        val colour = Colors.alpha(Colors.LINE, 0x16)
+        Render2D.rect(width / 2, top, 1, bottom - top, Colors.alpha(Colors.accentSoft(), 65))
+        Render2D.rect(left, height / 2, right - left, 1, Colors.alpha(Colors.accentSoft(), 65))
         var x = left
         while (x < right) {
             Render2D.rect(x, top, 1, bottom - top, colour)
@@ -461,9 +482,13 @@ class HudEditorScreen : GuiScreen() {
             }
             val x = screenX(module)
             val y = screenY(module)
-            if (mouseX >= x && mouseX <= x + screenWidth(module) &&
-                mouseY >= y && mouseY <= y + screenHeight(module)
-            ) {
+            val scale = module.getScale() * hudScale()
+            if (module == selected && onHandle(module, mouseX, mouseY)) return module
+            val pad = if (module.usesHudPlate() && Client.get().config().interfaceSettings().isHudBackground())
+                Math.round(HudManager.padding() * scale) else 0
+            if (mouseX in x - pad until x + screenWidth(module) + pad &&
+                mouseY in y - pad until y + screenHeight(module) + pad) {
+                if (module is KeystrokesModule && !module.hit(((mouseX-x)/scale).toInt(), ((mouseY-y)/scale).toInt())) continue
                 return module
             }
         }
@@ -477,13 +502,60 @@ class HudEditorScreen : GuiScreen() {
             mouseY >= y - 2 && mouseY <= y + HANDLE + 2
     }
 
-    private data class Placement(val element: HudModule, val x: Int, val y: Int, val scale: Float)
+    private fun keys() = Client.get().modules().byId("keystrokes") as KeystrokesModule
+    private fun dropTarget(x: Int, y: Int): Int {
+        val k = keys()
+        if (!k.isEnabled()) return -1
+        val factor = hudScale() * k.getScale()
+        return k.buttonAt(kotlin.math.floor((x - screenX(k)) / factor).toInt(),
+            kotlin.math.floor((y - screenY(k)) / factor).toInt())
+    }
+
+    private var guideX = -1
+    private var guideY = -1
+    private fun align(active: HudModule) {
+        val x = screenX(active)
+        val y = screenY(active)
+        val w = screenWidth(active)
+        val h = screenHeight(active)
+        val scale = hudScale()
+        var dx = 4
+        var dy = 4
+        fun matchX(origin: Int, target: Int) {
+            if (kotlin.math.abs(target - origin) < kotlin.math.abs(dx)) {
+                dx = target - origin
+                guideX = target
+            }
+        }
+        fun matchY(origin: Int, target: Int) {
+            if (kotlin.math.abs(target - origin) < kotlin.math.abs(dy)) {
+                dy = target - origin
+                guideY = target
+            }
+        }
+        matchX(x + w / 2, width / 2)
+        matchY(y + h / 2, height / 2)
+        for (other in Client.get().modules().hud()) {
+            if (other == active || !other.isEnabled()) continue
+            matchX(x, screenX(other))
+            matchX(x + w, screenX(other) + screenWidth(other))
+            matchY(y, screenY(other))
+            matchY(y + h, screenY(other) + screenHeight(other))
+        }
+        if (guideX >= 0) active.setX(Math.round((x + dx) / scale))
+        if (guideY >= 0) active.setY(Math.round((y + dy) / scale))
+    }
+
+    private data class Placement(val element: HudModule, val x: Int, val y: Int, val scale: Float,
+        val display: Int, val left: Boolean, val right: Boolean)
     private val undo = ArrayDeque<List<Placement>>()
     private val redo = ArrayDeque<List<Placement>>()
     private var beforeDrag: List<Placement>? = null
 
     private fun snapshot() = Client.get().modules().hud().map {
-        Placement(it, it.getX(), it.getY(), it.getScale())
+        Placement(it, it.getX(), it.getY(), it.getScale(),
+            if (it is KeystrokesModule) it.display.index else -1,
+            it is KeystrokesModule && it.leftCps.value, it is KeystrokesModule && it.rightCps.value)
     }
 
     private fun remember(previous: List<Placement>) {
@@ -497,6 +569,11 @@ class HudEditorScreen : GuiScreen() {
         val positions = from.removeLastOrNull() ?: return
         to.addLast(snapshot())
         for (p in positions) {
+            if (p.element is KeystrokesModule && p.element.display.index != p.display) {
+                p.element.applyMode(p.display)
+                p.element.leftCps.value = p.left
+                p.element.rightCps.value = p.right
+            }
             p.element.setX(p.x)
             p.element.setY(p.y)
             p.element.setScale(p.scale)
@@ -634,16 +711,32 @@ class HudEditorScreen : GuiScreen() {
             return
         }
         val active = dragging ?: return
+        guideX = -1
+        guideY = -1
         active.setX(Math.round(HudPlacement.toHud(mouseX.toFloat(), hud) - grabX))
         active.setY(Math.round(HudPlacement.toHud(mouseY.toFloat(), hud) - grabY))
         if (Keyboard.isKeyDown(Keyboard.KEY_LSHIFT)) {
             active.setX(Math.round(active.getX() / 4F) * 4)
             active.setY(Math.round(active.getY() / 4F) * 4)
-        }
+        } else if (!Keyboard.isKeyDown(Keyboard.KEY_LMENU)) align(active)
         Client.get().hud().clamp(active)
     }
 
     protected override fun mouseReleased(mouseX: Int, mouseY: Int, state: Int) {
+        guideX = -1
+        guideY = -1
+        if (dragging is CpsModule && dropTarget(mouseX, mouseY) >= 0) {
+            val target = dropTarget(mouseX, mouseY)
+            val k = keys()
+            beforeDrag?.firstOrNull { it.element === dragging }?.let {
+                it.element.setX(it.x)
+                it.element.setY(it.y)
+            }
+            k.leftCps.value = target == 0
+            k.rightCps.value = target == 1
+            k.applyMode(1)
+            selected = k
+        }
         beforeDrag?.let { remember(it) }
         beforeDrag = null
         if (draggingRow != null) {
@@ -694,6 +787,14 @@ class HudEditorScreen : GuiScreen() {
             if (keyCode == Keyboard.KEY_Y) return restore(redo, undo)
         }
         val previous = snapshot()
+        if (current is KeystrokesModule && dragging == null && keyCode == Keyboard.KEY_D &&
+            current.display.index and 1 != 0) {
+            current.applyMode(2)
+            selected = Client.get().modules().byId("cps") as CpsModule
+            remember(previous)
+            save()
+            return
+        }
         if (current != null && dragging == null && arrow(current, keyCode)) {
             remember(previous)
             return

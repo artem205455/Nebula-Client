@@ -11,12 +11,13 @@ class WatermarkModule : HudModule(
     "watermark", "Watermark", "Custom text and client version.", 16, 16,
 ) {
 
+    private val mark = add(Setting.Bool("mark", "Brand mark", false))
     private val version = add(Setting.Bool("version", "Client version", false))
-    private val underline = add(Setting.Bool("underline", "Accent underline", true))
+    private val underline = add(Setting.Bool("underline", "Accent underline", false))
     private val extra = add(Setting.Text("extra", "Extra text", ""))
 
     override fun getWidth(): Int {
-        return 12 + Fonts.widthScaled(label(), 1F)
+        return 12 + (if (mark.value) 20 else 0) + Fonts.widthScaled(label(), 1F)
     }
 
     override fun getHeight(): Int {
@@ -24,7 +25,8 @@ class WatermarkModule : HudModule(
     }
 
     override fun renderHud(x: Int, y: Int) {
-        val cursor = x + 6
+        if (mark.value) com.nebula.client.rendering.BrandMark.draw(x + 5F, y + 1F, 16F)
+        val cursor = x + 6 + if (mark.value) 20 else 0
         val label = label()
         Fonts.textScaled(label, cursor, y, Colors.TEXT, shadow(), 1F)
         if (underline.value) {

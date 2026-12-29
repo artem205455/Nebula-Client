@@ -13,6 +13,7 @@ internal object InterfaceFont {
     private const val SIZE = 1024
     private const val COLS = SIZE / CELL
     private val slots = IntArray(65536) { -1 }
+    private val pairs = FloatArray(128 * 128)
     private val advance = FloatArray(COLS * COLS)
     // One atlas for the lifetime of the game GL context. Stein fires GameStopping
     // from a JVM shutdown hook after teardown, where texture deletion is illegal.
@@ -31,7 +32,14 @@ internal object InterfaceFont {
             g.color = Color.WHITE
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
             g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
-            val baseline = g.fontMetrics.ascent + 4
+            val metrics = g.fontMetrics
+            val baseline = 4 + (36 - metrics.ascent - metrics.descent) / 2 + metrics.ascent
+            val kerned = g.font.deriveFont(mapOf(java.awt.font.TextAttribute.KERNING to java.awt.font.TextAttribute.KERNING_ON))
+            for (pair in listOf("AV", "VA", "WA", "To", "Ta", "Te", "Yo", "Ve", "Wo", "Fo", "Ya", "LT", "AT")) {
+                val ctx = g.fontRenderContext
+                pairs[pair[0].code * 128 + pair[1].code] = ((kerned.getStringBounds(pair, ctx).width -
+                    g.font.getStringBounds(pair, ctx).width) / 2).toFloat()
+            }
             for ((slot, c) in chars.withIndex()) {
                 if (!g.font.canDisplay(c)) continue
                 slots[c.code] = slot
@@ -46,10 +54,16 @@ internal object InterfaceFont {
 
     fun supports(text: String) = text.all { slots[it.code] >= 0 }
 
-    fun width(text: String): Int {
+    private fun kern(a: Int, b: Int) = if ((a or b) < 128) pairs[a * 128 + b] else 0F
+
+    fun width(text: String, scale: Float = 1F): Int {
         var total = 0F
-        for (c in text) total += advance[slots[c.code]]
-        return Math.round(total)
+        var previous = 0
+        for (c in text) {
+            total += kern(previous, c.code) + advance[slots[c.code]]
+            previous = c.code
+        }
+        return Math.round(total * scale)
     }
 
     fun draw(text: String, x: Int, y: Int, color: Int, scale: Float) {
@@ -58,15 +72,18 @@ internal object InterfaceFont {
             it.smooth(true)
             texture = it
         }
+        var previous = 0
         var cursor = x.toFloat()
         val side = CELL * scale / 2
         val uv = CELL.toFloat() / SIZE
         for (c in text) {
+            cursor += kern(previous, c.code) * scale
+            previous = c.code
             val slot = slots[c.code]
             if (c != ' ') {
                 val u = slot % COLS * uv
                 val v = slot / COLS * uv
-                atlas.draw(round((cursor - 2 * scale) * 2F) / 2F, round((y - 3 * scale) * 2F) / 2F, side, side,
+                atlas.draw(round((cursor - 2 * scale) * 2F) / 2F, round((y - 2 * scale) * 2F) / 2F, side, side,
                     u, v, u + uv, v + uv, color)
             }
             cursor += advance[slot] * scale

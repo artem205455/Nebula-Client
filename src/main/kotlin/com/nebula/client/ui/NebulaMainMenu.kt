@@ -13,32 +13,16 @@ import net.minecraft.client.gui.GuiOptions
 import net.minecraft.client.gui.GuiSelectWorld
 
 class NebulaMainMenu : UiScreen(null) {
-    private var left = 0
-    private var top = 0
-    private var deckWidth = 0
-    private var deckHeight = 0
-    private var artWidth = 0
-    private var pad = 0
-
+    private var lane = 0
+    private var start = 0
     override fun build(buttons: MutableList<NebulaButton>) {
-        deckWidth = minOf(680, width - 24)
-        deckHeight = minOf(278, height - 16)
-        left = (width - deckWidth) / 2
-        top = (height - deckHeight) / 2
-        artWidth = if (deckWidth >= 462 && deckHeight >= 180) deckWidth * 31 / 100 else 0
-        pad = if (deckWidth >= 340) 18 else 10
-        val gap = if (deckHeight >= 190) 8 else 4
-        val header = minOf(64, deckHeight / 3)
-        val availableWidth = deckWidth - artWidth - pad * 2
-        val cellWidth = (availableWidth - gap) / 2
-        val buttonHeight = minOf(38, (deckHeight - header - pad - gap * 3) / 4)
-
+        lane = (width * 0.36F).toInt().coerceIn(152, 226)
+        val stride = ((height - 52) / 8).coerceIn(12, 32)
+        start = (height - stride * 8 + 30) / 2
         fun action(label: String, col: Int, row: Int, open: () -> Unit): NebulaButton {
-            val x = left + artWidth + pad + col * (cellWidth + gap)
-            val y = top + header + row * (buttonHeight + gap)
-            val w = if (col == 0) cellWidth else availableWidth - cellWidth - gap
-            return NebulaButton(label, Runnable { open() }).at(x, y, w)
-                .height(buttonHeight).also(buttons::add)
+            val index = row * 2 + col
+            return NebulaButton(label, Runnable { open() }).at(14, start + index * stride, lane - 28)
+                .height(stride - 2).also(buttons::add)
         }
 
         action("Singleplayer", 0, 0) { mc.displayGuiScreen(GuiSelectWorld(this)) }.primary()
@@ -53,45 +37,19 @@ class NebulaMainMenu : UiScreen(null) {
 
     override fun drawScreen(mouseX: Int, mouseY: Int, partialTicks: Float) {
         val dt = frameDelta()
-        drawBackdrop()
-        Render2D.panel(left, top, deckWidth, deckHeight, 5, Colors.PANEL, Colors.LINE)
-        if (artWidth > 0) drawArtwork()
-
-        val title = if (artWidth > 0) "Game library" else "Nebula"
-        val textX = left + artWidth + pad
-        Fonts.textScaled(title, textX, top + 8, Colors.TEXT, false, if (deckHeight >= 190) 1.55F else 1.1F)
-        if (deckHeight >= 156) {
-            val info = if (artWidth > 0) "Minecraft 1.8.9  /  Stein" else "Minecraft 1.8.9  /  Nebula " + Brand.VERSION
-            Fonts.textScaled(
-                Fonts.truncateScaled(info, deckWidth - artWidth - pad * 2, 0.82F),
-                textX, top + if (deckHeight >= 190) 37 else 28, Colors.DIM, false, 0.82F,
-            )
-        }
+        val heroWidth = maxOf(width.toFloat(), height * 1672F / 941F)
+        val heroHeight = heroWidth * 941F / 1672F
+        dev.xavier.stein.loader.api.Render.image("nebula:textures/highlands.png",
+            (width - heroWidth) / 2, (height - heroHeight) / 2, heroWidth, heroHeight)
+        Render2D.rect(0, 0, lane, height, Colors.alpha(Colors.BG, 235))
+        val y = (start - 28) / 2
+        BrandMark.draw(15F, y.toFloat(), 24F)
+        Fonts.textScaled("Nebula", 46, y + 1, Colors.TEXT, false, 1.15F)
         for (button in buttons) button.draw(mouseX, mouseY, dt)
-    }
-
-    private fun drawArtwork() {
-        val centerX = left + artWidth / 2F
-        val centerY = top + deckHeight * 0.37F
-        val radius = minOf(artWidth * 0.37F, deckHeight * 0.27F)
-        Render2D.scissorStart(left + 2, top + 2, artWidth - 2, deckHeight - 4)
-        try {
-            Render2D.rect(left + 2, top + 2, artWidth - 2, deckHeight - 4, Colors.BG)
-            Render2D.rect(left + 18, top + 18, 20, 2, Colors.accent())
-            val mark = radius * 1.08F
-            BrandMark.draw(centerX - mark / 2, centerY - mark / 2, mark)
-            val titleY = top + (deckHeight * 0.67F).toInt()
-            Fonts.centeredScaled("NEBULA", centerX.toInt(), titleY, Colors.TEXT, false, 1.35F)
-            val profile = Client.get().profiles().getActiveName()
-            val summary = Fonts.truncateScaled("Profile: " + profile, artWidth - 16, 0.84F)
-            Fonts.centeredScaled(summary, centerX.toInt(), titleY + 23, Colors.DIM, false, 0.84F)
-            if (deckHeight >= 220) {
-                Fonts.centeredScaled(Brand.VERSION, centerX.toInt(), top + deckHeight - 20, Colors.accentSoft(), false, 0.74F)
-            }
-        } finally {
-            Render2D.scissorEnd()
-        }
-        Render2D.rect(left + artWidth, top + 1, 1, deckHeight - 2, Colors.LINE)
+        val profile = Client.get().profiles().getActiveName()
+        val line = Fonts.truncateScaled("1.8.9    /    " + profile, width - lane - 26, .82F)
+        Render2D.gradient(lane, height - 42, width - lane, 42, Colors.alpha(Colors.BG, 0), Colors.alpha(Colors.BG, 208))
+        Fonts.rightScaled(line, width - 14, height - 23, Colors.TEXT, false, .82F)
     }
 
     override fun keyTyped(typedChar: Char, keyCode: Int) {

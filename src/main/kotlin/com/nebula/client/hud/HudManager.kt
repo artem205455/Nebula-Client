@@ -75,13 +75,14 @@ class HudManager {
                         Render2D.scale(elementScale)
                     }
                     if (settings.isHudBackground() && module.usesHudPlate()) {
-                        Render2D.panel(
-                            -PADDING, -PADDING,
-                            module.getWidth() + (PADDING * 2),
-                            module.getHeight() + (PADDING * 2), settings.plateRadius(),
-                              Colors.alpha(Colors.BG, settings.plateAlpha()),
-                            Colors.scaleAlpha(Colors.LINE, settings.plateAlpha() / 510F),
-                        )
+                        val h = module.getHeight()
+                        val w = module.getWidth()
+                        if (w > 0 && h > 0) {
+                            Render2D.rounded(-PADDING, -PADDING, w + PADDING * 2, h + PADDING * 2,
+                                minOf(4, settings.plateRadius()), Colors.alpha(Colors.BG, settings.plateAlpha()))
+                            if (settings.plateAlpha() > 0) Render2D.rect(-PADDING, 3, 1, maxOf(1, h - 6),
+                                Colors.alpha(Colors.accentSoft(), settings.plateAlpha()))
+                        }
                     }
                     module.renderHud(0, 0)
                 } finally {

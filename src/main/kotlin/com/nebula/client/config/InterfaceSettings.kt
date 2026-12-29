@@ -27,6 +27,9 @@ class InterfaceSettings {
     private val menus = Setting.Bool("menuSkin", "Game menu style", true)
     private val hudBackground =
         Setting.Bool("hudBackground", "HUD background", true)
+    private val textColor = Setting.Option("textColor", "HUD text", arrayOf("Snow", "Accent", "Mint", "Amber"))
+    private val textAlpha = Setting.Num("textAlpha", "Text opacity %", 100.0, 20.0, 100.0, 5.0)
+    private val stroke = Setting.Bool("textStroke", "Thin text outline", false)
     private val hudShadow =
         Setting.Bool("hudShadow", "Text shadow", true)
     private val accent =
@@ -50,6 +53,9 @@ class InterfaceSettings {
         settings.add(corners)
         settings.add(menus)
         settings.add(hudShadow)
+        settings.add(textColor)
+        settings.add(textAlpha)
+        settings.add(stroke)
         settings.add(accent)
         settings.add(font)
         settings.add(animations)
@@ -69,6 +75,13 @@ class InterfaceSettings {
 
     fun isHudBackground(): Boolean = if (preset.index == 0) hudBackground.value else preset.index != 1
 
+    fun hudInk(base: Int) = Colors.alpha(when (textColor.index) {
+        1 -> Colors.accentSoft()
+        2 -> 0xFFB2F7D4.toInt()
+        3 -> 0xFFFFD598.toInt()
+        else -> base
+    }, Math.round(textAlpha.float * 2.55F))
+    fun hudStroke() = stroke.value
     fun isHudShadow(): Boolean = hudShadow.value
 
     fun isAnimating(): Boolean = animations.value
