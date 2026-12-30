@@ -61,7 +61,7 @@ object BrandMark {
         if (size <= 0) {
             return pixels
         }
-        val boundary = outerBoundary()
+        val boundary = outerBoundary().toTypedArray()
         val highlightA = arrayOf(Point(32.0F, 32.0F), Point(4.0F, 32.0F), Point(21.0F, 22.0F), Point(32.0F, 4.0F))
         val highlightB = arrayOf(Point(32.0F, 32.0F), Point(60.0F, 32.0F), Point(43.0F, 42.0F), Point(32.0F, 61.0F))
         val axis = arrayOf(Point(32.0F, 4.0F), Point(32.0F, 32.0F), Point(60.0F, 32.0F))
