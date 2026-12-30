@@ -10,7 +10,6 @@ import com.nebula.client.modules.hud.KeystrokesModule
 import com.nebula.client.modules.hud.MemoryModule
 import com.nebula.client.modules.hud.PingModule
 import com.nebula.client.modules.hud.PlayerStat
-import com.nebula.client.modules.hud.ServerModule
 import com.nebula.client.modules.hud.TimeModule
 import com.nebula.client.modules.hud.WatermarkModule
 import com.nebula.client.modules.performance.HudOptimizerModule
@@ -60,7 +59,6 @@ class ModuleManager {
         register(FpsModule())
         register(CoordinatesModule())
         register(PingModule())
-        register(ServerModule())
         register(TimeModule())
         register(MemoryModule())
         val keys = KeystrokesModule()
