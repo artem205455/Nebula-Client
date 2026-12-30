@@ -27,7 +27,7 @@ Nebula draws its interface with **Stein GFX**, the drawing API of Stein Loader
 | HUD elements | `Render` in `HudDraw.Top`, with `Render2D.push/translate/scale/pop` per element |
 | HUD editor | `Render` in a `GuiScreen`, the same `HudManager.drawAll()` |
 | icons | `Render.rect` per lit pixel of the 8 × 8 bitmap (`Glyphs`) |
-| brand mark | one `Mesh` of three coloured quads, drawn with `Render.mesh` |
+| brand mark | one `Mesh` of coloured triangles carried as quads, drawn with `Render.mesh` |
 | text | `Render.text` / `Render.textWidth` (`Typeface.TEXT` or the game's font) |
 
 `rendering/Render2D` is the only class that names `Render`;

@@ -29,11 +29,13 @@ there isn't one.
 
 ### The one apparent contradiction
 
-`brand/logo.png` is the product's mark; `brand/logo.svg` is a vector of the same
-geometry, and both are blue. An earlier version of this document described a
-violet disc with two dots, which was neither of those files: it was the previous
-mark, and it is not drawn any more. `rendering/BrandMark` draws the vector, so the
-menu, the main menu, the ClickGUI header and the installer show one mark.
+`brand/logo.svg` is the product's mark, the same file as
+`Nebula-Launcher/cpp/design/logo.svg`: a purple four-point sparkle. An earlier
+version of this document described a violet disc with two dots, and a later one
+a blue triangular N; both were previous marks and are not drawn any more.
+`rendering/BrandMark` ports the SVG's curves, gradient stops and strokes, so
+the menu, the main menu, the ClickGUI header, the HUD watermark, the launcher
+window and the installer show one mark.
 
 ## Typography
 
@@ -96,16 +98,18 @@ snaps every transition instead of slowing it down.
 
 ## The mark
 
-`rendering/BrandMark` draws the `logo.svg` geometry directly: a lit right face,
-a shaded left face and the crossbar across them — the product's mark, in the
-1024 × 1024 view box the SVG states, so the two can be compared point by point.
-Nothing is redrawn by eye: `brand/logo.png` is the authoritative mark, the SVG is
-a vector of it, and the drawing is the SVG's own coordinates.
+`rendering/BrandMark` draws the `logo.svg` geometry directly: the curved
+four-point sparkle, the inner highlight shape at 55 % opacity and the two pale
+axis strokes at 24 % — the product's mark, in the 64 × 64 view box the SVG
+states. Nothing is redrawn by eye: `brand/logo.svg` is the authoritative mark,
+and the drawing is the SVG's own curves and gradient stops.
 
-The mark is drawn as one static `Mesh` of three coloured quads through Stein GFX
-(`Render.mesh`), not as fixed-function OpenGL and not as a texture, because
-Minecraft 1.8.9 bundles no SVG rasteriser: the shape scales to the 18 px of the
-menu and the 42 px of the main menu without a second asset to keep in step.
+The mark is drawn as one static `Mesh` of coloured triangles carried as quads
+through Stein GFX (`Render.mesh`), not as fixed-function OpenGL and not as a
+texture, because Minecraft 1.8.9 bundles no SVG rasteriser: the shape scales
+from the 18 px HUD mark to the 52 px ClickGUI header without a second asset to
+keep in step.
 
-There is one mark. The round mark of the previous client is not drawn anywhere,
-and a screen that showed it beside this one would be two products.
+There is one mark. The round mark and the triangular N of earlier clients are
+not drawn anywhere, and a screen that showed one beside this one would be two
+products.

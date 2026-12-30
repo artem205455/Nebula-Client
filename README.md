@@ -108,9 +108,9 @@ settings at all says so once instead of showing an empty panel.
   create its own; the interface is flat surfaces, hairlines and one accent
   gradient.
 * No launcher. Launching is the launcher's job; this mod is what it installs.
-* No invented logo. `brand/logo.png` is the product's mark, byte for byte;
-  `brand/logo.svg` is a vector of the same geometry, and `rendering/BrandMark`
-  draws that geometry as one mesh of three coloured quads, so there is one mark
+* No invented logo. `brand/logo.svg` is the product's mark, identical to
+  `Nebula-Launcher/cpp/design/logo.svg`, and `rendering/BrandMark` draws the
+  same cubic geometry and purple gradient as one mesh, so there is one mark
   and not two. See [docs/VISUAL-LANGUAGE.md](docs/VISUAL-LANGUAGE.md).
 
 ## Layout
@@ -120,7 +120,7 @@ settings at all says so once instead of showing an empty panel.
 ├── build.gradle                 Stein Gradle plugin, structural and headless checks
 ├── gradle.properties            1.1.0; the version check compares it with Brand
 ├── settings.gradle              the Stein SDK plugin repository
-├── brand/                       the installer's mark, and why it is here
+├── brand/                       the product's SVG mark, and why it is here
 ├── docs/
 │   ├── ARCHITECTURE.md          subsystems, dependency direction, event flow
 │   ├── BUILD.md                 the Stein toolchain, and how to build it

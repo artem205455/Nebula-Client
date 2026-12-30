@@ -1,18 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Nebula">
-  <defs>
-    <linearGradient id="light" x1="0" y1="0" x2="0.55" y2="1">
-      <stop offset="0" stop-color="#6FE3FF"/>
-      <stop offset="0.45" stop-color="#35B8FF"/>
-      <stop offset="1" stop-color="#168CFF"/>
-    </linearGradient>
-    <linearGradient id="shade" x1="0" y1="0" x2="0.4" y2="1">
-      <stop offset="0" stop-color="#168CFF"/>
-      <stop offset="1" stop-color="#0B3E86"/>
-    </linearGradient>
-  </defs>
-  <!-- The mark is one triangular N: a lit right face, a shaded left face and
-       the crossbar, the shape the product's window carries. -->
-  <path d="M512 56 L952 968 L676 968 L512 616 Z" fill="url(#light)"/>
-  <path d="M512 56 L512 616 L348 968 L72 968 Z" fill="url(#shade)"/>
-  <path d="M348 968 L512 616 L676 968 L512 928 Z" fill="url(#light)"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d6a8ff"/><stop offset=".48" stop-color="#a26cff"/><stop offset="1" stop-color="#7531ed"/></linearGradient><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b98aff"/><stop offset="1" stop-color="#7538f2"/></linearGradient></defs><path fill="url(#a)" stroke="#c29aff" stroke-width="1" d="M32 3C36 3 39 19 44 23c5 4 17 5 17 9S48 37 43 42 36 61 32 61 25 47 21 42 3 36 3 32s13-6 18-10S28 3 32 3Z"/><path fill="url(#b)" d="m32 4 0 28 28 0-17 10-11 19V32L4 32l17-10Z" opacity=".55"/><path d="M32 4v28L60 32" stroke="#f1d8ff" stroke-opacity=".24" fill="none"/></svg>

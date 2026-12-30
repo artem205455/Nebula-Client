@@ -44,7 +44,8 @@ core). Forge 1.8.9, Java 8, ForgeGradle and the old class-path jar are gone.
   `clip`, `unclip`, `push`, `translate`, `scale`, `pop`); `Fonts` uses
   `Render.text`/`textWidth`/`textHeight` with `Typeface.TEXT` or the game's
   font; `Glyphs` draws each lit bitmap pixel with `Render.rect`; `BrandMark`
-  draws its three quads from one `Mesh` through `Render.mesh`;
+  draws the logo.svg mark (curved sparkle, gradient, highlight and axis strokes)
+  from one `Mesh` through `Render.mesh`;
 * `hud/HudManager`, `hud/HudEditorScreen`, `clickgui/ClickGuiScreen` and
   `ui/SettingsList` use `Render2D.push/translate/scale/pop` instead of
   `GlStateManager`, and no `GL11` exists anywhere in the mod;
