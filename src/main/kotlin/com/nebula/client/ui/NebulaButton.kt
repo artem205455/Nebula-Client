@@ -69,7 +69,7 @@ class NebulaButton(
         val over = enabled && contains(mouseX, mouseY)
         hover = Animations.approach(hover, if (over) 1.0F else 0.0F, 8.0F, dt)
 
-        val fill = if (primary) Colors.mix(0xFFA2EAD5.toInt(), Colors.TEXT, hover)
+        val fill = if (primary) Colors.mix(Colors.accentSoft(), Colors.TEXT, hover)
             else Colors.scaleAlpha(Colors.SURFACE_HOVER, hover)
         if (primary || hover > 0.01F) Render2D.rounded(x, y, width, height, 3, fill)
         val textColour = if (!enabled) Colors.DIM else if (primary) Colors.BG else Colors.TEXT
