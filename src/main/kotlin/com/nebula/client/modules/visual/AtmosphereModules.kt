@@ -11,7 +11,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.WorldClient
 
 class LocalTimeModule : Module(
-    "localtime", "Local time", Category.VISUAL,
+    "localtime", "Sky Time", Category.VISUAL,
     "Preview a different sky time on your screen. World time is unchanged.",
 ) {
     private val time = add(Setting.Num("time", "Sky time", 6000.0, 0.0, 23999.0, 1.0))
@@ -41,7 +41,7 @@ class LocalTimeModule : Module(
 }
 
 class LocalWeatherModule : Module(
-    "localweather", "Local weather", Category.VISUAL,
+    "localweather", "Weather Effects", Category.VISUAL,
     "Show clear weather or rain on your screen. The world keeps its own weather.",
 ) {
     private val weather = add(Setting.Option("weather", "Weather", arrayOf("Clear", "Rain")))

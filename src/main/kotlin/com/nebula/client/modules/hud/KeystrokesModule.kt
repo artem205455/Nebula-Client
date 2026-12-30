@@ -22,13 +22,15 @@ import net.minecraft.client.settings.KeyBinding
  * and the CPS element can never disagree about how many clicks there were.
  */
 class KeystrokesModule : HudModule(
-    "keystrokes", "Keystrokes", "Movement keys and mouse buttons, live.", 12, 74,
+    "keystrokes", "Keystrokes", "Movement keys and mouse buttons, live.", 12, 89,
 ) {
 
     private val wasd = add(Setting.Bool("wasd", "Movement keys", true))
     private val size = add(Setting.Num("size", "Key size", 21.0, 18.0, 32.0, 1.0))
     private val spacing = add(Setting.Num("spacing", "Spacing", 3.0, 2.0, 8.0, 1.0))
     private val mouse = add(Setting.Bool("mouse", "Mouse buttons", true))
+    private val spaceBar = add(Setting.Bool("spaceBar", "Spacebar line", true))
+    private val barLength = add(Setting.Num("barLength", "Spacebar width %", 46.0, 20.0, 80.0, 2.0))
     private val jump = add(Setting.Bool("jump", "Space", true))
     private val sneak = add(Setting.Bool("sneak", "Sneak key", false))
     private val radius = add(Setting.Num("radius", "Corner radius", 2.0, 0.0, 10.0, 1.0))
@@ -36,12 +38,13 @@ class KeystrokesModule : HudModule(
     private val speed = add(Setting.Num("speed", "Response", 16.0, 4.0, 36.0, 1.0))
     private val outline = add(Setting.Bool("outline", "Outline", false))
     private val normal = tint("rest", "Key fill", 0)
+    private val rainbowPressed = add(Setting.Bool("rainbowPressed", "RGB pressed fill", false))
     private val active = tint("pressed", "Pressed fill", 1)
     private val ink = tint("ink", "Key text", 2)
     val display = add(Setting.Option("display", "CPS display",
         arrayOf("Disabled", "Integrated", "Separate", "Both"), 1))
-    private val suffix = add(Setting.Bool("suffix", "CPS suffix", false))
-    private val digits = add(Setting.Num("digits", "CPS size %", 78.0, 60.0, 130.0, 2.0))
+    private val suffix = add(Setting.Bool("suffix", "CPS suffix", true))
+    private val digits = add(Setting.Num("digits", "CPS size %", 66.0, 50.0, 110.0, 2.0))
     private val offset = add(Setting.Num("offset", "CPS gap", 1.0, 0.0, 6.0, 1.0))
     private val label = add(Setting.Bool("label", "Mouse labels", true))
     val leftCps = add(Setting.Bool("leftCps", "LMB counter", true))
@@ -199,12 +202,17 @@ class KeystrokesModule : HudModule(
             pressed[index] = if (down) 1.0F else 0.0F
             amount = pressed[index]
         }
-        val fill = Colors.alpha(Colors.mix(color(normal), color(active), amount), Math.round(opacity.float * 2.55F))
+        val fill = Colors.alpha(Colors.mix(color(normal), if (rainbowPressed.value && amount > 0F) cpsRainbow() else color(active), amount), Math.round(opacity.float * 2.55F))
         val r = minOf(radius.int, width / 2, height / 2)
         if (outline.value) Render2D.panel(x, y, width, height, r, fill, Colors.alpha(color(ink), 105))
         else Render2D.rounded(x, y, width, height, r, fill)
 
         val center = x + width / 2
+        if (index == 6 && spaceBar.value) {
+            val length = Math.round(width * barLength.float / 200F)
+            Render2D.rounded(center - length, y + (height - 2) / 2, length * 2, 2, 1, color(ink))
+            return
+        }
         val showLabel = detail == null || this.label.value
         val nameScale = minOf(0.86F, (height - 2) / Fonts.HEIGHT.toFloat())
         val digitScale = if (detail == null) 0F else minOf(digits.float / 100F,

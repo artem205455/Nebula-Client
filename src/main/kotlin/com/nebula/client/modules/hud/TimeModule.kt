@@ -7,7 +7,7 @@ import java.util.Date
 import java.util.Locale
 
 /** The local clock, because a HUD is read at a glance and a clock is a glance. */
-class TimeModule : HudModule("time", "Clock", "The local time.", 16, 130) {
+class TimeModule : HudModule("time", "Clock", "The local time.", 12, 60) {
 
     private val format =
         add(Setting.Option("format", "Format", arrayOf("24h", "12h")))

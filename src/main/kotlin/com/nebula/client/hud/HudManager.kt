@@ -79,8 +79,8 @@ class HudManager {
                         val w = module.getWidth()
                         if (w > 0 && h > 0) {
                             Render2D.rounded(-PADDING, -PADDING, w + PADDING * 2, h + PADDING * 2,
-                                minOf(4, settings.plateRadius()), Colors.alpha(Colors.BG, settings.plateAlpha()))
-                            if (settings.plateAlpha() > 0) Render2D.rect(-PADDING, 3, 1, maxOf(1, h - 6),
+                                settings.plateRadius(), Colors.alpha(Colors.BG, settings.plateAlpha()))
+                            if (settings.hudRail.value && settings.plateAlpha() > 0) Render2D.rect(-PADDING, 3, 1, maxOf(1, h - 6),
                                 Colors.alpha(Colors.accentSoft(), settings.plateAlpha()))
                         }
                     }

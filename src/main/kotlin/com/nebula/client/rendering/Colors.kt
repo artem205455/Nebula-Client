@@ -4,7 +4,7 @@ object Colors {
     var radius = 12
 
     /** --bg: the graphite the whole window sits on. */
-    const val BG: Int = 0xFF091619.toInt()
+    const val BG: Int = 0xFF100D1D.toInt()
 
     /** --text. */
     const val TEXT: Int = 0xFFEDF2F8.toInt()
@@ -13,31 +13,31 @@ object Colors {
     const val DIM: Int = 0xFFB0C0D3.toInt()
 
     /** --accent. */
-    const val ACCENT_BLUE: Int = 0xFF66C6AE.toInt()
+    const val ACCENT_BLUE: Int = 0xFF9A69FF.toInt()
 
     /** --accent-strong. */
-    const val ACCENT_DEEP: Int = 0xFF227360.toInt()
+    const val ACCENT_DEEP: Int = 0xFF653BD4.toInt()
 
     /** --accent-soft. */
-    const val ACCENT_SOFT: Int = 0xFFA2EAD5.toInt()
+    const val ACCENT_SOFT: Int = 0xFFD4BEFF.toInt()
 
     /** --danger. */
     const val DANGER: Int = 0xFFFF8D8D.toInt()
 
     /** --surface-hover: the resting surface a row or a button sits on. */
-    const val SURFACE: Int = 0xFF18273C.toInt()
+    const val SURFACE: Int = 0xFF1C172F.toInt()
 
     /** One step lighter than --surface-hover, for the hovered state. */
-    const val SURFACE_HOVER: Int = 0xFF244047.toInt()
+    const val SURFACE_HOVER: Int = 0xFF2A2144.toInt()
 
     /** --line: rgba(173, 198, 228, 0.14). */
-    const val LINE: Int = 0x427B9ABF
+    const val LINE: Int = 0x427F65A8
 
     /** The installer's accent shadow, rgba(22, 140, 255, 0.33), as a fill. */
-    const val GLOW: Int = 0x55168CFF
+    const val GLOW: Int = 0x55844BFF
 
     /** --surface: the panel the window draws its columns on. */
-    const val PANEL: Int = 0xFA102026.toInt()
+    const val PANEL: Int = 0xFA151124.toInt()
 
     /** The window colour at low opacity, used behind a screen. */
     const val SCRIM: Int = 0xB30A0E16.toInt()

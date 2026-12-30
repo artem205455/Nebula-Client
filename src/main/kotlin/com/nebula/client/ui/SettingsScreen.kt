@@ -30,7 +30,7 @@ class SettingsScreen(parent: GuiScreen?) : UiScreen(parent) {
     private val tabs = arrayOf("HUD", "Style", "Install")
     private val symbols = arrayOf("hud", "utility", "block")
     private var section = 0
-    private val hudKeys = setOf("hudStyle", "hudScale", "hudBackground", "plateOpacity", "hudIcons", "hudShadow")
+    private val hudKeys = setOf("hudStyle", "hudScale", "hudBackground", "plateOpacity", "hudIcons", "hudShadow", "hudRail", "hudRadius", "textColor", "textAlpha", "textStroke")
     private fun select(index: Int) {
         section = index
         scroll = 0

@@ -32,7 +32,7 @@ object HudText {
                 "Armor", "Food", "Chunk" -> "block"
                 "Tool" -> "utility"
                 "Items", "XP", "Effects" -> "modules"
-                "PING" -> "signal"
+                "PING", "Ping" -> "signal"
                 "SERVER" -> "server"
                 "DIR", "Biome" -> "compass"
                 "", "XYZ" -> "crosshair"

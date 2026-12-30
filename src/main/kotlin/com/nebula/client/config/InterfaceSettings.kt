@@ -23,20 +23,27 @@ class InterfaceSettings {
         arrayOf("Custom", "Minimal", "Nebula Signature", "Competitive", "Glass", "Classic", "Clean"))
     private val opacity = Setting.Num("plateOpacity", "HUD opacity", 82.0, 10.0, 100.0, 2.0)
     private val corners = Setting.Num("corners", "Corner radius", 12.0, 0.0, 20.0, 1.0)
-    private val icons = Setting.Bool("hudIcons", "HUD icons", false)
+    private val icons = Setting.Bool("hudIcons", "HUD icons", true)
     private val menus = Setting.Bool("menuSkin", "Game menu style", true)
     private val hudBackground =
-        Setting.Bool("hudBackground", "HUD background", false)
+        Setting.Bool("hudBackground", "HUD background", true)
     private val textColor = Setting.Option("textColor", "HUD text", arrayOf("Snow", "Accent", "Mint", "Amber"))
     private val textAlpha = Setting.Num("textAlpha", "Text opacity %", 100.0, 20.0, 100.0, 5.0)
-    private val stroke = Setting.Bool("textStroke", "Thin text outline", true)
+    private val stroke = Setting.Bool("textStroke", "Thin text outline", false)
     private val hudShadow =
-        Setting.Bool("hudShadow", "Text shadow", true)
+        Setting.Bool("hudShadow", "Text shadow", false)
     private val accent =
         Setting.Option(
             "accent", "Accent",
-            arrayOf("Nebula blue", "Deep blue", "Soft blue", "Iris", "Mint", "Rose"),
+            arrayOf("Nebula Violet", "Deep Violet", "Soft Violet", "Iris", "Mint", "Rose"),
         )
+    val menuOpacity = Setting.Num("menuOpacity", "Menu opacity %", 85.0, 55.0, 100.0, 1.0)
+    val menuShade = Setting.Num("menuShade", "Scene dimming %", 12.0, 0.0, 80.0, 2.0)
+    val menuProfile = Setting.Bool("menuProfile", "Profile caption", true)
+    val menuPosition = Setting.Option("menuSide", "Menu side", arrayOf("Left", "Right"))
+    val menuLogo = Setting.Num("menuLogo", "Logo size %", 95.0, 55.0, 100.0, 5.0)
+    val hudRadius = Setting.Num("hudRadius", "HUD corner radius", 4.0, 0.0, 10.0, 1.0)
+    val hudRail = Setting.Bool("hudRail", "Accent edge", false)
     private val animations =
         Setting.Bool("animations", "Animations", true)
     private val font =
@@ -58,6 +65,7 @@ class InterfaceSettings {
         settings.add(stroke)
         settings.add(accent)
         settings.add(font)
+        settings.addAll(listOf(hudRadius, hudRail, menuPosition, menuOpacity, menuShade, menuProfile, menuLogo))
         settings.add(animations)
 
         corners.changed(Runnable { applyAccent() })
@@ -86,14 +94,7 @@ class InterfaceSettings {
 
     fun isAnimating(): Boolean = animations.value
 
-    fun plateRadius() = when (preset.index) {
-        2 -> 8
-        3 -> 3
-        4 -> 10
-        5 -> 0
-        6 -> 6
-        else -> minOf(Colors.radius, 8)
-    }
+    fun plateRadius() = hudRadius.int
 
     fun plateAlpha() = when (preset.index) {
         2 -> 218

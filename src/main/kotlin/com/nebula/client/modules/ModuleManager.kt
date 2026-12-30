@@ -201,7 +201,7 @@ class ModuleManager {
     private companion object {
         /** Modules that are on before anything has been saved. */
         private val ENABLED_BY_DEFAULT = arrayOf(
-            "fps", "coordinates", "keystrokes", "zoom", "hudoptimizer",
+            "fps", "ping", "coordinates", "time", "keystrokes", "zoom", "hudoptimizer",
         )
     }
 }
