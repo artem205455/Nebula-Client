@@ -58,6 +58,9 @@ object ModuleState {
                 apply(module, element.asJsonObject)
             }
         }
+        val registry = com.nebula.client.core.Client.get().modules()
+        (registry.byId("keystrokes") as? com.nebula.client.modules.hud.KeystrokesModule)
+            ?.syncSeparate(registry.byId("cps")?.isEnabled() == true)
     }
 
     @JvmStatic
@@ -87,6 +90,11 @@ object ModuleState {
             return
         }
         val settings = settingsElement.asJsonObject
+        if (module is com.nebula.client.modules.hud.KeystrokesModule && !settings.has("display")) {
+            val old = settings.get("cps")
+            module.display.load(com.google.gson.JsonPrimitive(
+                if (old != null && old.isJsonPrimitive && !old.asBoolean) "Disabled" else "Integrated"))
+        }
         for (setting in module.getSettings()) {
             val value = settings.get(setting.id)
             if (value != null) {

@@ -27,7 +27,15 @@ class SteinBridge(private val bus: EventBus) {
     private var ticks = 0
 
     fun register() {
-        Events.on(ClientTick.End::class.java) { bus.post(GameTickEvent(++ticks)) }
+        com.nebula.client.ui.GameMenuStyle.register()
+        Events.on(ClientTick.End::class.java) {
+            // A null screen outside a world is resolved to the vanilla title after ScreenOpen.
+            val mc = net.minecraft.client.Minecraft.getMinecraft()
+            if (mc.currentScreen?.javaClass == GuiMainMenu::class.java) {
+                mc.displayGuiScreen(NebulaMainMenu())
+            }
+            bus.post(GameTickEvent(++ticks))
+        }
 
         // Above the game's HUD, before any screen: the same point the old
         // Forge overlay event had, so a ClickGUI still draws over the HUD.

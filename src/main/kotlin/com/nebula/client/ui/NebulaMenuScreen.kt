@@ -80,13 +80,12 @@ class NebulaMenuScreen : UiScreen(null) {
         )
 
         BrandMark.draw((panelX + PAD).toFloat(), (panelY + 8).toFloat(), 18.0F)
-        Fonts.text("NEBULA", panelX + PAD + 24, panelY + 9, Colors.TEXT, false)
-        Render2D.rect(panelX + PAD + 24, panelY + 20, 28, 1, Colors.accent())
+        Fonts.text("Nebula", panelX + PAD + 24, panelY + 9, Colors.TEXT, false)
         Fonts.right(
             Brand.VERSION, (panelX + panelWidth) - PAD, panelY + 10, Colors.DIM, false,
         )
 
-        tile(0, firstTileX(), "modules", "MODS", "All modules", mouseX, mouseY, dt)
+        tile(0, firstTileX(), "modules", "Modules", "Browse settings", mouseX, mouseY, dt)
         tile(1, secondTileX(), "pencil", "HUD", "Move and scale", mouseX, mouseY, dt)
 
         val keybinds = Client.get().keybinds()
@@ -114,13 +113,13 @@ class NebulaMenuScreen : UiScreen(null) {
         hover[index] = Animations.approach(hover[index], if (over) 1.0F else 0.0F, 10.0F, dt)
         val surface = Colors.mix(Colors.SURFACE, Colors.SURFACE_HOVER, hover[index])
         val border = Colors.mix(Colors.LINE, Colors.alpha(Colors.accent(), 0x88), hover[index])
-        Render2D.panel(x, tileY(), tileWidth(), TILE_HEIGHT, 3, surface, border)
+        Render2D.panel(x, tileY(), tileWidth(), TILE_HEIGHT, 5, surface, border)
         Glyphs.draw(
             glyph, x + 8, tileY() + 9,
             Colors.mix(Colors.DIM, Colors.accentSoft(), hover[index]),
         )
         Fonts.label(
-            title, x + 22, tileY() + 9,
+            title, x + 26, tileY() + 9,
             Colors.mix(Colors.DIM, Colors.TEXT, hover[index]),
         )
         Fonts.text(
@@ -172,11 +171,11 @@ class NebulaMenuScreen : UiScreen(null) {
     }
 
     private companion object {
-        private const val PANEL_WIDTH = 236
-        private const val PANEL_HEIGHT = 116
+        private const val PANEL_WIDTH = 310
+        private const val PANEL_HEIGHT = 126
         private const val PAD = 10
         private const val HEADER = 30
-        private const val TILE_HEIGHT = 44
-        private const val RADIUS = 4
+        private const val TILE_HEIGHT = 50
+        private const val RADIUS = 12
     }
 }

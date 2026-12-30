@@ -41,12 +41,8 @@ abstract class UiScreen protected constructor(parent: GuiScreen?) : GuiScreen() 
     }
 
     protected fun drawBackdrop() {
-        Render2D.rect(0, 0, width, height, Colors.BG)
-        val accentWidth = maxOf(120, width / 3)
-        Render2D.horizontalGradient(
-            0, 0, accentWidth, 1,
-            Colors.alpha(Colors.accent(), 0xFF), Colors.alpha(Colors.accent(), 0x00),
-        )
+        Render2D.gradient(0, 0, width, height, Colors.mix(Colors.BG, Colors.accent(), 0.16F), Colors.BG)
+        Render2D.horizontalGradient(0, 0, width / 2, 1, Colors.accentSoft(), 0x00168CFF)
     }
 
     /** Advances the screen fade and returns the frame delta to pass down. */

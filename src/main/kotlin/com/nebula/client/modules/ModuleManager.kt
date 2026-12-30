@@ -3,16 +3,24 @@ package com.nebula.client.modules
 import com.nebula.client.core.Client
 import com.nebula.client.modules.hud.CoordinatesModule
 import com.nebula.client.modules.hud.CpsModule
+import com.nebula.client.modules.hud.DirectionModule
+import com.nebula.client.modules.hud.SessionTimeModule
 import com.nebula.client.modules.hud.FpsModule
 import com.nebula.client.modules.hud.KeystrokesModule
 import com.nebula.client.modules.hud.MemoryModule
 import com.nebula.client.modules.hud.PingModule
-import com.nebula.client.modules.hud.ServerModule
+import com.nebula.client.modules.hud.PlayerStat
 import com.nebula.client.modules.hud.TimeModule
 import com.nebula.client.modules.hud.WatermarkModule
 import com.nebula.client.modules.performance.HudOptimizerModule
 import com.nebula.client.modules.performance.TickThrottleModule
 import com.nebula.client.modules.utility.ChatTimestampsModule
+import com.nebula.client.modules.utility.SprintModule
+import com.nebula.client.modules.visual.HurtCameraModule
+import com.nebula.client.modules.visual.LocalTimeModule
+import com.nebula.client.modules.visual.LocalWeatherModule
+import com.nebula.client.modules.visual.CleanViewModule
+import com.nebula.client.modules.visual.SteadyViewModule
 import com.nebula.client.modules.visual.ZoomModule
 import dev.xavier.stein.loader.api.Keys
 import java.util.ArrayList
@@ -51,13 +59,32 @@ class ModuleManager {
         register(FpsModule())
         register(CoordinatesModule())
         register(PingModule())
-        register(ServerModule())
         register(TimeModule())
         register(MemoryModule())
-        register(KeystrokesModule())
-        register(CpsModule())
+        val keys = KeystrokesModule()
+        register(keys)
+        register(CpsModule(keys))
+        register(DirectionModule())
+        register(SessionTimeModule())
+        register(PlayerStat.speed())
+        register(PlayerStat.armor())
+        register(PlayerStat.tool())
+        register(PlayerStat.count())
+        register(PlayerStat.health())
+        register(PlayerStat.hunger())
+        register(PlayerStat.experience())
+        register(PlayerStat.effects())
+        register(PlayerStat.biome())
+        register(PlayerStat.worldClock())
+        register(PlayerStat.chunk())
 
         register(ZoomModule())
+        register(SteadyViewModule())
+        register(CleanViewModule())
+        register(LocalTimeModule())
+        register(LocalWeatherModule())
+        register(HurtCameraModule())
+        register(SprintModule())
 
         register(ChatTimestampsModule())
 
@@ -172,7 +199,7 @@ class ModuleManager {
     private companion object {
         /** Modules that are on before anything has been saved. */
         private val ENABLED_BY_DEFAULT = arrayOf(
-            "watermark", "fps", "coordinates", "zoom", "hudoptimizer",
+            "fps", "ping", "coordinates", "time", "keystrokes", "zoom", "hudoptimizer",
         )
     }
 }

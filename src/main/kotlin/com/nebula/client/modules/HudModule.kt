@@ -39,6 +39,8 @@ abstract class HudModule protected constructor(
     /** Draws at the given top-left corner, in HUD units, inside the element's scale. */
     abstract fun renderHud(x: Int, y: Int)
 
+    open fun usesHudPlate(): Boolean = true
+
     open fun getX(): Int = x
 
     open fun setX(x: Int) {

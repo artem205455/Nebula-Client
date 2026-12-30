@@ -73,9 +73,8 @@ class TextField {
         val fieldHeight = maxOf(8, height)
         val reserve = maxOf(0, minOf(width - 12, reservedRight))
         val textWidth = maxOf(1, width - 12 - reserve)
-        Render2D.rect(x, y, width, fieldHeight, Colors.SURFACE)
-        Render2D.outline(
-            x, y, width, fieldHeight,
+        Render2D.panel(
+            x, y, width, fieldHeight, 7, Colors.SURFACE,
             if (active) Colors.alpha(Colors.accent(), 0xB0) else Colors.LINE,
         )
 

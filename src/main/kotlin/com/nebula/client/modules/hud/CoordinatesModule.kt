@@ -6,14 +6,14 @@ import java.util.Locale
 import net.minecraft.client.Minecraft
 
 /**
- * The player's position, one decimal place by default — enough to stand where
- * you stood. Which axes are shown, how many decimals they carry and whether
+ * The player's block position by default. Decimal precision shows the exact
+ * position. Which axes are shown, how many decimals they carry and whether
  * the axis letters are spelled out are settings, because a coordinates element
  * that shows only what it happens to show is a wider element than the player
  * asked for.
  */
 class CoordinatesModule : HudModule(
-    "coordinates", "Coordinates", "X, Y and Z of the player.", 16, 64,
+    "coordinates", "Coordinates", "X, Y and Z of the player.", 12, 36,
 ) {
 
     private val showX = add(Setting.Bool("x", "Axis X", true))
@@ -33,7 +33,7 @@ class CoordinatesModule : HudModule(
             return
         }
         val places = decimals.index
-        val pattern = "%.${places}f"
+        val pattern = if (places == 0) null else "%.${places}f"
         val row = StringBuilder()
         append(row, showX.value, "X", pattern, player.posX)
         append(row, showY.value, "Y", pattern, player.posY)
@@ -45,7 +45,7 @@ class CoordinatesModule : HudModule(
         row: StringBuilder,
         show: Boolean,
         axis: String,
-        pattern: String,
+        pattern: String?,
         value: Double,
     ) {
         if (!show) {
@@ -57,11 +57,12 @@ class CoordinatesModule : HudModule(
         if (axes.value) {
             row.append(axis).append(' ')
         }
-        row.append(String.format(Locale.ROOT, pattern, value))
+        if (pattern == null) row.append(kotlin.math.floor(value).toInt())
+        else row.append(String.format(Locale.ROOT, pattern, value))
     }
 
     override fun getWidth(): Int {
-        return HudText.width("XYZ", text)
+        return HudText.width(if (axes.value) "" else "XYZ", text)
     }
 
     override fun getHeight(): Int {
@@ -69,6 +70,6 @@ class CoordinatesModule : HudModule(
     }
 
     override fun renderHud(x: Int, y: Int) {
-        HudText.draw("XYZ", text, x, y, shadow())
+        HudText.draw(if (axes.value) "" else "XYZ", text, x, y, shadow())
     }
 }

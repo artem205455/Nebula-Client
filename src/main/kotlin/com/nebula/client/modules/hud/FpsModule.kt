@@ -14,29 +14,35 @@ import com.nebula.client.rendering.Colors
  * is read at a glance and which glance it serves is not the same for everyone.
  */
 class FpsModule : HudModule(
-    "fps", "FPS", "Frames per second, measured by the client.", 16, 42,
+    "fps", "FPS", "Frames per second, measured by the client.", 12, 12,
 ) {
 
     private val format =
         add(Setting.Option("format", "Format", arrayOf("59 FPS", "FPS 59", "59")))
 
-    private var text = ""
+    private var lastFormat = -1
+    private var value = -1
+    private var text = "— FPS"
 
     override fun onTick() {
-        val value = Client.get().frames().fps()
-        if (format.index == 1) {
-            text = "FPS $value"
-        } else if (format.index == 2) {
-            text = value.toString()
-        } else {
-            text = "$value FPS"
-        }
+        val sample = Client.get().frames().fps()
+        if (sample == value && lastFormat == format.index) return
+        value = sample
+        lastFormat = format.index
+        val digits = if (value > 0) value.toString() else "—"
+        text = formatted(digits)
     }
 
-    override fun getWidth(): Int {
-        val widest = if (format.index == 1) "FPS 9999" else if (format.index == 2) "9999" else "9999 FPS"
-        return HudText.singleWidth(widest)
+    private fun formatted(digits: String) = when (format.index) {
+        1 -> "FPS $digits"
+        2 -> digits
+        else -> "$digits FPS"
     }
+
+    override fun getWidth(): Int = maxOf(
+        HudText.singleWidth(text),
+        HudText.singleWidth(when (format.index) { 1 -> "FPS 8888"; 2 -> "8888"; else -> "8888 FPS" }),
+    )
 
     override fun getHeight(): Int {
         return 18

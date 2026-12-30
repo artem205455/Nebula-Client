@@ -7,7 +7,7 @@ import java.util.Date
 import java.util.Locale
 
 /** The local clock, because a HUD is read at a glance and a clock is a glance. */
-class TimeModule : HudModule("time", "Clock", "The local time.", 16, 130) {
+class TimeModule : HudModule("time", "Clock", "The local time.", 12, 60) {
 
     private val format =
         add(Setting.Option("format", "Format", arrayOf("24h", "12h")))
@@ -32,13 +32,7 @@ class TimeModule : HudModule("time", "Clock", "The local time.", 16, 130) {
     }
 
     override fun getWidth(): Int {
-        val widest: String
-        if (format.index == 1) {
-            widest = if (seconds.value) "12:59:59 PM" else "12:59 PM"
-        } else {
-            widest = if (seconds.value) "23:59:59" else "23:59"
-        }
-        return HudText.width("TIME", widest)
+        return HudText.width("TIME", text)
     }
 
     override fun getHeight(): Int {

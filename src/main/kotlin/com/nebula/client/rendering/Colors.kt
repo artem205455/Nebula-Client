@@ -1,54 +1,43 @@
 package com.nebula.client.rendering
 
-/**
- * The palette, copied from Nebula-Installer's `frontend/dist/styles.css`
- * (`:root`) so both products are visibly the same product.
- *
- * Nothing here is invented: every constant is one of the installer's CSS
- * variables, and the alpha values are that variable's `rgba()` alpha
- * expressed over the same graphite base.
- *
- * The accent is mutable because the interface settings offer the three blues
- * the installer itself uses — `--accent`, `--accent-strong` and `--accent-soft`.
- * No fourth colour exists.
- */
 object Colors {
+    var radius = 12
 
     /** --bg: the graphite the whole window sits on. */
-    const val BG: Int = 0xFF0A0E16.toInt()
+    const val BG: Int = 0xFF100D1D.toInt()
 
     /** --text. */
     const val TEXT: Int = 0xFFEDF2F8.toInt()
 
     /** --dim. */
-    const val DIM: Int = 0xFF9AA7B8.toInt()
+    const val DIM: Int = 0xFFB0C0D3.toInt()
 
     /** --accent. */
-    const val ACCENT_BLUE: Int = 0xFF168CFF.toInt()
+    const val ACCENT_BLUE: Int = 0xFF9A69FF.toInt()
 
     /** --accent-strong. */
-    const val ACCENT_DEEP: Int = 0xFF1264CE.toInt()
+    const val ACCENT_DEEP: Int = 0xFF653BD4.toInt()
 
     /** --accent-soft. */
-    const val ACCENT_SOFT: Int = 0xFF35B8FF.toInt()
+    const val ACCENT_SOFT: Int = 0xFFD4BEFF.toInt()
 
     /** --danger. */
     const val DANGER: Int = 0xFFFF8D8D.toInt()
 
     /** --surface-hover: the resting surface a row or a button sits on. */
-    const val SURFACE: Int = 0xFF16202E.toInt()
+    const val SURFACE: Int = 0xFF1C172F.toInt()
 
     /** One step lighter than --surface-hover, for the hovered state. */
-    const val SURFACE_HOVER: Int = 0xFF1B2736.toInt()
+    const val SURFACE_HOVER: Int = 0xFF2A2144.toInt()
 
     /** --line: rgba(173, 198, 228, 0.14). */
-    const val LINE: Int = 0x24ADC6E4
+    const val LINE: Int = 0x427F65A8
 
     /** The installer's accent shadow, rgba(22, 140, 255, 0.33), as a fill. */
-    const val GLOW: Int = 0x55168CFF
+    const val GLOW: Int = 0x55844BFF
 
     /** --surface: the panel the window draws its columns on. */
-    const val PANEL: Int = 0xFA101722.toInt()
+    const val PANEL: Int = 0xFA151124.toInt()
 
     /** The window colour at low opacity, used behind a screen. */
     const val SCRIM: Int = 0xB30A0E16.toInt()
@@ -65,7 +54,10 @@ object Colors {
     @JvmStatic
     fun useAccent(color: Int) {
         accent = color
-        if (color == ACCENT_SOFT) {
+        if (color != ACCENT_BLUE && color != ACCENT_DEEP && color != ACCENT_SOFT) {
+            accentStrong = mix(color, BG, 0.36F)
+            accentSoft = mix(color, TEXT, 0.36F)
+        } else if (color == ACCENT_SOFT) {
             accentStrong = ACCENT_BLUE
             accentSoft = ACCENT_SOFT
         } else if (color == ACCENT_DEEP) {
