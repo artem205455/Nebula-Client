@@ -46,6 +46,125 @@ object BrandMark {
         }
     }
 
+    /**
+     * The mark rasterised to `size` × `size` straight RGBA bytes, top row first:
+     * the layout the game window's icon is handed to GLFW in ([WindowIcon]).
+     *
+     * The pixels are sampled from the same SVG geometry as the mesh — the cubic
+     * boundary, the violet gradient, the two highlight lobes and both strokes —
+     * four times per pixel on each axis, so the small sizes Windows shows stay
+     * smooth and the icon is the SVG, not a second drawing of it.
+     */
+    @JvmStatic
+    fun iconPixels(size: Int): ByteArray {
+        val pixels = ByteArray(size * size * 4)
+        if (size <= 0) {
+            return pixels
+        }
+        val boundary = outerBoundary()
+        val highlightA = arrayOf(Point(32.0F, 32.0F), Point(4.0F, 32.0F), Point(21.0F, 22.0F), Point(32.0F, 4.0F))
+        val highlightB = arrayOf(Point(32.0F, 32.0F), Point(60.0F, 32.0F), Point(43.0F, 42.0F), Point(32.0F, 61.0F))
+        val axis = arrayOf(Point(32.0F, 4.0F), Point(32.0F, 32.0F), Point(60.0F, 32.0F))
+        val samples = 4
+        val mark = FloatArray(4)
+        for (py in 0 until size) {
+            for (px in 0 until size) {
+                var sumR = 0.0F
+                var sumG = 0.0F
+                var sumB = 0.0F
+                var sumA = 0.0F
+                for (sy in 0 until samples) {
+                    for (sx in 0 until samples) {
+                        val x = (px + (sx + 0.5F) / samples) * VB / size
+                        val y = (py + (sy + 0.5F) / samples) * VB / size
+                        mark.fill(0.0F)
+                        if (inside(boundary, x, y)) {
+                            over(mark, colourA(x, y), 1.0F)
+                        }
+                        if (inside(highlightA, x, y) || inside(highlightB, x, y)) {
+                            over(mark, colourB(x, y), 1.0F)
+                        }
+                        if (nearPath(boundary, x, y, 0.5F, closed = true)) {
+                            over(mark, STROKE_COLOUR, 1.0F)
+                        }
+                        if (nearPath(axis, x, y, 0.5F, closed = false)) {
+                            over(mark, 0xFFF1D8FF.toInt(), 0.24F)
+                        }
+                        sumR += mark[0] * mark[3]
+                        sumG += mark[1] * mark[3]
+                        sumB += mark[2] * mark[3]
+                        sumA += mark[3]
+                    }
+                }
+                val at = (py * size + px) * 4
+                if (sumA > 1e-6F) {
+                    pixels[at] = channel(sumR / sumA * 255.0F + 0.5F)
+                    pixels[at + 1] = channel(sumG / sumA * 255.0F + 0.5F)
+                    pixels[at + 2] = channel(sumB / sumA * 255.0F + 0.5F)
+                    pixels[at + 3] = channel(sumA / (samples * samples) * 255.0F + 0.5F)
+                }
+            }
+        }
+        return pixels
+    }
+
+    /** One 0..255 colour channel of an icon pixel. */
+    private fun channel(value: Float): Byte = value.coerceIn(0.0F, 255.0F).toInt().toByte()
+
+    /** Even-odd rule inside a closed polygon of the mark's own geometry. */
+    private fun inside(polygon: Array<Point>, x: Float, y: Float): Boolean {
+        var hit = false
+        var j = polygon.size - 1
+        for (i in polygon.indices) {
+            val a = polygon[i]
+            val b = polygon[j]
+            if ((a.y > y) != (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) {
+                hit = !hit
+            }
+            j = i
+        }
+        return hit
+    }
+
+    /** Whether (x, y) lies within `half` of a polyline: how a stroke is drawn. */
+    private fun nearPath(points: Array<Point>, x: Float, y: Float, half: Float, closed: Boolean): Boolean {
+        val count = if (closed) points.size else points.size - 1
+        for (i in 0 until count) {
+            val a = points[i]
+            val b = points[(i + 1) % points.size]
+            val dx = b.x - a.x
+            val dy = b.y - a.y
+            val length2 = dx * dx + dy * dy
+            val t = if (length2 <= 1e-9F) 0.0F else clamp01(((x - a.x) * dx + (y - a.y) * dy) / length2)
+            val ex = x - (a.x + dx * t)
+            val ey = y - (a.y + dy * t)
+            if (ex * ex + ey * ey <= half * half) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /** Composites one straight-colour source over the accumulated pixel. */
+    private fun over(destination: FloatArray, colour: Int, opacity: Float) {
+        val sa = ((colour ushr 24) and 0xFF) / 255.0F * clamp01(opacity)
+        if (sa <= 0.0F) {
+            return
+        }
+        val sr = ((colour shr 16) and 0xFF) / 255.0F
+        val sg = ((colour shr 8) and 0xFF) / 255.0F
+        val sb = (colour and 0xFF) / 255.0F
+        val da = destination[3]
+        val outAlpha = sa + da * (1.0F - sa)
+        if (outAlpha <= 1e-6F) {
+            return
+        }
+        destination[0] = (sr * sa + destination[0] * da * (1.0F - sa)) / outAlpha
+        destination[1] = (sg * sa + destination[1] * da * (1.0F - sa)) / outAlpha
+        destination[2] = (sb * sa + destination[2] * da * (1.0F - sa)) / outAlpha
+        destination[3] = outAlpha
+    }
+
     private fun mesh(): Mesh {
         val current = mesh
         if (current != null && !current.isReleased()) {

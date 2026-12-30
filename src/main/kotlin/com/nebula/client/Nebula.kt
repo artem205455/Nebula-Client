@@ -2,6 +2,7 @@ package com.nebula.client
 
 import com.nebula.client.core.Client
 import com.nebula.client.integrity.IntegrityChecker
+import com.nebula.client.rendering.WindowIcon
 import dev.xavier.stein.loader.api.SteinMod
 import dev.xavier.stein.loader.api.event.Events
 import dev.xavier.stein.loader.api.event.GameStarted
@@ -36,6 +37,8 @@ class Nebula : SteinMod {
         Events.on(GameStarted::class.java) {
             Client.get().bootstrap()
             Client.get().keybinds().register()
+            // The window exists now: its taskbar and title icon becomes the mark.
+            WindowIcon.apply()
         }
         Events.on(GameStopping::class.java) {
             if (Client.get().bootstrapped()) {
