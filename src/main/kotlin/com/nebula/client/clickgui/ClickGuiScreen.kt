@@ -99,6 +99,29 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
     private var closing = false
     private var openProgress = 0.0F
     private var activeTab = 0
+    private var pane: UiScreen? = null
+    private var paneScale = 1F
+
+    private fun preparePane(): UiScreen? {
+        val child = pane ?: return null
+        paneScale = minOf(1F, contentW() / 340F, contentH() / 210F).coerceAtLeast(0.01F)
+        child.placePane((contentW() / paneScale).toInt(), (contentH() / paneScale).toInt(),
+            { closePane() }, { initGui() })
+        return child
+    }
+
+    private fun closePane() {
+        pane?.onGuiClosed()
+        pane = null
+        activeTab = 0
+        visible = null
+    }
+
+    private fun paneX(x: Int) = ((x - contentX()) / paneScale).toInt()
+    private fun paneY(y: Int) = ((y - contentY()) / paneScale).toInt()
+    private fun inPane(x: Int, y: Int) = x in contentX() until contentX() + contentW() &&
+        y in contentY() until contentY() + contentH()
+
     private var page = 0
     private var settingsScroll = 0.0F
     private var settingsProgress = 0.0F
@@ -140,7 +163,8 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         val maxPanelHeight = maxOf(1.0F, height * 0.93F)
         uiScale = maxOf(
             0.01F,
-            minOf(maxPanelWidth / DESIGN_WIDTH, maxPanelHeight / DESIGN_HEIGHT),
+            minOf(maxPanelWidth / DESIGN_WIDTH, maxPanelHeight / DESIGN_HEIGHT,
+                mc.displayWidth * 0.44F / DESIGN_WIDTH, mc.displayHeight * 0.44F / DESIGN_HEIGHT),
         )
         panelW = maxOf(1, Math.round(DESIGN_WIDTH * uiScale))
         panelH = maxOf(1, Math.round(DESIGN_HEIGHT * uiScale))
@@ -157,8 +181,8 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         PAD = maxOf(2, Math.round(18.0F * uiScale))
         NAV_ROW = maxOf(8, Math.round(46.0F * uiScale))
         CARD_GAP = maxOf(2, Math.round(14.0F * uiScale))
-        CARD_HEIGHT = maxOf(20, Math.round(46.0F * uiScale))
-        RADIUS = maxOf(1, Math.round(4.0F * uiScale))
+        CARD_HEIGHT = maxOf(20, Math.round(68.0F * uiScale))
+        RADIUS = maxOf(1, Math.round(16.0F * uiScale))
         settingRowHeight = Math.round(SettingsList.ROW_HEIGHT * fontScale)
 
         tabY = panelY + (HEADER / 2) - Math.round(8.0F * uiScale)
@@ -255,7 +279,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         return out
     }
 
-    private fun columns() = if (matching().size > rows() && contentW() >= maxOf(250, Math.round(610F * uiScale))) 2 else 1
+    private fun columns() = if (matching().size >= 5 && contentW() >= maxOf(205, Math.round(620F * uiScale))) 2 else 1
 
     private fun groupHeader() = maxOf(16, Math.round(44F * uiScale))
 
@@ -308,7 +332,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
                 Card(
                     matching[index], title,
                     describe(matching[index], maxOf(textFloor, cardW - Math.round(124F * uiScale))),
-                    x, y, cardW, CARD_HEIGHT, uiScale,
+                    x, y, cardW, CARD_HEIGHT, uiScale, fontScale,
                 ),
             )
             index++
@@ -443,7 +467,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
     // Drawing
     /* ------------------------------------------------------------------ */
 
-    override fun drawScreen(mouseX: Int, mouseY: Int, partialTicks: Float) {
+    override fun drawNebulaScreen(mouseX: Int, mouseY: Int, partialTicks: Float) {
         val dt = Animations.screenDelta()
         openProgress = Animations.approach(
             openProgress, if (closing) 0.0F else 1.0F, 5.8F, dt,
@@ -476,10 +500,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         // translation or scale into the next frame or the HUD.
         Render2D.push()
         try {
-            Render2D.rect(
-                0, 0, width, height,
-                Colors.alpha(Colors.BG, Math.round((if (mc.theWorld == null) 0xAA else 0x46) * openProgress)),
-            )
+            com.nebula.client.ui.ScreenBackdrop.draw(width, height, mc.theWorld != null, openProgress)
             Render2D.panel(
                 panelX, panelY, panelW, panelH, RADIUS,
                 Colors.alpha(Colors.PANEL, Math.round(0xEA * openProgress)),
@@ -488,12 +509,14 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
 
             drawHeader(mouseX, mouseY)
             drawRail(mouseX, mouseY)
-            if (settingsFor != null) {
-                drawSettings(mouseX, mouseY, dt)
+            val child = preparePane()
+            if (child != null) {
+                paintPane(child, contentX(), contentY(), paneScale, paneX(mouseX), paneY(mouseY), partialTicks)
             } else {
-                drawCards(mouseX, mouseY, dt)
+                if (settingsFor != null) drawSettings(mouseX, mouseY, dt)
+                else drawCards(mouseX, mouseY, dt)
+                drawScrollbar()
             }
-            drawScrollbar()
             drawFooter(mouseX, mouseY)
 
             val capture = captureKeyFor
@@ -611,7 +634,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         Render2D.hairline(panelX, panelY + HEADER - 1, panelW)
     }
 
-    private fun sectionWidth() = minOf(panelW / 4, Math.round(176F * uiScale))
+    private fun sectionWidth() = minOf(panelW / 4, Math.round(194F * uiScale))
     private fun railTop() = contentY()
     private fun railRowHeight() = minOf(NAV_ROW, maxOf(1, contentH() / rail.size.coerceAtLeast(1)))
 
@@ -627,8 +650,14 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
             if (active || over) Render2D.rounded(x, y, w, maxOf(1, h - 2), RADIUS,
                 if (active) Colors.ACCENT_DEEP else Colors.SURFACE_HOVER)
             val label = if (nav.favorites) "Favorites" else nav.category?.label ?: "All"
-            val size = minOf(fontScale, maxOf(1F, w - 14F) / maxOf(1, Fonts.width(label)))
-            Fonts.textScaled(label, x + 7, y + (h - Math.round(Fonts.HEIGHT * size)) / 2,
+            val icon = maxOf(7, Math.round(19F * uiScale))
+            val inset = maxOf(5, Math.round(12F * uiScale))
+            val textX = x + inset * 2 + icon
+            val symbol = if (nav.favorites) "bookmark" else if (nav.category == null) "modules" else glyph(nav.category)
+            Glyphs.draw(symbol, x + inset, y + (h - icon) / 2, icon,
+                if (active) Colors.TEXT else Colors.accentSoft())
+            val size = minOf(fontScale, maxOf(1F, x + w - textX - inset.toFloat()) / maxOf(1, Fonts.width(label)))
+            Fonts.textScaled(label, textX, y + (h - Math.round(Fonts.HEIGHT * size)) / 2,
                 if (active || over) Colors.TEXT else Colors.DIM, false, size)
         }
     }
@@ -704,8 +733,17 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         if (card.enabled > 0.01F) Render2D.rounded(card.x + 2, center - size / 2, 2, size, 1,
             Colors.scaleAlpha(Colors.accentSoft(), card.enabled))
         Glyphs.draw(glyph(card.module), card.x + inset, center - size / 2, size, tone)
-        Fonts.textScaled(card.title, card.x + inset + size + maxOf(4, Math.round(10 * uiScale)), center - Math.round(Fonts.HEIGHT * fontScale / 2F),
-            Colors.alpha(Colors.TEXT, opacity), false, fontScale)
+        val textX = card.x + inset + size + maxOf(4, Math.round(10 * uiScale))
+        val titleHeight = Math.round(Fonts.HEIGHT * fontScale)
+        val infoScale = fontScale * 0.82F
+        val detailHeight = Math.round(Fonts.HEIGHT * infoScale)
+        val textGap = maxOf(1, Math.round(3F * uiScale))
+        val hasDetail = card.subtitle.isNotEmpty() &&
+            card.height - gap * 2 >= titleHeight + detailHeight + textGap + 4
+        val titleY = center - (titleHeight + if (hasDetail) detailHeight + textGap else 0) / 2
+        Fonts.textScaled(card.title, textX, titleY, Colors.alpha(Colors.TEXT, opacity), false, fontScale)
+        if (hasDetail) Fonts.textScaled(card.subtitle, textX, titleY + titleHeight + textGap,
+            Colors.alpha(Colors.DIM, opacity), false, infoScale)
         Glyphs.draw("bookmark", card.favoriteX, card.favoriteY, card.gearSize,
             if (card.module.isFavorite() || card.favoriteContains(mouseX, mouseY)) Colors.accentSoft() else Colors.DIM)
         Glyphs.draw("gear", card.gearX, card.gearY, card.gearSize,
@@ -758,14 +796,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
     }
 
     private fun drawSettings(mouseX: Int, mouseY: Int, dt: Float) {
-        val slide = Math.round((1.0F - settingsProgress) * 16.0F * uiScale)
-        Render2D.push()
-        try {
-            Render2D.translate(slide.toFloat(), 0.0F)
-            drawSettingsContent(mouseX - slide, mouseY, dt)
-        } finally {
-            Render2D.pop()
-        }
+        drawSettingsContent(mouseX, mouseY, dt)
     }
 
     private fun drawSettingsContent(mouseX: Int, mouseY: Int, dt: Float) {
@@ -793,7 +824,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
             return
         }
 
-        Render2D.scissorStart(contentX(), contentY() + bar, contentW(), maxOf(1, contentH() - bar))
+        screenClip(contentX(), contentY() + bar, contentW(), maxOf(1, contentH() - bar))
         try {
             val offset = settingsScroll.toInt()
             for (row in settingRows) {
@@ -936,7 +967,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
 
     private fun drawFooter(mouseX: Int, mouseY: Int) {
         val pages = pageCount()
-        if (settingsFor == null && pages > 1) {
+        if (pane == null && settingsFor == null && pages > 1) {
             val visiblePages = minOf(pages, 7)
             val start = maxOf(0, minOf(page - 3, pages - visiblePages))
             val button = pagerButtonSize()
@@ -1086,6 +1117,11 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         if (clickRail(mouseX, mouseY)) {
             return
         }
+        val child = preparePane()
+        if (child != null) {
+            if (inPane(mouseX, mouseY)) child.paneClick(paneX(mouseX), paneY(mouseY), mouseButton)
+            return
+        }
         if (settingsFor != null) {
             if (clickSettings(mouseX, mouseY)) {
                 return
@@ -1116,14 +1152,13 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
                 continue
             }
             searchActive = false
-            if (i == 1) {
-                // This screen is the Modules home; returning from Settings
-                // must not leave the SETTINGS tab lit over the module grid.
-                activeTab = 0
-                UiScreen.minecraft().displayGuiScreen(SettingsScreen(this))
-            } else if (i == 3) {
-                activeTab = 0
-                UiScreen.minecraft().displayGuiScreen(ProfilesScreen(this))
+            closePane()
+            if (i == 1 || i == 3) {
+                activeTab = i
+                settingsFor = null
+                settingsClosing = false
+                pane = if (i == 1) SettingsScreen(null) else ProfilesScreen(null)
+                preparePane()
             } else {
                 activeTab = i
                 settingsFor = null
@@ -1165,6 +1200,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
             val x = panelX + PAD
             val y = railTop() + i * railRowHeight()
             if (mouseX !in x until x + sectionWidth() || mouseY !in y until y + railRowHeight()) continue
+            closePane()
             favoritesOnly = nav.favorites
             selected = nav.category
             activeTab = if (selected == Category.VISUAL) 2 else 0
@@ -1229,8 +1265,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         if (settingsClosing) {
             return true
         }
-        val slide = Math.round((1.0F - settingsProgress) * 16.0F * uiScale)
-        val adjustedMouseX = mouseX - slide
+        val adjustedMouseX = mouseX
         if (adjustedMouseX in contentX() until contentX() + contentW() &&
             mouseY in contentY() until contentY() + settingsHeader()
         ) {
@@ -1324,17 +1359,18 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         clickedMouseButton: Int,
         timeSinceLastClick: Long,
     ) {
+        pane?.let { it.paneDrag(paneX(mouseX), paneY(mouseY), clickedMouseButton, timeSinceLastClick); return }
         val slider = draggedSlider
         if (slider != null && !settingsClosing) {
-            val slide = Math.round((1.0F - settingsProgress) * 16.0F * uiScale)
             SettingsList.dragScaled(
                 slider, draggedSliderX, draggedSliderWidth,
-                mouseX - slide, draggedSliderScale,
+                mouseX, draggedSliderScale,
             )
         }
     }
 
     protected override fun mouseReleased(mouseX: Int, mouseY: Int, state: Int) {
+        pane?.let { it.paneRelease(paneX(mouseX), paneY(mouseY), state); return }
         if (draggedSlider != null) {
             draggedSlider = null
             Dirty.mark()
@@ -1347,13 +1383,17 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         if (wheel == 0) {
             return
         }
-        val scaledWidth = Render2D.scaledWidth()
-        val scaledHeight = Render2D.scaledHeight()
+        val scaledWidth = width
+        val scaledHeight = height
         val mouseX = (Mouse.getEventX() * scaledWidth) / maxOf(1, mc.displayWidth)
         val mouseY = scaledHeight -
             ((Mouse.getEventY() * scaledHeight) / maxOf(1, mc.displayHeight)) - 1
         measure()
         if (!inside(mouseX, mouseY)) {
+            return
+        }
+        pane?.let {
+            if (inPane(mouseX, mouseY)) it.paneWheel(paneY(mouseY), wheel)
             return
         }
         val direction = if (wheel > 0) -1 else 1
@@ -1370,6 +1410,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
     }
 
     protected override fun keyTyped(typedChar: Char, keyCode: Int) {
+        pane?.let { it.paneKey(typedChar, keyCode); return }
         if (editingText != null) {
             // The field owns the keyboard until Return or Esc commits it.
             if (keyCode == Keyboard.KEY_RETURN || keyCode == Keyboard.KEY_ESCAPE) {
@@ -1436,6 +1477,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
     }
 
     override fun onGuiClosed() {
+        closePane()
         Dirty.mark()
         Client.get().config().flush()
     }
@@ -1451,6 +1493,7 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         val width: Int,
         val height: Int,
         uiScale: Float,
+        fontScale: Float,
     ) {
         var groupSize = 0
         var groupName = ""
@@ -1470,6 +1513,9 @@ class ClickGuiScreen(parent: GuiScreen? = null) : UiScreen(parent) {
         val switchY = y + (height - switchHeight) / 2
         val gearY = y + (height - gearSize) / 2
         val favoriteY = gearY
+        val subtitle = Fonts.truncateScaled(module.getDescription(),
+            (favoriteX - x - maxOf(4, Math.round(14F * uiScale)) - maxOf(7, Math.round(20F * uiScale)) -
+                maxOf(4, Math.round(10F * uiScale)) - 5).coerceAtLeast(0), fontScale * 0.82F).orEmpty()
 
         fun favoriteContains(mouseX: Int, mouseY: Int): Boolean {
             return mouseX in (favoriteX - 3)..(favoriteX + gearSize + 3) &&

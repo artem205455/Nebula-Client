@@ -23,7 +23,7 @@ class NebulaMainMenu : UiScreen(null) {
         fun action(label: String, col: Int, row: Int, open: () -> Unit): NebulaButton {
             val index = row * 2 + col
             return NebulaButton(label, Runnable { open() }).at(edge + 14, start + index * stride, lane - 28)
-                .height(stride - 2).also(buttons::add)
+                .height(stride - 5).menuTile().also(buttons::add)
         }
 
         action("Singleplayer", 0, 0) { mc.displayGuiScreen(GuiSelectWorld(this)) }.primary()
@@ -36,15 +36,12 @@ class NebulaMainMenu : UiScreen(null) {
         action("Quit game", 1, 3) { mc.shutdown() }
     }
 
-    override fun drawScreen(mouseX: Int, mouseY: Int, partialTicks: Float) {
+    override fun drawNebulaScreen(mouseX: Int, mouseY: Int, partialTicks: Float) {
         val dt = frameDelta()
         drawBackdrop()
         val style = Client.get().config().interfaceSettings()
+
         val sceneX = if (edge == 0) lane else 0
-        if (!LocalCover.draw(width, height)) {
-            Fonts.centeredScaled("Minecraft", sceneX + (width - lane) / 2, height / 2 - 18,
-                Colors.TEXT, false, minOf(1.7F, (width - lane - 12F) / Fonts.width("Minecraft")))
-        }
         Render2D.rect(0, 0, width, height, Colors.alpha(Colors.BG, Math.round(style.menuShade.float * 2.55F)))
         Render2D.rect(edge, 0, lane, height, Colors.alpha(Colors.BG, Math.round(style.menuOpacity.float * 2.55F)))
         val size = minOf(56, start - 4).coerceAtLeast(8) * style.menuLogo.float / 100F

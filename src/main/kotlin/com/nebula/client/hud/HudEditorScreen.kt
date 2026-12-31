@@ -97,10 +97,7 @@ class HudEditorScreen : GuiScreen() {
 
         Render2D.push()
         try {
-            Render2D.rect(
-                0, 0, width, height,
-                Colors.alpha(Colors.BG, Math.round(0xB8 * fade)),
-            )
+            com.nebula.client.ui.ScreenBackdrop.draw(width, height, mc.theWorld != null, fade)
             drawCanvasGrid()
             Client.get().hud().drawAll()
             if (canvasOnly) drawSelection()

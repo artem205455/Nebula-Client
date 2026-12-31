@@ -42,7 +42,8 @@ class InterfaceSettings {
     val menuProfile = Setting.Bool("menuProfile", "Profile caption", true)
     val menuPosition = Setting.Option("menuSide", "Menu side", arrayOf("Left", "Right"))
     val menuLogo = Setting.Num("menuLogo", "Logo size %", 95.0, 55.0, 100.0, 5.0)
-    val hudRadius = Setting.Num("hudRadius", "HUD corner radius", 4.0, 0.0, 10.0, 1.0)
+    val menuScale = Setting.Num("menuScale", "Nebula interface scale", 100.0, 75.0, 150.0, 5.0)
+    val hudRadius = Setting.Num("hudRadius", "HUD corner radius", 8.0, 0.0, 12.0, 1.0)
     val hudRail = Setting.Bool("hudRail", "Accent edge", false)
     private val animations =
         Setting.Bool("animations", "Animations", true)
@@ -57,6 +58,7 @@ class InterfaceSettings {
         settings.add(hudBackground)
         settings.add(opacity)
         settings.add(icons)
+        settings.add(menuScale)
         settings.add(corners)
         settings.add(menus)
         settings.add(hudShadow)
