@@ -53,8 +53,9 @@ class HudManager {
     fun drawAll() {
         val settings = Client.get().config().interfaceSettings()
         val scale = scale()
+        val aggressive = Client.get().optimizations().isAggressiveHud()
         val elements = Client.get().modules().hud()
-        clampAfterViewportChange(elements, scale)
+        if (!aggressive) clampAfterViewportChange(elements, scale)
 
         // Every matrix scope is paired in finally. A module render exception
         // must not leave the next overlay frame translated or scaled; the
@@ -74,7 +75,7 @@ class HudManager {
                     if (elementScale != 1.0F) {
                         Render2D.scale(elementScale)
                     }
-                    if (settings.isHudBackground() && module.usesHudPlate()) {
+                    if (!aggressive && settings.isHudBackground() && module.usesHudPlate()) {
                         val h = module.getHeight()
                         val w = module.getWidth()
                         if (w > 0 && h > 0) {

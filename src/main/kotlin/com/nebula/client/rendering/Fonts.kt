@@ -27,6 +27,7 @@ object Fonts {
 
     private val widths = HashMap<String, Int>()
     private val truncated = HashMap<String, String>()
+    private val scaledWidths = HashMap<String, Int>()
 
     private var nebula = true
 
@@ -39,6 +40,7 @@ object Fonts {
         nebula = value
         widths.clear()
         truncated.clear()
+        scaledWidths.clear()
     }
 
     @JvmStatic
@@ -68,6 +70,7 @@ object Fonts {
         val measured = baseWidth(text)
         if (widths.size >= CACHE_LIMIT) {
             widths.clear()
+            scaledWidths.clear()
         }
         widths[text] = measured
         return measured
@@ -187,6 +190,7 @@ object Fonts {
         val result = truncate(text, maxWidth, ToIntFunction<String> { width(it) })
         if (truncated.size >= CACHE_LIMIT) {
             truncated.clear()
+            scaledWidths.clear()
         }
         truncated[key] = result!!
         return result
@@ -195,8 +199,16 @@ object Fonts {
     /** Width measured in the same scaled pixel space used by textScaled. */
     @JvmStatic
     fun widthScaled(text: String?, scale: Float): Int {
-        if (nebula && text != null && InterfaceFont.supports(text)) return InterfaceFont.width(text, safeScale(scale))
-        return Math.round(width(text) * safeScale(scale))
+        if (text == null || text.isEmpty()) return 0
+        val safe = safeScale(scale)
+        if (nebula && InterfaceFont.supports(text)) return InterfaceFont.width(text, safe)
+        val key = safe.toString() + "\u0000" + text
+        val cached = scaledWidths[key]
+        if (cached != null) return cached
+        val measured = Math.round(width(text) * safe)
+        if (scaledWidths.size >= CACHE_LIMIT) scaledWidths.clear()
+        scaledWidths[key] = measured
+        return measured
     }
 
     /** Draws one line at a uniform UI scale without changing the caller's transform. */

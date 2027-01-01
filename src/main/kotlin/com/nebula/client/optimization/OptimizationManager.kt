@@ -17,12 +17,19 @@ class OptimizationManager {
     private val widths = HashMap<String, Int>()
 
     private var hudCaching = false
+    private var aggressiveHud = false
     private var tickDivisor = 1
 
     /** Hides the HUD while the debug screen is open; the HUD optimizer owns it. */
     private var debugSkip = false
 
     fun isHudCaching(): Boolean = hudCaching
+
+    fun isAggressiveHud(): Boolean = aggressiveHud
+
+    fun setAggressiveHud(aggressive: Boolean) {
+        aggressiveHud = aggressive
+    }
 
     fun setHudCaching(hudCaching: Boolean) {
         this.hudCaching = hudCaching
@@ -71,6 +78,7 @@ class OptimizationManager {
     fun describe(): String {
         val text = StringBuilder()
         text.append(if (hudCaching) "HUD cache on" else "HUD cache off")
+        if (aggressiveHud) text.append(", aggressive HUD fast path")
         text.append(", ticks at ").append(20 / (if (tickDivisor < 1) 1 else tickDivisor)).append(" Hz")
         return text.toString()
     }

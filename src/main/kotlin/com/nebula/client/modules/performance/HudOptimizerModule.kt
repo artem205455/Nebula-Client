@@ -25,10 +25,12 @@ class HudOptimizerModule : Module(
     private val cache = add(Setting.Bool("cache", "Cache text widths", true))
     private val debugSkip =
         add(Setting.Bool("debugSkip", "Hide HUD on the debug screen", true))
+    private val aggressive = add(Setting.Bool("aggressive", "Aggressive HUD fast path", true))
 
     init {
         cache.changed(Runnable { apply() })
         debugSkip.changed(Runnable { apply() })
+        aggressive.changed(Runnable { apply() })
     }
 
     override fun onEnable() {
@@ -38,10 +40,12 @@ class HudOptimizerModule : Module(
     override fun onDisable() {
         Client.get().optimizations().setHudCaching(false)
         Client.get().optimizations().setDebugSkip(false)
+        Client.get().optimizations().setAggressiveHud(false)
     }
 
     private fun apply() {
         Client.get().optimizations().setHudCaching(isEnabled() && cache.value)
         Client.get().optimizations().setDebugSkip(isEnabled() && debugSkip.value)
+        Client.get().optimizations().setAggressiveHud(isEnabled() && aggressive.value)
     }
 }
