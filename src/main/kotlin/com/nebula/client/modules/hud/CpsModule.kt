@@ -32,8 +32,10 @@ class CpsModule(private val keys: KeystrokesModule) : HudModule("cps", "CPS", "C
     private val label = add(Setting.Bool("label", "Label", true))
 
     private val customFill = add(Setting.Bool("customFill", "Custom background", false))
-    private val restingFill = add(Setting.Option("restFill", "Background color", arrayOf("Night", "Violet", "Slate")))
-    private val pressedFill = add(Setting.Option("pressFill", "Pressed background", arrayOf("Violet", "Slate", "RGB")))
+    private val restingFill = add(Setting.Option("restFill", "Background color", arrayOf("Night", "Violet", "Slate", "Custom")))
+    private val pressedFill = add(Setting.Option("pressFill", "Pressed background", arrayOf("Violet", "Slate", "RGB", "Custom")))
+    private val restingHex = HudColor("restFillHex", "Background", "#141020").also { add(it.setting) }
+    private val pressedHex = HudColor("pressFillHex", "Pressed background", "#8351E8").also { add(it.setting) }
     private val opacity = add(Setting.Num("fillOpacity", "Background opacity %", 70.0, 0.0, 100.0, 1.0))
     private val radius = add(Setting.Num("fillRadius", "Corner radius", 7.0, 0.0, 9.0, 1.0))
 
@@ -56,10 +58,12 @@ class CpsModule(private val keys: KeystrokesModule) : HudModule("cps", "CPS", "C
             val fill = if (down) when (pressedFill.index) {
                 1 -> 0xFF37415D.toInt()
                 2 -> cpsRainbow()
+                3 -> pressedHex.argb(Colors.accentStrong())
                 else -> Colors.accentStrong()
             } else when (restingFill.index) {
                 1 -> 0xFF251840.toInt()
                 2 -> 0xFF252D40.toInt()
+                3 -> restingHex.argb(Colors.BG)
                 else -> Colors.BG
             }
             Render2D.rounded(x, y, maxOf(HudText.width(caption, value), HudText.width(caption, "888")),

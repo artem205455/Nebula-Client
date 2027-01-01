@@ -16,6 +16,7 @@ import com.nebula.client.modules.performance.HudOptimizerModule
 import com.nebula.client.modules.performance.TickThrottleModule
 import com.nebula.client.modules.utility.ChatTimestampsModule
 import com.nebula.client.modules.utility.SprintModule
+import com.nebula.client.modules.visual.AspectRatioModule
 import com.nebula.client.modules.visual.HurtCameraModule
 import com.nebula.client.modules.visual.LocalTimeModule
 import com.nebula.client.modules.visual.LocalWeatherModule
@@ -79,6 +80,7 @@ class ModuleManager {
         register(PlayerStat.chunk())
 
         register(ZoomModule())
+        register(AspectRatioModule())
         register(SteadyViewModule())
         register(CleanViewModule())
         register(LocalTimeModule())

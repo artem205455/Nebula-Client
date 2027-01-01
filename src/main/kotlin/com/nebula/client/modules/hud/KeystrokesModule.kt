@@ -219,15 +219,15 @@ class KeystrokesModule : HudModule(
             return
         }
         val showLabel = detail == null || this.label.value
-        val nameScale = minOf(0.86F, (height - 2) / Fonts.HEIGHT.toFloat())
+        val nameScale = minOf(0.86F, (height - 2F) / Fonts.HEIGHT,
+            (width - 4F) / Fonts.width(label).coerceAtLeast(1))
         val digitScale = if (detail == null) 0F else minOf(digits.float / 100F,
             (width - 4).toFloat() / maxOf(1, Fonts.width(detail)), (height - 2F) / Fonts.HEIGHT)
         val nameH = if (showLabel) Math.round(Fonts.HEIGHT * nameScale) else 0
         val gap = if (showLabel && detail != null) offset.int else 0
         val top = y + (height - nameH - gap - Math.round(Fonts.HEIGHT * digitScale)) / 2
         if (showLabel) {
-            val fitted = Fonts.truncateScaled(label, width - 3, nameScale) ?: ""
-            Fonts.centeredScaled(fitted, center, top, color(ink), shadow(), nameScale)
+            Fonts.centeredScaled(label, center, top, color(ink), shadow(), nameScale)
         }
         if (detail != null) Fonts.centeredScaled(detail, center, top + nameH + gap,
             color(if (index == 4) leftInk else rightInk), shadow(), digitScale)

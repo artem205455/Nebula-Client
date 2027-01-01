@@ -1,0 +1,6 @@
+{
+  "required": true,
+  "package": "com.nebula.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["ChatFontMixin", "WorldAspectMixin"]
+}
