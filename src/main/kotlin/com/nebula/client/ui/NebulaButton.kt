@@ -65,13 +65,24 @@ class NebulaButton(
 
     fun getHeight(): Int = height
 
+    private var menuTile = false
+
+    fun menuTile(): NebulaButton = apply { menuTile = true }
+
     fun draw(mouseX: Int, mouseY: Int, dt: Float) {
         val over = enabled && contains(mouseX, mouseY)
         hover = Animations.approach(hover, if (over) 1.0F else 0.0F, 8.0F, dt)
 
         val fill = if (primary) Colors.mix(Colors.accentSoft(), Colors.TEXT, hover)
             else Colors.scaleAlpha(Colors.SURFACE_HOVER, hover)
-        if (primary || hover > 0.01F) Render2D.rounded(x, y, width, height, 3, fill)
+        if (menuTile) {
+            val surface = if (primary) fill else Colors.mix(Colors.SURFACE, Colors.SURFACE_HOVER, hover)
+            val border = if (primary) Colors.accentSoft()
+                else Colors.mix(Colors.LINE, Colors.alpha(Colors.accentSoft(), 125), hover)
+            Render2D.panel(x, y, width, height, minOf(9, height / 3), surface, border)
+        } else if (primary || hover > 0.01F) {
+            Render2D.rounded(x, y, width, height, 3, fill)
+        }
         val textColour = if (!enabled) Colors.DIM else if (primary) Colors.BG else Colors.TEXT
         val symbol = if (icon != null && width >= 80 && height >= 18) minOf(17, height - 6) else 0
         val inset = if (symbol > 0) symbol + 6 else 0

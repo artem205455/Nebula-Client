@@ -1,33 +1,18 @@
 package com.nebula.client.ui
 
 import dev.xavier.stein.loader.api.Render
-import java.io.File
 import java.util.concurrent.CompletableFuture
 import javax.imageio.ImageIO
 
-/** One optional, locally chosen PNG shared with the launcher. No network access. */
+/** The built-in menu landscape, decoded once off the render thread. */
 internal object LocalCover {
     private data class Frame(val w: Int, val h: Int, val pixels: IntArray)
     private var pending: CompletableFuture<Frame?>? = CompletableFuture.supplyAsync {
-        val root = System.getenv("LOCALAPPDATA") ?: return@supplyAsync null
-        val file = File(root, "Nebula/Client.png").takeIf { it.isFile } ?: File(root, "Nebula/Backdrop.png")
-        if (file.length() !in 1L..16777216L) return@supplyAsync null
-        try {
-            ImageIO.createImageInputStream(file)?.use { input ->
-                val reader = ImageIO.getImageReadersByFormatName("png").next()
-                try {
-                    reader.input = input
-                    val w = reader.getWidth(0)
-                    val h = reader.getHeight(0)
-                    if (w !in 1..4096 || h !in 1..2160) return@use null
-                    Frame(w, h, reader.read(0).getRGB(0, 0, w, h, null, 0, w))
-                } finally { reader.dispose() }
-            }
-        } catch (e: java.io.IOException) {
-            System.err.println("Nebula backdrop: " + e.javaClass.simpleName)
-            null
+        LocalCover::class.java.getResourceAsStream("/assets/nebula/textures/menu-cover.png")?.use { stream ->
+            val image = ImageIO.read(stream) ?: return@use null
+            Frame(image.width, image.height, image.getRGB(0, 0, image.width, image.height, null, 0, image.width))
         }
-    }.exceptionally { error -> System.err.println("Nebula backdrop: " + error.javaClass.simpleName); null }
+    }.exceptionally { null }
     private var texture: Render.Texture? = null
     private var ratio = 1F
     fun draw(width: Int, height: Int): Boolean {

@@ -36,7 +36,7 @@ class HudManager {
         if (mc.gameSettings.hideGUI) {
             return
         }
-        if (mc.currentScreen is HudEditorScreen) {
+        if (mc.currentScreen is HudEditorScreen || mc.currentScreen is net.minecraft.client.gui.GuiIngameMenu || mc.currentScreen is com.nebula.client.clickgui.ClickGuiScreen) {
             // The editor draws the elements itself, at their real positions.
             return
         }
@@ -306,7 +306,11 @@ class HudManager {
     }
 
     fun scale(): Float {
-        return maxOf(0.25F, Client.get().config().interfaceSettings().getHudScale())
+        val mc = net.minecraft.client.Minecraft.getMinecraft()
+        val guiUnitsPerPixel = Render2D.scaledWidth().coerceAtLeast(1).toFloat() /
+            mc.displayWidth.coerceAtLeast(1)
+        return Client.get().config().interfaceSettings().getHudScale().coerceAtLeast(0.25F) *
+            2F * guiUnitsPerPixel
     }
 
     companion object {

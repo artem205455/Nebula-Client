@@ -62,7 +62,7 @@ class SettingsScreen(parent: GuiScreen?) : UiScreen(parent) {
         scroll = scroll.coerceIn(0, maxScroll())
         buttons.add(
             NebulaButton("Done", Runnable {
-                UiScreen.minecraft().displayGuiScreen(parent)
+                done()
             }).at(left + panelWidth - 73, 19, 73).height(25).primary(),
         )
     }
@@ -80,7 +80,7 @@ class SettingsScreen(parent: GuiScreen?) : UiScreen(parent) {
         recheck.at(left + panelWidth - 76, installTop() - 4, 76).height(22)
     }
 
-    override fun drawScreen(mouseX: Int, mouseY: Int, partialTicks: Float) {
+    override fun drawNebulaScreen(mouseX: Int, mouseY: Int, partialTicks: Float) {
         val dt = frameDelta()
         drawBackdrop()
 
@@ -114,7 +114,7 @@ class SettingsScreen(parent: GuiScreen?) : UiScreen(parent) {
             Glyphs.draw(symbols[i], start, 60, 14, if (active) Colors.accentSoft() else Colors.DIM)
             Fonts.textScaled(tabs[i], start + 20, 60, if (active) Colors.TEXT else Colors.DIM, false, 0.82F)
         }
-        Render2D.scissorStart(left, VIEW_TOP, panelWidth, viewBottom() - VIEW_TOP)
+        screenClip(left, VIEW_TOP, panelWidth, viewBottom() - VIEW_TOP)
         try {
             var y = VIEW_TOP + 2 - scroll
             for (setting in settings) {
@@ -246,9 +246,14 @@ class SettingsScreen(parent: GuiScreen?) : UiScreen(parent) {
     }
 
     protected override fun mouseReleased(mouseX: Int, mouseY: Int, state: Int) {
-        if (draggedSlider != null) {
+        val slider = draggedSlider
+        if (slider != null) {
             draggedSlider = null
             Client.get().config().flush()
+            if (slider.id == "menuScale") {
+                resizePaneHost()
+                select(1)
+            }
         }
     }
 
@@ -257,6 +262,10 @@ class SettingsScreen(parent: GuiScreen?) : UiScreen(parent) {
         val wheel = Mouse.getEventDWheel()
         if (wheel == 0) return
         val y = height - Mouse.getEventY() * height / maxOf(1, mc.displayHeight) - 1
+        paneWheel(y, wheel)
+    }
+
+    override fun paneWheel(y: Int, wheel: Int) {
         if (y in VIEW_TOP until viewBottom()) {
             scroll = (scroll + if (wheel < 0) ROW else -ROW).coerceIn(0, maxScroll())
         }

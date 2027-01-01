@@ -33,7 +33,7 @@ class KeystrokesModule : HudModule(
     private val barLength = add(Setting.Num("barLength", "Spacebar width %", 46.0, 20.0, 80.0, 2.0))
     private val jump = add(Setting.Bool("jump", "Space", true))
     private val sneak = add(Setting.Bool("sneak", "Sneak key", false))
-    private val radius = add(Setting.Num("radius", "Corner radius", 2.0, 0.0, 10.0, 1.0))
+    private val radius = add(Setting.Num("radius", "Corner radius", 7.0, 0.0, 10.0, 1.0))
     private val opacity = add(Setting.Num("alpha", "Key opacity %", 64.0, 0.0, 100.0, 1.0))
     private val speed = add(Setting.Num("speed", "Response", 16.0, 4.0, 36.0, 1.0))
     private val outline = add(Setting.Bool("outline", "Outline", false))
@@ -222,7 +222,14 @@ class KeystrokesModule : HudModule(
         val top = y + (height - nameH - gap - Math.round(Fonts.HEIGHT * digitScale)) / 2
         if (showLabel) {
             val fitted = Fonts.truncateScaled(label, width - 3, nameScale) ?: ""
-            Fonts.centeredScaled(fitted, center, top, color(ink), shadow(), nameScale)
+            val textX = x + (width - Fonts.widthScaled(fitted, nameScale)) * 0.5F
+            Render2D.push()
+            try {
+                Render2D.translate(textX, top.toFloat())
+                Fonts.textScaled(fitted, 0, 0, color(ink), shadow(), nameScale)
+            } finally {
+                Render2D.pop()
+            }
         }
         if (detail != null) Fonts.centeredScaled(detail, center, top + nameH + gap,
             color(if (index == 4) leftInk else rightInk), shadow(), digitScale)

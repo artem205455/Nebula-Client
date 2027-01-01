@@ -2,17 +2,16 @@ package com.nebula.client.rendering
 
 import dev.xavier.stein.loader.api.Mesh
 import dev.xavier.stein.loader.api.Render
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
 /**
  * The Nebula mark, in the game.
  *
- * Provenance: this is a port of `brand/logo.svg`, the product's mark. The SVG
+ * The mesh uses `brand/logo-ingame.svg`. The window icon keeps `brand/logo.svg`. The SVG
  * lives in a 64 × 64 view box: a four-point curved sparkle filled with the
  * purple gradient `#d6a8ff → #a26cff → #7531ed`, an inner highlight diamond at
- * 55% opacity and the single pale stroke along its top and right axes. Nothing
+ * 55% opacity. The Windows icon separately retains the strokes. Nothing
  * is redrawn by eye: the curves below are sampled from the SVG's cubic
  * segments, and the colours are its gradient stops.
  *
@@ -189,18 +188,6 @@ object BrandMark {
         highlight(builder, Point(32.0F, 32.0F), Point(4.0F, 32.0F), Point(21.0F, 22.0F), Point(32.0F, 4.0F))
         highlight(builder, Point(32.0F, 32.0F), Point(60.0F, 32.0F), Point(43.0F, 42.0F), Point(32.0F, 61.0F))
 
-        // The mark's 1-unit stroke around the sparkle.
-        stroke(builder, boundary, true, STROKE_COLOUR, 1.0F, 1.0F)
-        // The pale axis highlight: M32 4 v28 L60 32, opacity .24.
-        stroke(
-            builder,
-            listOf(Point(32.0F, 4.0F), Point(32.0F, 32.0F), Point(60.0F, 32.0F)),
-            false,
-            0xFFF1D8FF.toInt(),
-            1.0F,
-            0.24F,
-        )
-
         val built = builder.build()
         mesh = built
         return built
@@ -267,36 +254,6 @@ object BrandMark {
             c.x, c.y, colourB(c.x, c.y),
             d.x, d.y, colourB(d.x, d.y),
         )
-    }
-
-    private fun stroke(
-        builder: Mesh.Builder,
-        points: List<Point>,
-        closed: Boolean,
-        colour: Int,
-        width: Float,
-        opacity: Float,
-    ) {
-        val count = if (closed) points.size else points.size - 1
-        val half = width * 0.5F
-        val argb = withAlpha(colour, opacity)
-        for (i in 0 until count) {
-            val a = points[i]
-            val b = points[(i + 1) % points.size]
-            val dx = b.x - a.x
-            val dy = b.y - a.y
-            val length = hypot(dx.toDouble(), dy.toDouble()).toFloat()
-            if (length <= 0.0F) continue
-            val nx = -dy / length * half
-            val ny = dx / length * half
-            quad(
-                builder,
-                a.x - nx, a.y - ny, argb,
-                b.x - nx, b.y - ny, argb,
-                b.x + nx, b.y + ny, argb,
-                a.x + nx, a.y + ny, argb,
-            )
-        }
     }
 
     /** `url(#a)`: #d6a8ff at 0, #a26cff at .48, #7531ed at 1, along the diagonal. */

@@ -35,7 +35,7 @@ class CpsModule(private val keys: KeystrokesModule) : HudModule("cps", "CPS", "C
     private val restingFill = add(Setting.Option("restFill", "Background color", arrayOf("Night", "Violet", "Slate")))
     private val pressedFill = add(Setting.Option("pressFill", "Pressed background", arrayOf("Violet", "Slate", "RGB")))
     private val opacity = add(Setting.Num("fillOpacity", "Background opacity %", 70.0, 0.0, 100.0, 1.0))
-    private val radius = add(Setting.Num("fillRadius", "Corner radius", 3.0, 0.0, 9.0, 1.0))
+    private val radius = add(Setting.Num("fillRadius", "Corner radius", 7.0, 0.0, 9.0, 1.0))
 
     override fun usesHudPlate() = !customFill.value
 

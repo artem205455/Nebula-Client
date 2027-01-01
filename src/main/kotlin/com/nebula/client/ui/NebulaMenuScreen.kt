@@ -69,11 +69,11 @@ class NebulaMenuScreen : UiScreen(null) {
             mouseY >= tileY() && mouseY <= tileY() + TILE_HEIGHT
     }
 
-    override fun drawScreen(mouseX: Int, mouseY: Int, partialTicks: Float) {
+    override fun drawNebulaScreen(mouseX: Int, mouseY: Int, partialTicks: Float) {
         val dt = frameDelta()
         measure()
 
-        Render2D.rect(0, 0, width, height, Colors.scrim(0xB0))
+        drawBackdrop()
         Render2D.panel(
             panelX, panelY, panelWidth, panelHeight, RADIUS,
             Colors.PANEL, Colors.LINE,

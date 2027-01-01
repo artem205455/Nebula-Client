@@ -28,10 +28,14 @@ object GameMenuStyle {
         Client.get().config().interfaceSettings().skinMenus()
 
     private const val EDIT_HUD = 48193
+    private const val CONTAINER_BRAND = 48194
 
     fun register() {
         Events.on(dev.xavier.stein.loader.api.event.ScreenInit.Post::class.java) { e ->
             val screen = e.screen()
+            if (screen is GuiContainer && screen.width >= 250) {
+                e.buttons().add(ContainerBrand(screen.width - 86, screen.height - 22))
+            }
             if (screen is GuiIngameMenu) {
                 val menu = e.buttons()
                 val options = menu.firstOrNull { it.id == 0 }
@@ -44,6 +48,10 @@ object GameMenuStyle {
             }
         }
         Events.on(dev.xavier.stein.loader.api.event.ScreenAction.Pre::class.java) { e ->
+            if (e.screen() is GuiContainer && e.button().id == CONTAINER_BRAND) {
+                e.cancel()
+                Minecraft.getMinecraft().displayGuiScreen(com.nebula.client.clickgui.ClickGuiScreen(e.screen()))
+            }
             if (e.screen() is GuiIngameMenu && e.button().id == EDIT_HUD) {
                 e.cancel()
                 Minecraft.getMinecraft().displayGuiScreen(com.nebula.client.hud.HudEditorScreen())
@@ -51,12 +59,12 @@ object GameMenuStyle {
         }
         Events.on(ScreenBackground.Pre::class.java) { e ->
             val screen = e.screen()
+            if (screen is GuiIngameMenu && applies(screen)) {
+                e.cancel()
+                return@on
+            }
             if (applies(screen)) {
-                val inWorld = Minecraft.getMinecraft().theWorld != null
-                val tint = Colors.mix(Colors.BG, Colors.accent(), 0.15F)
-                Render2D.gradient(0, 0, screen.width, screen.height,
-                    Colors.alpha(tint, if (inWorld) 145 else 255),
-                    Colors.alpha(Colors.BG, if (inWorld) 214 else 255))
+                ScreenBackdrop.draw(screen.width, screen.height, Minecraft.getMinecraft().theWorld != null)
                 e.cancel()
             }
         }
@@ -75,6 +83,15 @@ object GameMenuStyle {
                     }
                 }
             }
+            if (screen is GuiIngameMenu && applies(screen)) {
+                val mc = Minecraft.getMinecraft()
+                ScreenBackdrop.draw(screen.width, screen.height, mc.theWorld != null)
+                val size = 36F * screen.width / mc.displayWidth.coerceAtLeast(1)
+                com.nebula.client.rendering.BrandMark.draw((screen.width - size) / 2F,
+                    screen.height * 0.14F, size)
+                for (button in screen.buttonList) button.drawButton(mc, e.mouseX(), e.mouseY())
+                e.cancel()
+            }
         }
         Events.on(ScreenDraw.Post::class.java) { e ->
             val screen = e.screen()
@@ -84,12 +101,6 @@ object GameMenuStyle {
                     is GuiSelectWorld -> listChrome(screen, "selectWorld.title", screen.height - 64)
                     is GuiMultiplayer -> listChrome(screen, "multiplayer.title", screen.height - 64)
                     is GuiOptions -> header(screen, "options.title", 26)
-                    is GuiIngameMenu -> {
-                        val h = minOf(54, screen.height / 4 + 20)
-                        Render2D.rounded(screen.width / 2 - 98, 8, 196, h - 8, 4, Colors.BG)
-                        com.nebula.client.rendering.BrandMark.draw(screen.width / 2F - 90, h / 2F - 6, 20F)
-                        Fonts.centeredScaled(I18n.format("menu.game"), screen.width / 2, h / 2 - 5, Colors.TEXT, false, 1F)
-                    }
                 }
             }
             for (i in list.indices) {
@@ -113,6 +124,17 @@ object GameMenuStyle {
         Fonts.centeredScaled(I18n.format(title), screen.width / 2, (height - 18) / 2,
             Colors.TEXT, false, 1F)
         Render2D.hairline(0, height - 1, screen.width)
+    }
+
+    private class ContainerBrand(x: Int, y: Int) : GuiButton(CONTAINER_BRAND, x, y, 80, 16, "NebulaClient") {
+        override fun drawButton(mc: Minecraft, mouseX: Int, mouseY: Int) {
+            if (!visible) return
+            val over = mouseX in xPosition until xPosition + width &&
+                mouseY in yPosition until yPosition + height
+            com.nebula.client.rendering.BrandMark.draw(xPosition.toFloat(), yPosition + 2F, 12F)
+            Fonts.textScaled(displayString, xPosition + 16, yPosition + 3,
+                if (over) Colors.accentSoft() else Colors.TEXT, true, 0.8F)
+        }
     }
 
     private class Skin(val original: GuiButton) : GuiButton(original.id, 0, 0, "") {

@@ -47,7 +47,7 @@ class ProfilesScreen(parent: GuiScreen?) : UiScreen(parent) {
         )
         buttons.add(
             NebulaButton("DONE", Runnable {
-                UiScreen.minecraft().displayGuiScreen(parent)
+                done()
             }).at((width / 2) - 42, height - 34, 84).primary(),
         )
     }
@@ -86,7 +86,7 @@ class ProfilesScreen(parent: GuiScreen?) : UiScreen(parent) {
         return minOf(names.size, maxOf(1, available / ROW_HEIGHT))
     }
 
-    override fun drawScreen(mouseX: Int, mouseY: Int, partialTicks: Float) {
+    override fun drawNebulaScreen(mouseX: Int, mouseY: Int, partialTicks: Float) {
         val dt = frameDelta()
         drawBackdrop()
 
@@ -94,9 +94,9 @@ class ProfilesScreen(parent: GuiScreen?) : UiScreen(parent) {
         Fonts.text("Profiles", left, top - 19, Colors.TEXT)
         Fonts.right(
             Fonts.truncate(Client.get().profiles().getActiveName(), panelWidth / 2),
-            left + panelWidth, top - 16, Colors.accentSoft(), false,
+            left + panelWidth, top - 19, Colors.accentSoft(), false,
         )
-        Render2D.hairline(left, top - 6, panelWidth)
+        Render2D.hairline(left, top + 2, panelWidth)
 
         if (names.isEmpty()) {
             Fonts.text("Nothing saved yet.", left, listTop + 4, Colors.DIM, false)
@@ -129,7 +129,7 @@ class ProfilesScreen(parent: GuiScreen?) : UiScreen(parent) {
             }
         }
 
-        Fonts.label("SAVE CURRENT SETUP AS", left, fieldTop() - 12, Colors.DIM)
+        Fonts.label("SAVE CURRENT SETUP AS", left, fieldTop() - 17, Colors.DIM)
         nameField.draw(left, fieldTop(), panelWidth - 72, editing)
 
         if (notice.length > 0 && System.currentTimeMillis() - noticeAt < NOTICE_MS) {
@@ -186,6 +186,10 @@ class ProfilesScreen(parent: GuiScreen?) : UiScreen(parent) {
         val wheel = Mouse.getEventDWheel()
         if (wheel == 0) return
         val y = height - Mouse.getEventY() * height / maxOf(1, mc.displayHeight) - 1
+        paneWheel(y, wheel)
+    }
+
+    override fun paneWheel(y: Int, wheel: Int) {
         if (y !in listTop until (fieldTop() - 30)) return
         first = (first + if (wheel < 0) 1 else -1).coerceIn(0, maxOf(0, names.size - visibleRows()))
     }
