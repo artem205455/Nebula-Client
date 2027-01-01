@@ -75,7 +75,7 @@ class HudManager {
                     if (elementScale != 1.0F) {
                         Render2D.scale(elementScale)
                     }
-                    if (!aggressive && settings.isHudBackground() && module.usesHudPlate()) {
+                    if (settings.isHudBackground() && module.usesHudPlate()) {
                         val h = module.getHeight()
                         val w = module.getWidth()
                         if (w > 0 && h > 0) {

@@ -51,16 +51,21 @@ class KeystrokesModule : HudModule(
     val rightCps = add(Setting.Bool("rightCps", "RMB counter", true))
     private val leftInk = tint("leftInk", "LMB digits", 3)
     private val rightInk = tint("rightInk", "RMB digits", 3)
-    private fun tint(id: String, name: String, default: Int) = add(Setting.Option(id, name,
-        arrayOf("Night", "Accent", "Snow", "Ice", "Mint", "Amber", "Rose"), default))
-
-    private fun color(option: Setting.Option) = when (option.index) {
+    private fun tint(id: String, name: String, default: Int): Pair<Setting.Option, HudColor> {
+        val option = add(Setting.Option(id, name,
+            arrayOf("Night", "Accent", "Snow", "Ice", "Mint", "Amber", "Rose", "Custom"), default))
+        val custom = HudColor("${id}Hex", name, "#A684FF")
+        add(custom.setting)
+        return option to custom
+    }
+    private fun color(palette: Pair<Setting.Option, HudColor>) = when (palette.first.index) {
         0 -> Colors.BG
         1 -> Colors.accentStrong()
         2 -> Colors.TEXT
         3 -> 0xFFBEE6FF.toInt()
         4 -> 0xFFA0E7CA.toInt()
         5 -> 0xFFFFD598.toInt()
+        7 -> palette.second.argb(Colors.accentStrong())
         else -> 0xFFFFABBD.toInt()
     }
 
@@ -222,14 +227,7 @@ class KeystrokesModule : HudModule(
         val top = y + (height - nameH - gap - Math.round(Fonts.HEIGHT * digitScale)) / 2
         if (showLabel) {
             val fitted = Fonts.truncateScaled(label, width - 3, nameScale) ?: ""
-            val textX = x + (width - Fonts.widthScaled(fitted, nameScale)) * 0.5F
-            Render2D.push()
-            try {
-                Render2D.translate(textX, top.toFloat())
-                Fonts.textScaled(fitted, 0, 0, color(ink), shadow(), nameScale)
-            } finally {
-                Render2D.pop()
-            }
+            Fonts.centeredScaled(fitted, center, top, color(ink), shadow(), nameScale)
         }
         if (detail != null) Fonts.centeredScaled(detail, center, top + nameH + gap,
             color(if (index == 4) leftInk else rightInk), shadow(), digitScale)

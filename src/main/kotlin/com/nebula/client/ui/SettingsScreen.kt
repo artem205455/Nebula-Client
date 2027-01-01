@@ -39,7 +39,7 @@ class SettingsScreen(parent: GuiScreen?) : UiScreen(parent) {
         if (index < 2) Client.get().config().interfaceSettings().getSettings()
             .filterTo(settings) {
                 val visible = Client.get().config().interfaceSettings().customHud() ||
-                    it.id !in setOf("plateOpacity", "hudIcons", "hudBackground")
+                    it.id !in setOf("plateOpacity", "hudIcons")
                 visible && (it.id in hudKeys) == (index == 0)
             }
     }

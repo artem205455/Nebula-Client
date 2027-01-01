@@ -83,7 +83,7 @@ class InterfaceSettings {
 
     fun getHudScale(): Float = hudScale.float
 
-    fun isHudBackground(): Boolean = if (preset.index == 0) hudBackground.value else preset.index != 1
+    fun isHudBackground(): Boolean = hudBackground.value
 
     fun hudInk(base: Int) = Colors.alpha(when (textColor.index) {
         1 -> Colors.accentSoft()

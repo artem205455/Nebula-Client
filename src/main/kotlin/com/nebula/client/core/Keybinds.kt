@@ -1,7 +1,7 @@
 package com.nebula.client.core
 
 import com.nebula.client.hud.HudEditorScreen
-import com.nebula.client.ui.NebulaMenuScreen
+import com.nebula.client.clickgui.ClickGuiScreen
 import dev.xavier.stein.loader.api.Keys
 import net.minecraft.client.Minecraft
 import org.lwjgl.input.Keyboard
@@ -49,9 +49,8 @@ class Keybinds {
             return
         }
         if (pressed(gui)) {
-            // Right Shift opens the compact menu, not the module list: the menu
-            // is the one place with both ways in.
-            mc.displayGuiScreen(NebulaMenuScreen())
+            mc.displayGuiScreen(ClickGuiScreen())
+            return
         }
         if (pressed(hud)) {
             mc.displayGuiScreen(HudEditorScreen())
